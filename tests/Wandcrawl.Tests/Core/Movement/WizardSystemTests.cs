@@ -22,6 +22,29 @@ public class WizardSystemTests
     }
 
     [Fact]
+    public void Hasted_the_wizard_walks_at_double_speed_and_rolls_as_far()
+    {
+        using var walker = new Walker();
+        walker.Walk.Hasted = true;
+        walker.Step(10, Walker.Move(TickInput.MoveMax, 0));
+        var reached = walker.At.X;
+        walker.Step(10, Walker.Move(TickInput.MoveMax, 0));
+
+        Assert.Equal(reached + (10 * 2 * WizardSystem.Speed), walker.At.X);
+
+        using var plain = new Walker();
+        using var hasted = new Walker();
+        hasted.Walk.Hasted = true;
+        var roll = new TickInput(0, 0, 0, 0, InputActions.Dodge);
+        plain.Step(1, roll);
+        hasted.Step(1, roll);
+        plain.Step(WizardSystem.RollTicks - 1);
+        hasted.Step(WizardSystem.RollTicks - 1);
+
+        Assert.Equal(plain.At, hasted.At);
+    }
+
+    [Fact]
     public void Letting_go_stops_the_wizard_within_two_ticks()
     {
         using var walker = new Walker();

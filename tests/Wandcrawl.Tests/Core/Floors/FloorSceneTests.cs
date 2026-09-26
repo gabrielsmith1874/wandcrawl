@@ -24,6 +24,46 @@ public class FloorSceneTests
         Assert.True(plan.ShapeOf(plan.Start).Inside.Contains(at.CellX, at.CellY));
     }
 
+    [Fact]
+    public void The_wizard_has_haste_where_no_fight_is_on_loses_it_in_one_and_gets_it_back_once_the_room_is_cleared()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1));
+        var scene = (FloorScene)host.Scene;
+        var east = new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None);
+        for (var i = 0; i < 10; i++)
+        {
+            host.Step(east);
+        }
+
+        var from = scene.WizardPosition.X;
+        for (var i = 0; i < 10; i++)
+        {
+            host.Step(east);
+        }
+
+        Assert.True(scene.WizardPosition.X - from > 10 * WizardSystem.Speed, $"{scene.WizardPosition.X - from} sub-Cells in 10 ticks.");
+        Assert.True(scene.Hasted);
+
+        var pilot = new FloorPilot();
+        while (!scene.Encounters.HasSpawned(scene.Floor.Current < 0 ? 0 : scene.Floor.Current) || scene.Floor.Current == scene.Floor.Plan.Start)
+        {
+            Assert.True(host.Tick < 20_000, "No fight began.");
+            host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
+        }
+
+        host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
+        Assert.False(scene.Hasted);
+
+        var room = scene.Floor.Current;
+        while (scene.Floor.IsGuarded(room))
+        {
+            Assert.True(host.Tick < 20_000, $"Room {room} was never cleared.");
+            host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
+        }
+
+        Assert.True(scene.Hasted);
+    }
+
     [Theory]
     [InlineData(1UL)]
     [InlineData(2UL)]
