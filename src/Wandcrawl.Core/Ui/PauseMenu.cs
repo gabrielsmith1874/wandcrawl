@@ -95,6 +95,8 @@ public sealed class PauseMenu(UiArt art)
     public static IReadOnlyList<(string Action, string Keys)> Controls { get; } =
     [
         ("MOVE", "WASD / ARROWS / LEFT STICK"),
+        ("AIM", "MOUSE / RIGHT STICK"),
+        ("CAST", "LEFT MOUSE / PAD RT"),
         ("CONFIRM", "ENTER / SPACE / PAD A"),
         ("MENU", "ESC / PAD START"),
         ("POST EFFECTS", "F2"),

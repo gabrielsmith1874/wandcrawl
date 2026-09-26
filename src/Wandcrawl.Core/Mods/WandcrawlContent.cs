@@ -1,9 +1,14 @@
 using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Core.Mods;
 
 /// <summary>The base game as the Mod <see cref="NamespacedId.Base"/>.</summary>
 public sealed class WandcrawlContent : IMod
 {
-    public void Register(ModBuilder builder) => SceneFactory.Register(builder);
+    public void Register(ModBuilder builder)
+    {
+        SceneFactory.Register(builder);
+        BaseSpells.Register(builder);
+    }
 }

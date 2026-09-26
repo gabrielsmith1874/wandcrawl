@@ -1,0 +1,113 @@
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Rendering;
+using Wandcrawl.Core.Wands;
+
+namespace Wandcrawl.Core.Ui;
+
+/// <summary>
+/// The Wand's corner of the screen: the name of the Spell the next cast starts from, the Mana bar,
+/// the Deck strip (every place of the Wand in Wand order, framed by its Spell's kind, the next Spell
+/// ringed in gold and the Spells already cast dimmed) and the wait bar, gold for the Cast Delay and
+/// ember red for the Recharge Time. Drawn from the Wand's state alone.
+/// </summary>
+public sealed class WandHud
+{
+    public const int Margin = 4;
+    public const int Slot = 12;
+
+    private const int Pad = 6;
+    private const int Height = 40;
+
+    private static readonly Rgba32 ManaBlue = Rgba32.FromRgb(0x3e8ee0);
+    private static readonly Rgba32 DelayGold = Rgba32.FromRgb(0xf0c860);
+    private static readonly Rgba32 RechargeRed = Rgba32.FromRgb(0xe0603a);
+
+    private readonly UiArt _art;
+    private readonly Registry<SpellId, SpellDef> _spells;
+    private readonly int[] _icons;
+
+    public WandHud(UiArt art, Registry<SpellId, SpellDef> spells)
+    {
+        _art = art;
+        _spells = spells;
+        _icons = [.. spells.All.Select(s => art.Atlas.Contains(s.Icon) ? art.Atlas.IndexOf(s.Icon) : -1)];
+    }
+
+    /// <summary>The frame color of a Spell of <paramref name="kind"/> in the Deck strip.</summary>
+    public static Rgba32 KindColor(SpellKind kind) => kind switch
+    {
+        SpellKind.Projectile => Rgba32.FromRgb(0xb85a3a),
+        SpellKind.Modifier => Rgba32.FromRgb(0x4a7ac8),
+        SpellKind.Multicast => Rgba32.FromRgb(0x3aa08a),
+        _ => Rgba32.FromRgb(0x9a5ad0),
+    };
+
+    public void Draw(Framebuffer target, Wand wand)
+    {
+        var places = wand.Places.Count;
+        var width = (2 * Pad) + (places * Slot) - 1;
+        var (left, top) = (Margin, target.Height - Margin - Height);
+        _art.Panel(target, left, top, width, Height);
+
+        var inner = width - (2 * Pad);
+        Span<char> text = stackalloc char[16];
+        var mana = UiDraw.Format(text, $"{wand.Mana / Wand.ManaUnit}");
+        _art.Bar(target, left + Pad, top + Pad, inner - 14, 4, wand.Mana, wand.MaxMana, ManaBlue);
+        UiDraw.TextRight(target, mana, left + width - Pad, top + Pad, UiDraw.Ink);
+
+        var next = wand.Deck.Count > 0 ? wand.Deck[0] : -1;
+        var y = top + Pad + 8;
+        for (var i = 0; i < places; i++)
+        {
+            DrawPlace(target, wand, i, left + Pad + (i * Slot), y, i == next);
+        }
+
+        var wait = wand.Wait;
+        if (wait > 0)
+        {
+            _art.Bar(target, left + Pad, y + Slot + 3, inner, 2, wait, Math.Max(1, wand.WaitLength), wand.Recharging ? RechargeRed : DelayGold);
+        }
+
+        if (next >= 0 && wand.Places[next] is { } spell)
+        {
+            UiDraw.Text(target, _spells[spell].Name, left + 2, top - 6, UiDraw.Shadow);
+            UiDraw.Text(target, _spells[spell].Name, left + 1, top - 7, UiDraw.Ink);
+        }
+    }
+
+    private void DrawPlace(Framebuffer target, Wand wand, int place, int x, int y, bool next)
+    {
+        const int Size = Slot - 1;
+        if (wand.Places[place] is not { } id)
+        {
+            target.FillRect(x + 1, y + 1, Size - 2, Size - 2, UiDraw.Shadow);
+            UiDraw.Frame(target, x, y, Size, Size, UiDraw.Edge);
+            return;
+        }
+
+        var spell = _spells[id];
+        target.FillRect(x + 1, y + 1, Size - 2, Size - 2, UiDraw.Fill);
+        UiDraw.Frame(target, x, y, Size, Size, KindColor(spell.Kind));
+        if (_icons[id.Index] is var icon and >= 0)
+        {
+            _art.DrawAt(target, icon, x + 5, y + 5);
+        }
+
+        if (!wand.Deck.Contains(place))
+        {
+            for (var py = y; py < y + Size; py++)
+            {
+                for (var px = x; px < x + Size; px++)
+                {
+                    target.Blend(px, py, UiDraw.Shadow, 170);
+                }
+            }
+        }
+
+        if (next)
+        {
+            UiDraw.Frame(target, x - 1, y - 1, Size + 2, Size + 2, UiDraw.Gold);
+        }
+    }
+}

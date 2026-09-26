@@ -1,4 +1,5 @@
 using System.Globalization;
+using Wandcrawl.Core.Raster;
 
 namespace Wandcrawl.Core.Simulation;
 
@@ -6,17 +7,20 @@ namespace Wandcrawl.Core.Simulation;
 /// The Tick Input of every tick of a scene run, with the scene and seed it ran from: everything a
 /// Replay needs. The text form is run-length encoded, diffable and easy to write by hand:
 /// <code>
-/// input-log 1
+/// input-log 2
 /// scene room
 /// seed 1
-/// # ticks moveX moveY pointerX pointerY actions
-/// 120 127 0 0 0 -
-/// 1 0 0 240 135 press+held
+/// # ticks moveX moveY pointerX pointerY actions aim
+/// 120 127 0 0 0 - 0
+/// 30 0 0 300 135 cast 1024
 /// </code>
+/// Version 1 logs, written before the aim, have no aim column and read with the aim straight up.
 /// </summary>
 public sealed class InputLog
 {
-    public const string Header = "input-log 1";
+    public const string Header = "input-log 2";
+
+    private const string HeaderV1 = "input-log 1";
 
     private static readonly (InputActions Action, string Name)[] ActionNames =
     [
@@ -24,6 +28,7 @@ public sealed class InputLog
         (InputActions.PointerReleased, "release"),
         (InputActions.PointerHeld, "held"),
         (InputActions.Confirm, "confirm"),
+        (InputActions.Cast, "cast"),
     ];
 
     public InputLog(string scene, ulong seed, IEnumerable<TickInput> inputs)
@@ -64,10 +69,13 @@ public sealed class InputLog
 
         FormatException Error(string message) => new($"Input log line {lineNumber}: {message}");
 
-        if (Next() != Header)
+        var header = Next();
+        if (header != Header && header != HeaderV1)
         {
-            throw Error($"expected '{Header}'.");
+            throw Error($"expected '{Header}' or '{HeaderV1}'.");
         }
+
+        var fields = header == Header ? 7 : 6;
 
         var scene = Field(Next(), "scene") ?? throw Error("expected 'scene <name>'.");
         var seedText = Field(Next(), "seed") ?? throw Error("expected 'seed <n>'.");
@@ -80,9 +88,9 @@ public sealed class InputLog
         for (var line = Next(); line is not null; line = Next())
         {
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length != 6)
+            if (parts.Length != fields)
             {
-                throw Error("expected 'ticks moveX moveY pointerX pointerY actions'.");
+                throw Error(fields == 7 ? "expected 'ticks moveX moveY pointerX pointerY actions aim'." : "expected 'ticks moveX moveY pointerX pointerY actions'.");
             }
 
             var count = Int(parts[0], 1, int.MaxValue, "ticks");
@@ -91,7 +99,8 @@ public sealed class InputLog
                 (sbyte)Int(parts[2], -TickInput.MoveMax, TickInput.MoveMax, "moveY"),
                 (short)Int(parts[3], short.MinValue, short.MaxValue, "pointerX"),
                 (short)Int(parts[4], short.MinValue, short.MaxValue, "pointerY"),
-                Actions(parts[5]));
+                Actions(parts[5]),
+                (short)(fields == 7 ? Int(parts[6], 0, Turns.Whole - 1, "aim") : 0));
             inputs.AddRange(Enumerable.Repeat(input, count));
         }
 
@@ -134,7 +143,7 @@ public sealed class InputLog
         writer.WriteLine(Header);
         writer.WriteLine($"scene {Scene}");
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seed {Seed}"));
-        writer.WriteLine("# ticks moveX moveY pointerX pointerY actions");
+        writer.WriteLine("# ticks moveX moveY pointerX pointerY actions aim");
         for (var i = 0; i < Inputs.Count;)
         {
             var input = Inputs[i];
@@ -146,7 +155,7 @@ public sealed class InputLog
 
             writer.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{run} {input.MoveX} {input.MoveY} {input.PointerX} {input.PointerY} {Format(input.Actions)}"));
+                $"{run} {input.MoveX} {input.MoveY} {input.PointerX} {input.PointerY} {Format(input.Actions)} {input.Aim}"));
             i += run;
         }
     }

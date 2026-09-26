@@ -16,6 +16,8 @@ public enum SoundCue : byte
     Click,
     MenuOpen,
     MenuMove,
+    Cast,
+    Impact,
 }
 
 /// <summary>

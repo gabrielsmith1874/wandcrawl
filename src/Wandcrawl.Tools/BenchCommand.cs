@@ -113,7 +113,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         return report.WithinBudget ? 0 : 1;
     }
 
-    /// <summary>Times the Room as the shell plays it, frames drawn as the shell presents them, the Wizard walking a square.</summary>
+    /// <summary>Times the Room as the shell plays it, frames drawn as the shell presents them, the Wizard walking a square and casting all the while, the Aim sweeping round.</summary>
     private int RunPlay(TextWriter log, RoomScene play)
     {
         using var host = new SimulationHost(play);
@@ -125,7 +125,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         for (var i = -Warmup; i < Ticks; i++)
         {
             var turn = (i + Warmup) / SideTicks % 4;
-            var input = new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.None);
+            var input = new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.Cast, (short)((i + Warmup) * 11 % Turns.Whole));
             var start = Stopwatch.GetTimestamp();
             host.Step(input);
             var stepped = Stopwatch.GetTimestamp();

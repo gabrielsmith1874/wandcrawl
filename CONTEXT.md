@@ -145,9 +145,20 @@ _Avoid_: Multishot
 **Trigger**:
 A Projectile that draws a Payload for itself and releases it when it hits something.
 
+**Training Dummy**:
+A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
+_Avoid_: Target dummy, test enemy
+
 **Payload**:
 The Spells a Trigger draws for itself during the cast, released as Projectiles when the Trigger hits. The Modifiers of the cast do not reach it; its own Modifiers apply only within it.
 _Avoid_: Child spell, sub-spell
+
+**Aim**:
+The direction the Wizard casts toward, carried in each Tick Input as an angle. Every Projectile of a cast leaves along it, scattered only by Spread.
+
+**Reticle**:
+The mark drawn where the player aims.
+_Avoid_: Crosshair
 
 ### Rooms
 
@@ -168,7 +179,7 @@ One fixed step of the simulation. There are 60 ticks per second of play, and all
 _Avoid_: Timestep
 
 **Tick Input**:
-The player's abstract intent for one tick: movement, pointer presses, releases and drags, confirm and pause. Aim and cast come with the MVP. The simulation sees only Tick Inputs, never devices.
+The player's abstract intent for one tick: movement, the Aim, the held cast input, pointer presses, releases and drags, confirm and pause. The simulation sees only Tick Inputs, never devices.
 _Avoid_: Input frame, input event
 
 **Time Scale**:

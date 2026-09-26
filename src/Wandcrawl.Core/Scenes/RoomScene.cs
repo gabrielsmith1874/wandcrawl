@@ -12,13 +12,15 @@ using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The Wizard walking the hand-built test Room (<see cref="TestRoomScript"/>), lit by its braziers,
-/// the oil set alight at its start and the Wizard's lantern, with the Materials acting all the while. The scene the
-/// shell plays until Rooms are generated; it proves the pipeline from input to lit frame end to end.
+/// the oil set alight at its start and the Wizard's lantern, with the Materials acting all the while. The Wizard
+/// casts its Wand along the Aim at Training Dummies. The scene the shell plays until Rooms are generated; it
+/// proves the pipeline from input to lit frame end to end.
 /// </summary>
 public sealed class RoomScene : IPlayScene, IDisposable
 {
@@ -29,10 +31,16 @@ public sealed class RoomScene : IPlayScene, IDisposable
     private const int FootstepTicks = 14;
     private const int ChunkMargin = 2 * ChunkCoord.Size;
 
+    /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells.</summary>
+    private const int ReticleReach = 56;
+
     // Indoors: a deep cool dark under the roof, so every flame reads as a pool of light.
     private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
+
+    /// <summary>Where the Training Dummies stand: east of the start, west by the pool, and past the oil.</summary>
+    private static readonly (int X, int Y)[] DummySpots = [(64, -24), (-70, -2), (156, 18)];
 
     private readonly Run _run;
     private readonly MaterialLayer _layer;
@@ -42,13 +50,19 @@ public sealed class RoomScene : IPlayScene, IDisposable
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
     private readonly int _marker;
+    private readonly WandSystem _wand;
+    private readonly ProjectileSystem _projectiles;
+    private readonly WandView _wandView;
+    private readonly WandHud _hud;
+    private readonly UiArt _ui;
     private long _ticks;
 
     // Presentation only: whether the last tick moved the world.
     private bool _advanced;
 
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
-    public RoomScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers)
+    /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
+    public RoomScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null)
     {
         atlas ??= PlaceholderAtlas.Create();
         var bounds = TestRoomScript.Bounds;
@@ -69,6 +83,18 @@ public sealed class RoomScene : IPlayScene, IDisposable
         var (x, y) = Body.NearestFit(_layer, TestRoomScript.Start.X, TestRoomScript.Start.Y, WizardSystem.Radius);
         _wizard = _run.World.Create(Position.FromCells(x, y), default(Wizard));
         _run.Add(new WizardSystem(_wizard, _layer));
+        _run.Register<Projectile>();
+        _run.Register<Dummy>();
+        foreach (var (dx, dy) in DummySpots)
+        {
+            _run.World.Create(Position.FromCells(dx, dy), default(Dummy));
+        }
+
+        var rng = _run.Stream("wand.wizard");
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng));
+        _projectiles = new ProjectileSystem(_layer);
+        _run.Add(_wand);
+        _run.Add(_projectiles);
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
@@ -77,6 +103,9 @@ public sealed class RoomScene : IPlayScene, IDisposable
                 .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
+        _ui = new UiArt(atlas);
+        _wandView = new WandView(atlas, content.Spells);
+        _hud = new WandHud(_ui, content.Spells);
     }
 
     public SoundCues Cues { get; } = new();
@@ -91,6 +120,14 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
     public MaterialLayer Layer => _layer;
 
+    /// <summary>The Entities: the Wizard, the Training Dummies and the Projectiles.</summary>
+    public World World => _run.World;
+
+    /// <summary>The Wizard's Wand.</summary>
+    public Wand Wand => _wand.Wand;
+
+    public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
+
     /// <summary>Lights queued for the last frame drawn.</summary>
     public int Lights => _renderer.Lights.LastCount;
 
@@ -101,17 +138,29 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _run.Step(_ticks++, input);
         _layer.Step();
         _advanced = true;
+        _wandView.Record(_projectiles.Impacts, _ticks);
         RaiseCues(before);
     }
 
-    public void Render(Framebuffer target) => DrawWorld(target, Motion.Full);
+    /// <summary>Draws the latest tick with the Reticle <see cref="ReticleReach"/> along the Aim, where a pad puts it.</summary>
+    public void Render(Framebuffer target)
+    {
+        DrawWorld(target, Motion.Full);
+        var (x, y) = IntMath.Around(AimOrigin.X, AimOrigin.Y, ReticleReach, _run.Input.Aim);
+        DrawOverlay(target, x, y);
+    }
 
-    public void Render(Framebuffer target, int pointerX, int pointerY) => DrawWorld(target, Motion.Full);
+    public void Render(Framebuffer target, int pointerX, int pointerY)
+    {
+        DrawWorld(target, Motion.Full);
+        DrawOverlay(target, pointerX, pointerY);
+    }
 
     public void Present(Framebuffer target, int pointerX, int pointerY, int blend)
     {
         DrawWorld(target, _advanced ? blend : Motion.Full);
         MarkStill(target);
+        DrawOverlay(target, pointerX, pointerY);
     }
 
     public void HashState(StateHasher hasher)
@@ -119,6 +168,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         hasher.Add(_ticks);
         _run.HashState(hasher);
         _layer.HashState(hasher);
+        Wand.AddTo(hasher);
     }
 
     public void DumpState(TextWriter writer)
@@ -126,6 +176,8 @@ public sealed class RoomScene : IPlayScene, IDisposable
         var p = WizardPosition;
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"room: ticks={_ticks}"));
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"wizard: x={p.X} y={p.Y}"));
+        var wand = Wand;
+        writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         _run.DumpState(writer);
         _layer.DumpState(writer);
     }
@@ -162,6 +214,16 @@ public sealed class RoomScene : IPlayScene, IDisposable
             }
         }
 
+        if (_wand.LastCast is { Projectiles.Count: > 0 })
+        {
+            Cues.Raise(SoundCue.Cast);
+        }
+
+        foreach (var impact in _projectiles.Impacts)
+        {
+            Cues.Raise(impact.Kind == ImpactKind.Quench ? SoundCue.Steam : SoundCue.Impact, impact.X - wizard.CellX, impact.Y - wizard.CellY);
+        }
+
         if (wizard != before && _ticks % FootstepTicks == 0 && _layer.TryGetCell(wizard.CellX, wizard.CellY, out var underfoot))
         {
             Cues.Raise(SoundCues.Footstep(underfoot.Material));
@@ -188,15 +250,20 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
         var input = _run.Input;
         var walking = input.MoveX != 0 || input.MoveY != 0;
-        var facing = !walking ? WizardFacing.Down
+        var facing = input.Has(InputActions.Cast) ? Facing(input.Aim)
+            : !walking ? WizardFacing.Down
             : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
             : WizardFacing.Side;
         var frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
         var frame = walking
             ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
             : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
-        var flip = facing == WizardFacing.Side && world.Get<Wizard>(_wizard).FacingLeft;
+        var facingLeft = world.Get<Wizard>(_wizard).FacingLeft;
+        var flip = facing == WizardFacing.Side && facingLeft;
         _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var focus = WandSystem.Focus(wizard, facingLeft);
+        AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
+        _wandView.Queue(_renderer, world, _motion, blend, _ticks);
 
         // The lantern is cast from the Wizard's feet, so what stands round it throws shadows, seen from where the latest tick stood it.
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
@@ -208,6 +275,23 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
+    }
+
+    /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
+    private static WizardFacing Facing(int aim)
+    {
+        var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
+        return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up
+            : a >= Turns.Whole * 3 / 8 && a <= Turns.Whole * 5 / 8 ? WizardFacing.Down
+            : WizardFacing.Side;
+    }
+
+    /// <summary>The damage shown over the Training Dummies, the Reticle at the pointer and the Wand's corner, over the drawn world.</summary>
+    private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
+    {
+        WandView.DrawDamage(target, View with { SubX = 0, SubY = 0 }, _run.World);
+        _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+        _hud.Draw(target, Wand);
     }
 
     /// <summary>The view's start on one axis kept within the Room, or centering the Room when the view is wider than it.</summary>

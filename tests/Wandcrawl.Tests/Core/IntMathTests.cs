@@ -112,6 +112,30 @@ public class IntMathTests
         Assert.Equal(expected, IntMath.Unscale(value));
     }
 
+    [Theory]
+    [InlineData(0, -5, 0)]
+    [InlineData(5, -5, 512)]
+    [InlineData(7, 0, 1024)]
+    [InlineData(0, 3, 2048)]
+    [InlineData(-9, 0, 3072)]
+    [InlineData(-4, -4, 3584)]
+    [InlineData(0, 0, 0)]
+    public void Angle_measures_from_straight_up_clockwise(int dx, int dy, int expected)
+    {
+        Assert.Equal(expected, IntMath.Angle(dx, dy));
+    }
+
+    [Fact]
+    public void Angle_inverts_sin_cos_all_the_way_round()
+    {
+        for (var angle = 0; angle < Turns.Whole; angle++)
+        {
+            var (sin, cos) = IntMath.SinCos(angle);
+
+            Assert.Equal(angle, IntMath.Angle(sin, -cos));
+        }
+    }
+
     private static void AssertFloorRoot(long n, long root)
     {
         var r = (ulong)root;
