@@ -175,7 +175,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public MusicMood Mood => new(Fighting ? 1 : 0, !_advanced);
 
-    public TimeScale TimeScale => _slow > 0
+    // A Hitstop runs at full speed, so the last kill of a Room holds as long as any other before the slow motion starts.
+    public TimeScale TimeScale => _slow > 0 && _hitstop == 0
         ? new(ClearSlowPercent + ((TimeScale.FullPercent - ClearSlowPercent) * (ClearSlowTicks - _slow) / ClearSlowTicks))
         : TimeScale.Normal;
 
