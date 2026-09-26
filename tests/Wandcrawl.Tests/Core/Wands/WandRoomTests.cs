@@ -129,8 +129,8 @@ public class WandRoomTests
     public void Casting_replays_exactly()
     {
         TickInput At(int i) => new((sbyte)(i % 90 < 45 ? 60 : -60), 0, 0, 0, i % 50 < 35 ? InputActions.Cast : InputActions.None, (short)(i * 37 % Turns.Whole));
-        using var a = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 3));
-        using var b = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 3));
+        using var a = new SimulationHost(new RoomScene(3, Content.Base, deck: TestDecks.Fighting));
+        using var b = new SimulationHost(new RoomScene(3, Content.Base, deck: TestDecks.Fighting));
 
         for (var i = 0; i < 400; i++)
         {
