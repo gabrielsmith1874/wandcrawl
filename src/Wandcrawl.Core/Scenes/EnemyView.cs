@@ -10,56 +10,98 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// How a fight looks: each enemy facing the Wizard, walking, flashing as it is hit, squashing and
-/// glowing through its attack's Telegraph with the line it will strike along, stretched as it rushes,
-/// and alight while it burns; the ring of sigils where one is about to spawn, rising from it; the Shots
-/// with their glow; and a slain enemy's flash and burst. Presentation only.
+/// glowing through its attack's Telegraph with the line it will strike along, stretched as it rushes
+/// with dust kicked up behind, and alight while it burns, shedding embers and smoke; the ring of
+/// sigils where one is about to spawn, glinting as it rises from it; the Shots with their glow,
+/// dripping bile, and their splash where they end; and a slain enemy's blast in its Telegraph's color.
+/// Presentation only.
 /// </summary>
 internal sealed class EnemyView
 {
-    private const int DeathTicks = 16;
-    private const int SplashTicks = 8;
     private const int RiseTicks = 15;
     private const int LineReach = 64;
+    private const int Sub = Position.SubCells;
+
+    // How high over its feet a slain enemy bursts, and how far its blast reaches, in Cells.
+    private const int Chest = 6;
+    private const int KillBlast = 12;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
+    private static readonly QueryDescription Burning = new QueryDescription().WithAll<Health, Position>();
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly Rgba32 SigilLight = new(170, 120, 255);
     private static readonly Rgba32 BileLight = new(160, 210, 80);
-    private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
     private static readonly Rgba32[] Flames = [Rgba32.FromRgb(0xfff6c8), Rgba32.FromRgb(0xffe07a), Rgba32.FromRgb(0xffb24a), Rgba32.FromRgb(0xf07a34), Rgba32.FromRgb(0xc8442a)];
 
     private readonly Registry<EnemyKindId, EnemyKind> _kinds;
+    private readonly Effects _effects;
     private readonly int[][] _looks;
+    private readonly EffectLook[] _blasts;
     private readonly int _spit;
     private readonly int _sigil;
     private readonly List<(int X, int Y, EnemyKindId Kind, long Tick)> _slain = [];
-    private readonly List<(int X, int Y, long Tick)> _splashes = [];
 
-    public EnemyView(SpriteAtlas atlas, Registry<EnemyKindId, EnemyKind> kinds)
+    public EnemyView(SpriteAtlas atlas, Registry<EnemyKindId, EnemyKind> kinds, Effects effects)
     {
         _kinds = kinds;
+        _effects = effects;
         _looks = [.. kinds.All.Select(k => (int[])[atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 0)), atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 1)), atlas.IndexOf(SpriteNames.EnemyHit(k.Sprite))])];
+        _blasts = [.. kinds.All.Select(k => EffectLook.Of(k.Telegraph))];
         _spit = atlas.IndexOf(SpriteNames.Spit);
         _sigil = atlas.IndexOf(SpriteNames.SpawnSigil);
     }
 
-    /// <summary>Keeps the enemies slain and the Shots ended on tick <paramref name="tick"/>, for their flashes.</summary>
-    public void Record(IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> events, IReadOnlyList<(ShotEnd End, int X, int Y)> ends, long tick)
+    /// <summary>
+    /// Emits the VFX of tick <paramref name="tick"/>: a blast for every enemy slain, flames or steam where
+    /// a body caught fire or was put out, a splash where a Shot ended, and what the bodies and Shots of
+    /// <paramref name="world"/> shed as they burn, rush, rise and fly.
+    /// </summary>
+    public void Record(World world, IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> events, IReadOnlyList<(ShotEnd End, int X, int Y)> ends, long tick)
     {
-        _slain.RemoveAll(s => tick - s.Tick >= DeathTicks);
-        _splashes.RemoveAll(s => tick - s.Tick >= SplashTicks);
-        foreach (var (what, x, y, kind) in events)
+        for (var i = _slain.Count - 1; i >= 0; i--)
         {
-            if (what == BodyEvent.Slain && kind is { } k)
+            if (tick - _slain[i].Tick >= RiseTicks)
             {
-                _slain.Add((x, y, k, tick));
+                _slain.RemoveAt(i);
             }
         }
 
-        foreach (var (_, x, y) in ends)
+        for (var i = 0; i < events.Count; i++)
         {
-            _splashes.Add((x, y, tick));
+            var (what, x, y, kind) = events[i];
+            var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+            switch (what)
+            {
+                case BodyEvent.Slain when kind is { } k:
+                    _slain.Add((x, y, k, tick));
+                    _effects.Blast(_blasts[k.Index], x, y, Chest, KillBlast);
+                    _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Chest * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
+                    break;
+                case BodyEvent.Ignited:
+                    _effects.Burst(EffectLook.Fire, sx, sy, Chest * Sub, 3, 8, BurstParts.Core, 22, 220);
+                    _effects.Spray(MoteKind.Flame, EffectLook.Fire, sx, sy, Sub * 2, 6, 80, 0, Turns.Whole, 14, lift: 90);
+                    break;
+                case BodyEvent.Quenched:
+                    _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 6, 70, 0, Turns.Whole, 32, lift: 60, size: 2);
+                    break;
+            }
         }
+
+        for (var i = 0; i < ends.Count; i++)
+        {
+            var (end, x, y) = ends[i];
+            var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+            if (end == ShotEnd.Steam)
+            {
+                _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Shot.Height * Sub, 3, 50, 0, Turns.Whole, 26, lift: 40, size: 2);
+                continue;
+            }
+
+            _effects.Burst(EffectLook.Bile, sx, sy, Shot.Height * Sub, 4, 8, BurstParts.Core | BurstParts.Ring, 16, 180);
+            _effects.Spray(MoteKind.Debris, EffectLook.Bile, sx, sy, Shot.Height * Sub, 6, 170, 0, Turns.Whole, 22, lift: 90);
+        }
+
+        Shed(world, tick);
     }
 
     /// <summary>Queues the enemies, the Shots and their light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>, the Wizard at <paramref name="wizard"/>.</summary>
@@ -131,25 +173,14 @@ internal sealed class EnemyView
 
         foreach (var (x, y, kind, at) in _slain)
         {
-            var age = tick - at;
-            if (age < RiseTicks)
-            {
-                var scale = (int)((RiseTicks - age) * SpriteBatch.FullScale / RiseTicks);
-                sprites.Add(_looks[kind.Index][2], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
-            }
-
-            lights.Add(x, y - 6, 30, LightFlash.Color(age, DeathTicks, _kinds[kind].Telegraph), LightFlash.Strength(age, DeathTicks, 240));
-        }
-
-        foreach (var (x, y, at) in _splashes)
-        {
-            lights.Add(x, y - Shot.Height, 16, LightFlash.Color(tick - at, SplashTicks, BileLight), LightFlash.Strength(tick - at, SplashTicks, 180));
+            var scale = (int)((RiseTicks - (tick - at)) * SpriteBatch.FullScale / RiseTicks);
+            sprites.Add(_looks[kind.Index][2], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
         }
     }
 
     /// <summary>
-    /// Draws over the lit world: the line each enemy winding up will strike along, flames licking up
-    /// every burning body (the Wizard's included) and the burst of each slain enemy.
+    /// Draws over the lit world: the line each enemy winding up will strike along, and flames licking up
+    /// every burning body (the Wizard's included).
     /// </summary>
     public void DrawOver(Framebuffer target, Camera camera, World world, Motion motion, int blend, long tick, Entity wizard)
     {
@@ -180,15 +211,57 @@ internal sealed class EnemyView
         {
             Burn(target, camera, motion.At(wizard, world.Get<Position>(wizard), blend), tick, wizard.Id);
         }
+    }
 
-        foreach (var (x, y, kind, at) in _slain)
+    /// <summary>What bodies and Shots shed on tick <paramref name="tick"/>: embers and smoke off a burning body, dust behind a rushing enemy, glints off a spawn sigil, bile dripping from a Shot.</summary>
+    private void Shed(World world, long tick)
+    {
+        foreach (ref var chunk in world.Query(Burning))
         {
-            var age = (int)(tick - at);
-            var color = _kinds[kind].Telegraph;
-            for (var m = 0; m < 10; m++)
+            var healths = chunk.GetSpan<Health>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
             {
-                var (px, py) = IntMath.Around(camera.ScreenX(x), camera.ScreenY(y) - 6, 3 + (age * (3 + (m % 3)) / 2), (m * 410) + (kind.Index * 97));
-                target.Blend(px, py, age < 4 ? WhiteHot : color, 255 - (age * 255 / DeathTicks));
+                var beat = tick + chunk.Entities[i].Id;
+                if (healths[i].Burning > 0 && beat % 2 == 0)
+                {
+                    var p = positions[i];
+                    _effects.Spray(MoteKind.Ember, EffectLook.Fire, p.X, p.Y, Chest * Sub, 1, 50, 0, Turns.Whole, 28, lift: 70);
+                    if (beat % 6 == 0)
+                    {
+                        _effects.Spray(MoteKind.Smoke, EffectLook.Smoke, p.X, p.Y, Chest * Sub * 2, 1, 20, 0, Turns.Whole, 36, lift: 50, size: 2);
+                    }
+                }
+            }
+        }
+
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var (enemy, p, beat) = (enemies[i], positions[i], tick + chunk.Entities[i].Id);
+                if (!enemy.Active && beat % 4 == 0)
+                {
+                    _effects.Spray(MoteKind.Glint, EffectLook.Arcane, p.X, p.Y, Sub, 1, 90, 0, Turns.Whole, 20, lift: 70, size: 2);
+                }
+                else if (enemy.Active && _kinds[enemy.Kind].Brain.Rushing(enemy) && beat % 3 == 0)
+                {
+                    _effects.Spray(MoteKind.Smoke, EffectLook.Dust, p.X, p.Y, Sub, 1, 30, 0, Turns.Whole, 22, lift: 20, size: 2);
+                }
+            }
+        }
+
+        foreach (ref var chunk in world.Query(Shots))
+        {
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if ((tick + chunk.Entities[i].Id) % 4 == 0)
+                {
+                    _effects.Mote(MoteKind.Debris, EffectLook.Bile, positions[i].X, positions[i].Y, (Shot.Height * Sub) - (Sub * 2), 0, 0, 0, 24);
+                }
             }
         }
     }

@@ -52,6 +52,7 @@ public static class BaseSpells
             Spread = WandStats.Degrees(-1),
             Projectile = spark,
             Look = SpriteNames.SparkLook,
+            Effect = new(EffectLook.Arcane) { Trail = MoteKind.Glint, TrailEvery = 2, Sparks = 6 },
         });
         Add(new(builder.Id(BouncingBurst), SpellKind.Projectile)
         {
@@ -60,6 +61,7 @@ public static class BaseSpells
             CastDelay = -2,
             Projectile = new(Damage: 3, Speed: Sub * 5 / 2, Lifetime: 120, Bounces: 10),
             Look = SpriteNames.BurstLook,
+            Effect = new(EffectLook.Gold) { Trail = MoteKind.Ember, TrailEvery = 1, Sparks = 8 },
         });
         Add(new(builder.Id(SparkBoltWithTrigger), SpellKind.Trigger)
         {
@@ -69,6 +71,7 @@ public static class BaseSpells
             Spread = WandStats.Degrees(-1),
             Projectile = spark,
             Look = SpriteNames.TriggerLook,
+            Effect = new(EffectLook.Crystal) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 6, Blast = 10 },
         });
         Add(new(builder.Id(DamagePlus), SpellKind.Modifier)
         {

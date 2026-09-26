@@ -87,6 +87,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly EncounterSystem _encounters;
     private readonly EnemyView _enemyView;
     private readonly HealthHud _hearts;
+    private readonly Effects _effects;
     private long _ticks;
     private int _cleared;
     private int _over;
@@ -101,6 +102,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null)
     {
         atlas ??= PlaceholderAtlas.Create();
+        _effects = new Effects(seed);
         _chunks = new FloorChunks(seed, content);
         _chunks.Prepare(1, int.MaxValue);
         _layer = new MaterialLayer(
@@ -149,11 +151,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
-        _wandView = new WandView(atlas, content.Spells);
+        _wandView = new WandView(atlas, content.Spells, _effects);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
-        _enemyView = new EnemyView(atlas, content.Enemies);
+        _enemyView = new EnemyView(atlas, content.Enemies, _effects);
         _hearts = new HealthHud(_ui);
     }
 
@@ -247,8 +249,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _layer.Step();
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
-        _wandView.Record(_projectiles.Impacts, _ticks);
-        _enemyView.Record(_health.Events, _shots.Ends, _ticks);
+        _effects.Step();
+        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(at, _run.World.Get<Wizard>(_wizard).FacingLeft), input.Aim, _ticks);
+        _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks);
         _slain += _health.Events.Count(e => e.What == BodyEvent.Slain);
         RaiseCues(before, health);
         if (Health.Dead)
@@ -344,6 +347,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
+        _effects.Clear();
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
             LooseSpellSystem.Lay(_run.World, Position.FromCells(pedestal.X, pedestal.Y), pedestal.Spell, onPedestal: true);
@@ -485,11 +489,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Sprites.AddWizard(sprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
-        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks);
+        _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
+        _effects.QueueLights(_renderer.Lights, blend);
 
         _renderer.Weather = Motes;
         _renderer.AmbientLight = Dungeon;
@@ -499,6 +504,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
+        _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
         _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
         _hearts.Draw(target, Health);
         if (_cleared > 0)

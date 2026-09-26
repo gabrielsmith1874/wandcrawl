@@ -1,0 +1,45 @@
+using Wandcrawl.Core.Raster;
+
+namespace Wandcrawl.Core.Rendering;
+
+/// <summary>
+/// The colors of a family of VFX, darkest first as every Ramp is: a mote starts at the bright end and
+/// cools toward the dark one as it ages. <see cref="Light"/> is the color its flashes cast.
+/// </summary>
+public sealed record EffectLook(Ramp Colors, Rgba32 Light)
+{
+    /// <summary>The violet of arcane Spells, burning to a white core.</summary>
+    public static EffectLook Arcane { get; } = new(Ramp.Of(0x24123e, 0x3e2070, 0x6236a8, 0x8e5ad6, 0xbc92f4, 0xe6d6ff, 0xfff4f8), new(170, 120, 255));
+
+    /// <summary>Fire: ember red through orange to a yellow-white core.</summary>
+    public static EffectLook Fire { get; } = new(Ramp.Of(0x4a1418, 0x8a2a2a, 0xc8442a, 0xf07a34, 0xffb24a, 0xffe07a, 0xfff6c8), LightColors.Fire);
+
+    /// <summary>Gold sparks, as metal struck.</summary>
+    public static EffectLook Gold { get; } = new(Ramp.Of(0x4a2a18, 0x8a5a24, 0xc8903a, 0xf0c860, 0xfff0b0, 0xfffcf0), LightColors.Kelvin(3000));
+
+    /// <summary>The icy cyan of a crystal, for Triggers and their Payloads.</summary>
+    public static EffectLook Crystal { get; } = new(Ramp.Of(0x16203e, 0x223e72, 0x2e6aa4, 0x4c9cc8, 0x94d4ec, 0xe6fbff), LightColors.Crystal);
+
+    /// <summary>The spitter's bile.</summary>
+    public static EffectLook Bile { get; } = new(Ramp.Of(0x16200e, 0x2a3a14, 0x46601c, 0x6c8a26, 0x9cb838, 0xd2e070), new(160, 210, 80));
+
+    /// <summary>Soot and smoke, cool grey-violet; it gives no light.</summary>
+    public static EffectLook Smoke { get; } = new(Ramp.Of(0x16141e, 0x221f2c, 0x2e2a3a, 0x3e3a4c, 0x524e62), Rgba32.Black);
+
+    /// <summary>Steam, pale and cool.</summary>
+    public static EffectLook Steam { get; } = new(Ramp.Of(0x5e5c6c, 0x7e7c8c, 0xa6a4b2, 0xd0cfd8, 0xeceaf2), new(200, 210, 230));
+
+    /// <summary>Stone chips and dust.</summary>
+    public static EffectLook Dust { get; } = new(Ramp.Of(0x16141e, 0x2a2836, 0x42404e, 0x5e5c6c, 0x7e7c8c, 0xa6a4b2), Rgba32.Black);
+
+    /// <summary>A look made from one color: from its shadow through it to a white-hot core, for content that names only a color, such as an Enemy Kind's Telegraph.</summary>
+    public static EffectLook Of(Rgba32 color) => new(
+        new Ramp(
+            Rgba32.Lerp(color, Rgba32.Black, 200),
+            Rgba32.Lerp(color, Rgba32.Black, 130),
+            Rgba32.Lerp(color, Rgba32.Black, 60),
+            color,
+            Rgba32.Lerp(color, Rgba32.White, 110),
+            Rgba32.Lerp(color, Rgba32.White, 210)),
+        color);
+}

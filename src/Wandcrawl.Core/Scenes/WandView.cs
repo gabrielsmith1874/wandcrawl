@@ -1,4 +1,5 @@
 using Arch.Core;
+using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -10,58 +11,79 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// How the Wand's work looks: every Projectile at its height over its ground point, facing the way it
-/// flies and lit by its own glow, a flash of light where one hits, the Training Dummies flashing as
-/// they are hit with the damage rising over them, and the Reticle. Presentation only.
+/// flies and lit by its own glow, the Training Dummies flashing as they are hit with the damage rising
+/// over them, and the Reticle; and the VFX of each Spell, by its <see cref="SpellEffect"/>: a flash at
+/// the held focus on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
+/// Modifier made stronger) and the sparks, flash or blast where one hits. Presentation only.
 /// </summary>
 internal sealed class WandView
 {
     /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells; the pad's right stick puts it as far.</summary>
     public const int ReticleReach = 56;
 
-    private const int FlashTicks = 10;
     private const int GlowRadius = 18;
+    private const int Sub = Position.SubCells;
+    private const int Air = Projectile.Height * Sub;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
-    private static readonly Rgba32 SparkLight = new(170, 120, 255);
-    private static readonly Rgba32 BurstLight = LightColors.Kelvin(3000);
     private static readonly Rgba32 DamageInk = Rgba32.FromRgb(0xffe07a);
 
+    private readonly Registry<SpellId, SpellDef> _spells;
+    private readonly Effects _effects;
     private readonly int[]?[] _looks;
-    private readonly Rgba32[] _glows;
     private readonly int _dummy;
     private readonly int _dummyHit;
     private readonly int _reticle;
-    private readonly List<(Impact Impact, long Tick)> _recent = [];
 
-    public WandView(SpriteAtlas atlas, Registry<SpellId, SpellDef> spells)
+    public WandView(SpriteAtlas atlas, Registry<SpellId, SpellDef> spells, Effects effects)
     {
+        _spells = spells;
+        _effects = effects;
         _looks = [.. spells.All.Select(s => atlas.Contains(SpriteNames.Projectile(s.Look, 0))
             ? Enumerable.Range(0, SpriteNames.ProjectileDirections).Select(d => atlas.IndexOf(SpriteNames.Projectile(s.Look, d))).ToArray()
             : null)];
-        _glows = [.. spells.All.Select(s => s.Look switch
-        {
-            SpriteNames.BurstLook => BurstLight,
-            SpriteNames.TriggerLook => LightColors.Crystal,
-            _ => SparkLight,
-        })];
         _dummy = atlas.IndexOf(SpriteNames.Dummy);
         _dummyHit = atlas.IndexOf(SpriteNames.DummyHit);
         _reticle = atlas.IndexOf(SpriteNames.Reticle);
     }
 
-    /// <summary>Keeps the impacts of tick <paramref name="tick"/> for their flashes.</summary>
-    public void Record(IReadOnlyList<Impact> impacts, long tick)
+    /// <summary>
+    /// Emits the VFX of the tick just stepped: the flash of <paramref name="cast"/> at <paramref name="focus"/>
+    /// along <paramref name="aim"/>, the trail of every Projectile in <paramref name="world"/> and each of <paramref name="impacts"/>.
+    /// </summary>
+    public void Record(World world, IReadOnlyList<Impact> impacts, CastResult? cast, Position focus, int aim, long tick)
     {
-        _recent.RemoveAll(r => tick - r.Tick >= FlashTicks);
-        foreach (var impact in impacts)
+        if (cast is { Projectiles.Count: > 0 } c)
         {
-            _recent.Add((impact, tick));
+            var count = c.Projectiles.Count;
+            var look = _spells[c.Projectiles[0].Spell].Effect.Look;
+            _effects.Burst(look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core, 26, 300 + (60 * count));
+            for (var i = 0; i < count; i++)
+            {
+                var effect = _spells[c.Projectiles[i].Spell].Effect;
+                _effects.Spray(MoteKind.Spark, effect.Look, focus.X, focus.Y, Air, 3, 360, aim + c.Projectiles[i].Offset, 340, 8, lift: 40);
+            }
+        }
+
+        foreach (ref var chunk in world.Query(Flying))
+        {
+            var projectiles = chunk.GetSpan<Projectile>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                Trail(in projectiles[i], positions[i], tick + chunk.Entities[i].Id);
+            }
+        }
+
+        for (var i = 0; i < impacts.Count; i++)
+        {
+            Hit(impacts[i]);
         }
     }
 
-    /// <summary>Queues the Projectiles, the Training Dummies and the hits' light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>.</summary>
-    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend, long tick)
+    /// <summary>Queues the Projectiles, their glow and the Training Dummies for a frame <paramref name="blend"/> of the way to the latest tick.</summary>
+    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend)
     {
         var (sprites, lights) = (renderer.Sprites, renderer.Lights);
         foreach (ref var chunk in world.Query(Flying))
@@ -78,7 +100,7 @@ internal sealed class WandView
                     sprites.Add(look[SpriteNames.Direction(p.Vx, p.Vy)], x, y, SpriteLayer.Standing, lift: Projectile.Height);
                 }
 
-                var glow = p.Stats.Trail == Materials.MaterialId.None ? _glows[p.Spell.Index] : LightColors.Fire;
+                var glow = p.Stats.Trail == Materials.MaterialId.None ? _spells[p.Spell].Effect.Look.Light : LightColors.Fire;
                 lights.Add(x, y - Projectile.Height, GlowRadius, glow, 190);
             }
         }
@@ -90,16 +112,6 @@ internal sealed class WandView
             for (var i = 0; i < chunk.Count; i++)
             {
                 sprites.Add(dummies[i].ShownTicks > Dummy.FlashTicks ? _dummyHit : _dummy, positions[i].CellX, positions[i].CellY);
-            }
-        }
-
-        foreach (var (impact, at) in _recent)
-        {
-            var age = (tick - at) * Motion.Full / FlashTicks;
-            var strength = LightFlash.Strength(age, Motion.Full, impact.Kind == ImpactKind.Bounce ? 120 : 240);
-            if (strength > 0)
-            {
-                lights.Add(impact.X, impact.Y - Projectile.Height, 24, LightFlash.Color(age, Motion.Full, _glows[impact.Spell.Index]), strength);
             }
         }
     }
@@ -127,4 +139,64 @@ internal sealed class WandView
     }
 
     public void DrawReticle(Framebuffer target, UiArt art, int x, int y) => art.DrawAt(target, _reticle, x, y);
+
+    /// <summary>The motes a Projectile at <paramref name="at"/> sheds this tick, behind it: its Spell's trail, flames when it burns, sparks when a Modifier made it stronger.</summary>
+    private void Trail(in Projectile p, Position at, long beat)
+    {
+        var spell = _spells[p.Spell];
+        var effect = spell.Effect;
+        var behind = IntMath.Angle(-p.Vx, -p.Vy);
+        if (beat % Math.Max(1, effect.TrailEvery) == 0)
+        {
+            var life = effect.Trail == MoteKind.Glint ? 9 : 16;
+            _effects.Spray(effect.Trail, effect.Look, at.X, at.Y, Air, 1, 70, behind, 700, life, size: 2);
+        }
+
+        if (p.Stats.Trail != Materials.MaterialId.None)
+        {
+            _effects.Spray(MoteKind.Flame, EffectLook.Fire, at.X, at.Y, Air, 1, 60, behind, 900, 12, lift: 50);
+            if (beat % 3 == 0)
+            {
+                _effects.Spray(MoteKind.Smoke, EffectLook.Smoke, at.X, at.Y, Air, 1, 30, behind, 900, 28, lift: 40);
+            }
+        }
+
+        if (p.Stats.Damage > spell.Projectile.Damage)
+        {
+            _effects.Spray(MoteKind.Spark, EffectLook.Fire, at.X, at.Y, Air, 1, 110, behind, 500, 7);
+        }
+    }
+
+    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, else sparks and a flash, or the Spell's blast.</summary>
+    private void Hit(Impact impact)
+    {
+        var effect = _spells[impact.Spell].Effect;
+        var look = effect.Look;
+        var (x, y) = ((impact.X * Sub) + (Sub / 2), (impact.Y * Sub) + (Sub / 2));
+        switch (impact.Kind)
+        {
+            case ImpactKind.Bounce:
+                _effects.Burst(look, x, y, Air, 2, 5, BurstParts.Core, 16, 140);
+                _effects.Spray(MoteKind.Spark, look, x, y, Air, 3, 260, 0, Turns.Whole, 10, lift: 60);
+                break;
+            case ImpactKind.Quench:
+                _effects.Spray(MoteKind.Smoke, EffectLook.Steam, x, y, Sub * 2, 4, 60, 0, Turns.Whole, 30, lift: 50, size: 2);
+                break;
+            default:
+                if (effect.Blast > 0)
+                {
+                    _effects.Blast(look, impact.X, impact.Y, Projectile.Height, effect.Blast);
+                    break;
+                }
+
+                _effects.Burst(look, x, y, Air, 5, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
+                _effects.Spray(MoteKind.Spark, look, x, y, Air, effect.Sparks, 300, 0, Turns.Whole, 12, lift: 120);
+                if (impact.Kind == ImpactKind.Wall)
+                {
+                    _effects.Spray(MoteKind.Debris, EffectLook.Dust, x, y, Air, 2, 120, 0, Turns.Whole, 30, lift: 40, size: 2);
+                }
+
+                break;
+        }
+    }
 }

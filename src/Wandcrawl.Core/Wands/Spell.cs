@@ -75,4 +75,7 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 
     /// <summary>The Sprite name of its icon in the interface.</summary>
     public string Icon { get; init; } = "";
+
+    /// <summary>How its Projectile glows, trails and hits: presentation only.</summary>
+    public Rendering.SpellEffect Effect { get; init; } = Rendering.SpellEffect.Default;
 }
