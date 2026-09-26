@@ -14,7 +14,7 @@ namespace Wandcrawl.Core.Scenes;
 /// flies and lit by its own glow, the Training Dummies flashing as they are hit with the damage rising
 /// over them, and the Reticle; and the VFX of each Spell, by its <see cref="SpellEffect"/>: a flash at
 /// the held focus on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
-/// Modifier made stronger) and the sparks, flash or blast where one hits. Presentation only.
+/// Modifier made stronger) and the sparks and flash, or the blast of a Spell that explodes, where one hits. Presentation only.
 /// </summary>
 internal sealed class WandView
 {
@@ -146,7 +146,7 @@ internal sealed class WandView
         }
 
         var look = _spells[cast.Projectiles[0].Spell].Effect.Look;
-        _effects.Burst(look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core, 26, 300 + (60 * count));
+        _effects.Burst(look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core);
         for (var i = 0; i < count; i++)
         {
             var effect = _spells[cast.Projectiles[i].Spell].Effect;
@@ -190,7 +190,7 @@ internal sealed class WandView
         switch (impact.Kind)
         {
             case ImpactKind.Bounce:
-                _effects.Burst(look, x, y, Air, 2, 5, BurstParts.Core, 16, 140);
+                _effects.Burst(look, x, y, Air, 2, 5, BurstParts.Core);
                 _effects.Spray(MoteKind.Spark, look, x, y, Air, 3, 260, 0, Turns.Whole, 10, lift: 60);
                 break;
             case ImpactKind.Quench:
@@ -203,7 +203,7 @@ internal sealed class WandView
                     break;
                 }
 
-                _effects.Burst(look, x, y, Air, 5, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
+                _effects.Burst(look, x, y, Air, effect.HitRadius, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
                 _effects.Spray(MoteKind.Spark, look, x, y, Air, effect.Sparks, 300, 0, Turns.Whole, 12, lift: 120);
                 if (impact.Kind == ImpactKind.Wall)
                 {

@@ -105,7 +105,7 @@ public class EffectsTests
     public void An_unlit_blast_queues_no_light()
     {
         var effects = new Effects(7);
-        effects.Blast(EffectLook.Fire, 240, 135, 8, 20, lit: false);
+        effects.Blast(EffectLook.Fire, 240, 135, 8, 20, peak: 0);
         effects.Step();
         var lights = new LightList();
 

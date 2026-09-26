@@ -22,9 +22,12 @@ internal sealed class EnemyView
     private const int LineReach = 64;
     private const int Sub = Position.SubCells;
 
-    // How high over its feet a slain enemy bursts, and how far its blast reaches, in Cells.
+    // How high over its feet a slain enemy bursts, how far its blast reaches, in Cells, and its Light
+    // Flash, kept dim and short so it never washes out the Shots and enemies round it.
     private const int Torso = 6;
     private const int KillBlast = 16;
+    private const int KillPeak = 300;
+    private const int KillLight = 28;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
     private static readonly QueryDescription Burning = new QueryDescription().WithAll<Health, Position>();
@@ -93,7 +96,7 @@ internal sealed class EnemyView
         switch (what)
         {
             case BodyEvent.Slain when kind is { } k:
-                _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast);
+                _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast, KillPeak, KillLight);
                 _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
                 break;
             case BodyEvent.Ignited:

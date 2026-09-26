@@ -473,7 +473,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
-        _doors.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
+        _doors.Queue(_renderer, Floor, camera, target.Width, target.Height);
         QueueFloorLights(_renderer.Lights);
 
         var input = _run.Input;

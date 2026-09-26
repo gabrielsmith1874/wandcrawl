@@ -63,7 +63,7 @@ public sealed class Effects
     public const int BurstCapacity = 96;
 
     /// <summary>Most burst lights queued in one frame, the newest first.</summary>
-    public const int MostLights = 16;
+    public const int MostLights = 6;
 
     private const int Sub = Position.SubCells;
 
@@ -177,13 +177,15 @@ public sealed class Effects
     /// An explosion at world Cell (<paramref name="x"/>, <paramref name="y"/>), <paramref name="height"/>
     /// Cells above the ground, reaching <paramref name="radius"/> Cells: a white-hot core, a burst racing
     /// out over the ground under it, sparks and embers thrown up, chips of stone and a rising cloud of
-    /// smoke, with a Light Flash that casts shadows unless <paramref name="lit"/> is false, for a caller that lights it itself.
+    /// smoke, with a Light Flash that casts shadows, <paramref name="lightRadius"/> Cells round peaking at
+    /// <paramref name="peak"/>/256; a negative one scales with the radius, and a peak of 0 is for a caller that lights it itself.
     /// </summary>
-    public void Blast(EffectLook look, int x, int y, int height, int radius, bool lit = true)
+    public void Blast(EffectLook look, int x, int y, int height, int radius, int peak = -1, int lightRadius = -1)
     {
         radius = Math.Clamp(radius, 4, 48);
         var (sx, sy, rise) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2), Math.Max(0, height) * Sub);
-        Burst(look, sx, sy, rise, radius, 14 + (radius / 2), BurstParts.Core | BurstParts.Ring | BurstParts.Flat | BurstParts.Shadowed, Math.Min(LightList.MaxRadius, 20 + (radius * 3 / 2)), lit ? 520 + (radius * 6) : 0);
+        lightRadius = lightRadius < 0 ? Math.Min(LightList.MaxRadius, 20 + (radius * 3 / 2)) : lightRadius;
+        Burst(look, sx, sy, rise, radius, 14 + (radius / 2), BurstParts.Core | BurstParts.Ring | BurstParts.Flat | BurstParts.Shadowed, lightRadius, peak < 0 ? 520 + (radius * 6) : peak);
         Spray(MoteKind.Spark, look, sx, sy, rise, 6 + radius, radius * 26, 0, Turns.Whole, 20, lift: radius * 16);
         Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, rise, 3 + (radius / 2), radius * 10, 0, Turns.Whole, 34, lift: radius * 6);
         Spray(MoteKind.Debris, EffectLook.Dust, sx, sy, Sub, 2 + (radius / 3), radius * 14, 0, Turns.Whole, 40, lift: radius * 20, size: 2);
