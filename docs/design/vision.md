@@ -121,6 +121,8 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 
 - Capacity is how many Spells the Wand can hold. An empty place is not in the Deck and costs nothing.
 - Capacity limits the Deck, not a cast: a cast may draw every Spell the Wand holds.
+- Decided for Wandcrawl: a Spell found goes into the Wand's first empty place; a full Wand leaves it where it lies.
+- Decided for Wandcrawl: any change to a Wand's Spells (one found, two places swapped, one dropped) fills its Deck again in Wand order (shuffled on a Shuffle Wand), as a recharge does, but keeps its current Mana and the wait running and adds no Recharge Time. Changes come between casts, so the Hand is always empty then.
 
 ### Projectiles in the world
 
