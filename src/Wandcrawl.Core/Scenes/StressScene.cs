@@ -90,7 +90,7 @@ public sealed class StressScene : IScene, IDisposable
     public void Step(long tick, in TickInput input)
     {
         var (mx, my) = Path[(int)(tick / SideTicks % Path.Length)];
-        _room.Step(tick, new TickInput(mx, my, 0, 0, InputActions.None));
+        _room.Step(tick, TickInput.Idle with { MoveX = mx, MoveY = my });
         Scatter();
         Detonate();
     }

@@ -105,8 +105,12 @@ public class FeelTests
         Assert.Equal(TimeScale.FullPercent, last);
     }
 
-    [Fact]
-    public void The_view_leans_along_the_aim_while_casting_and_settles_back_after()
+    [Theory]
+    [InlineData(Framebuffer.WorldWidth - 1, Framebuffer.WorldHeight / 2, 1, 0)]
+    [InlineData(0, Framebuffer.WorldHeight / 2, -1, 0)]
+    [InlineData(Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight - 1, 0, 1)]
+    [InlineData(Framebuffer.WorldWidth / 2, 0, 0, -1)]
+    public void The_view_leans_slightly_toward_the_pointer_and_settles_back_when_it_returns(int pointerX, int pointerY, int signX, int signY)
     {
         using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
         var room = (RoomScene)host.Scene;
@@ -116,18 +120,59 @@ public class FeelTests
         host.Render(frame);
         var still = room.View;
 
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 60; i++)
         {
-            host.Step(new TickInput(0, 0, 0, 0, InputActions.Cast, East));
+            host.Step(TickInput.Idle with { PointerX = (short)pointerX, PointerY = (short)pointerY });
         }
 
         host.Render(frame);
-        Assert.InRange(room.View.Left - still.Left, 10, 16);
-        Assert.InRange(room.View.Top - still.Top, -1, 1);
+        var (dx, dy) = (room.View.Left - still.Left, room.View.Top - still.Top);
+        Assert.Equal(signX, Math.Sign(dx));
+        Assert.Equal(signY, Math.Sign(dy));
+        Assert.InRange(Math.Abs(dx), 0, (Framebuffer.WorldWidth / 16) + 1);
+        Assert.InRange(Math.Abs(dy), 0, (Framebuffer.WorldHeight / 16) + 1);
 
         host.Run(60);
         host.Render(frame);
         Assert.Equal(still, room.View);
+    }
+
+    [Fact]
+    public void The_view_eases_toward_the_pointer_rather_than_jumping()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        var room = (RoomScene)host.Scene;
+        room.Settings = new Settings { ShakePercent = 0 };
+        var frame = Framebuffer.CreateWorld();
+        host.Step();
+        host.Render(frame);
+        var still = room.View.Left;
+        var right = TickInput.Idle with { PointerX = Framebuffer.WorldWidth - 1 };
+
+        host.Step(right);
+        host.Render(frame);
+        var first = room.View.Left - still;
+        for (var i = 0; i < 60; i++)
+        {
+            host.Step(right);
+        }
+
+        host.Render(frame);
+        Assert.InRange(first, 1, ((room.View.Left - still) / 3) - 1);
+    }
+
+    [Fact]
+    public void Where_the_pointer_stands_never_changes_the_simulation()
+    {
+        using var centered = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        using var cornered = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        for (var i = 0; i < 120; i++)
+        {
+            centered.Step(Walk with { PointerX = Framebuffer.WorldWidth / 2, PointerY = Framebuffer.WorldHeight / 2 });
+            cornered.Step(Walk with { PointerX = (short)(i % 2 * Framebuffer.WorldWidth), PointerY = (short)(i % 3 * 100) });
+        }
+
+        Assert.Equal(centered.StateHash(), cornered.StateHash());
     }
 
     [Fact]

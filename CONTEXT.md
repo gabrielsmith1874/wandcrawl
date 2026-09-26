@@ -170,6 +170,10 @@ _Avoid_: Child spell, sub-spell
 **Aim**:
 The direction the Wizard casts toward, carried in each Tick Input as an angle. Every Projectile of a cast leaves along it, scattered only by Spread.
 
+**Camera Lead**:
+How far the view leans from the Wizard toward the pointer, a small share of the way, eased over a few ticks. Presentation only.
+_Avoid_: Camera offset, look-ahead
+
 **Reticle**:
 The mark drawn where the player aims.
 _Avoid_: Crosshair

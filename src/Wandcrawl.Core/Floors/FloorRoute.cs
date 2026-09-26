@@ -81,7 +81,7 @@ public sealed class FloorRoute
         }
 
         var (x, y) = _points[_next];
-        return new TickInput(Toward(x - at.CellX), Toward(y - at.CellY), 0, 0, InputActions.None);
+        return TickInput.Idle with { MoveX = Toward(x - at.CellX), MoveY = Toward(y - at.CellY) };
     }
 
     private static sbyte Toward(int cells) => (sbyte)Math.Clamp(cells * 16, -TickInput.MoveMax, TickInput.MoveMax);

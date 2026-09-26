@@ -83,9 +83,9 @@ public class GoldenTests
     [
         .. Enumerable.Range(0, ticks).Select(i => (i / 50 % 3) switch
         {
-            0 => new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None),
-            1 => new TickInput(0, TickInput.MoveMax, 0, 0, InputActions.None),
-            _ => new TickInput(-TickInput.MoveMax, -40, 0, 0, InputActions.None),
+            0 => TickInput.Idle with { MoveX = TickInput.MoveMax },
+            1 => TickInput.Idle with { MoveY = TickInput.MoveMax },
+            _ => TickInput.Idle with { MoveX = -TickInput.MoveMax, MoveY = -40 },
         }),
     ];
 }
