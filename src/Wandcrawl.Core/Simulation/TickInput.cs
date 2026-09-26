@@ -20,6 +20,9 @@ public enum InputActions : byte
 
     /// <summary>Opens the Wand editing screen, or closes it.</summary>
     Edit = 1 << 6,
+
+    /// <summary>Starts a Dodge Roll.</summary>
+    Dodge = 1 << 7,
 }
 
 /// <summary>
@@ -37,7 +40,7 @@ public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX
     public const int MoveMax = 127;
 
     /// <summary>Actions that fire once and must not repeat when one input covers several ticks.</summary>
-    public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause | InputActions.Edit;
+    public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause | InputActions.Edit | InputActions.Dodge;
 
     public bool Has(InputActions action) => (Actions & action) == action;
 

@@ -284,6 +284,49 @@ public sealed class Canvas
         }
     }
 
+    /// <summary>
+    /// A copy the same size with what is drawn here (its filled bounds) turned <paramref name="quarters"/>
+    /// quarter turns clockwise and stretched into the box at (<paramref name="left"/>, <paramref name="top"/>),
+    /// nearest pixel. Shading keeps its ramps, so a rim light still lifts it.
+    /// </summary>
+    public Canvas Fitted(int left, int top, int width, int height, int quarters = 0)
+    {
+        var (x0, y0, x1, y1) = (Width, Height, -1, -1);
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                if (Filled(x, y))
+                {
+                    (x0, y0, x1, y1) = (Math.Min(x0, x), Math.Min(y0, y), Math.Max(x1, x), Math.Max(y1, y));
+                }
+            }
+        }
+
+        var fit = new Canvas(Width, Height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var (u, v) = ((x + 0.5) / width, (y + 0.5) / height);
+                (u, v) = (quarters & 3) switch { 1 => (v, 1 - u), 2 => (1 - u, 1 - v), 3 => (1 - v, u), _ => (u, v) };
+                var sx = x0 + (int)(u * (x1 - x0 + 1));
+                var sy = y0 + (int)(v * (y1 - y0 + 1));
+                var i = (sy * Width) + sx;
+                if (_ramps[i] is { } ramp)
+                {
+                    fit.Put(left + x, top + y, ramp, _tones[i]);
+                }
+                else if (Filled(sx, sy))
+                {
+                    fit.Set(left + x, top + y, Pixels[sx, sy]);
+                }
+            }
+        }
+
+        return fit;
+    }
+
     /// <summary>A copy for the tick an enemy is hit: the outline kept, everything inside it pale.</summary>
     public Canvas Flash(Rgba32 outline)
     {

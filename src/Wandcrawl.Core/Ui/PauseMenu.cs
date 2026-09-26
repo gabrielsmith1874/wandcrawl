@@ -97,6 +97,7 @@ public sealed class PauseMenu(UiArt art)
         ("MOVE", "WASD / ARROWS / LEFT STICK"),
         ("AIM", "MOUSE / RIGHT STICK"),
         ("CAST", "LEFT MOUSE / PAD RT"),
+        ("DODGE ROLL", "SPACE / RIGHT MOUSE / PAD LT"),
         ("CONFIRM", "ENTER / SPACE / PAD A"),
         ("EDIT WAND", "TAB / PAD BACK"),
         ("MENU", "ESC / PAD START"),

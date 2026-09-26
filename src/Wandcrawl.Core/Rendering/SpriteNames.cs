@@ -20,6 +20,12 @@ public static class SpriteNames
 {
     public const int WizardIdleFrames = 2;
     public const int WizardWalkFrames = 4;
+
+    /// <summary>Frames of the Wizard curled in a Dodge Roll, each a quarter turn on from the last.</summary>
+    public const int WizardRollFrames = 4;
+
+    /// <summary>The Wizard squashed as a Dodge Roll lands.</summary>
+    public const string WizardLand = "wizard-land";
     public const int EnemyFrames = 2;
     public const int BrazierFrames = 2;
 
@@ -79,6 +85,19 @@ public static class SpriteNames
     /// <summary>A frame of the Wizard.</summary>
     public static string Wizard(WizardFacing facing, bool walking, int frame) =>
         string.Create(CultureInfo.InvariantCulture, $"wizard-{Kebab(facing.ToString())}-{(walking ? "walk" : "idle")}{frame}");
+
+    public static string WizardRoll(int frame) => string.Create(CultureInfo.InvariantCulture, $"wizard-roll{frame}");
+
+    /// <summary>
+    /// Every pose of the Wizard in the order the play scenes index them: each facing's idle then walk
+    /// frames, the Dodge Roll's frames, then its landing.
+    /// </summary>
+    public static IEnumerable<string> WizardPoses() =>
+        Enum.GetValues<WizardFacing>().SelectMany(facing =>
+            Enumerable.Range(0, WizardIdleFrames).Select(f => Wizard(facing, false, f))
+                .Concat(Enumerable.Range(0, WizardWalkFrames).Select(f => Wizard(facing, true, f))))
+            .Concat(Enumerable.Range(0, WizardRollFrames).Select(WizardRoll))
+            .Append(WizardLand);
 
     /// <summary>The pale flash of a Wizard frame, with its silhouette, shown for a moment after the Wizard is hurt.</summary>
     public static string WizardHit(WizardFacing facing, bool walking, int frame) => Wizard(facing, walking, frame) + "-hit";
@@ -156,6 +175,12 @@ public static class SpriteNames
                 names.Add(Wizard(facing, true, f));
                 names.Add(WizardHit(facing, true, f));
             }
+        }
+
+        foreach (var pose in WizardPoses().Skip(3 * (WizardIdleFrames + WizardWalkFrames)))
+        {
+            names.Add(pose);
+            names.Add(pose + "-hit");
         }
 
         names.Add(WizardMarker);

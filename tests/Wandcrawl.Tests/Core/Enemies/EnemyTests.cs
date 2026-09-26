@@ -267,6 +267,43 @@ public class EnemyTests
     }
 
     [Fact]
+    public void Shots_and_touches_pass_the_wizard_in_the_air_of_a_dodge_roll_but_land_once_it_lands()
+    {
+        using var arena = new Arena();
+        // Rolling east, through a chaser and into a Shot flying west.
+        arena.Spawn(EnemyKind.Chaser, 5, 0);
+        arena.World.Create(Position.FromCells(20, 0), new Shot(-2 * Position.SubCells, 0, 1));
+
+        arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        arena.Step(WizardSystem.AirborneTicks - 1);
+        Assert.Equal(10, arena.WizardHealth.Points);
+        Assert.Equal(1, arena.World.CountEntities(new QueryDescription().WithAll<Shot>()));
+
+        for (var i = 0; arena.WizardHealth.Points == 10; i++)
+        {
+            Assert.True(i < 300, "The chaser's touch never landed once the Wizard was down.");
+            arena.Step();
+        }
+    }
+
+    [Fact]
+    public void A_dodge_roll_is_in_the_air_for_exactly_its_first_airborne_ticks()
+    {
+        using var arena = new Arena();
+        var airborne = new List<bool>();
+
+        arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        airborne.Add(arena.World.Get<Wizard>(arena.TheWizard).Airborne);
+        for (var i = 1; i < WizardSystem.RollTicks + 2; i++)
+        {
+            arena.Step();
+            airborne.Add(arena.World.Get<Wizard>(arena.TheWizard).Airborne);
+        }
+
+        Assert.Equal(Enumerable.Range(0, airborne.Count).Select(i => i < WizardSystem.AirborneTicks), airborne);
+    }
+
+    [Fact]
     public void A_shot_passes_the_wizard_in_grace()
     {
         using var arena = new Arena();

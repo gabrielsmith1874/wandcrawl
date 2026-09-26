@@ -113,6 +113,7 @@ public class FloorSoundTests
         host.Step();
         Assert.InRange(scene.Mood.Combat, 1, full - 1);
 
+        host.Run(FloorScene.KillHitstop);
         Slay(scene, allBut: 0);
         host.Step();
         Assert.Equal(0, scene.Mood.Combat);

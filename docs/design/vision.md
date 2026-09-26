@@ -23,6 +23,7 @@ Tie-breakers, applied in this order:
 - Keyboard and mouse, and gamepad, from day one, through one input abstraction. The simulation sees only Tick Inputs, never devices.
 - Decided for Wandcrawl: the aim is carried in the Tick Input as an integer angle (1/4096 of a turn, the `Turns.Whole` unit), so a Replay reproduces every shot.
 - Decided for Wandcrawl: holding the cast input casts on every tick the Wand is ready. A press shorter than the wait is not queued.
+- Decided for Wandcrawl: a Dodge Roll, as in Enter the Gungeon, on Space or the right mouse button (the left trigger or shoulder on a pad): 22 ticks and about 38 Cells along the move input (the Aim when standing still), fast at first and slowing to half as it lands; the first 13 ticks are in the air, where touches and Shots pass the Wizard; the Wand holds (still charging) for the whole roll, and the next roll waits 8 ticks after it. Fire underfoot still sets the Wizard Burning. In the air the Wizard is drawn curled into a ball, hopping and turning a quarter every 3 ticks; it lands squashed for 4 ticks, then slides to a stop standing. It is the answer to a runner's dash or a spitter's line that the Wand alone does not give.
 - Decided for Wandcrawl: Tab (keyboard) or Back (gamepad) opens and closes the Wand Editing Screen; B also closes it on a gamepad.
 
 ## Wands
@@ -213,8 +214,22 @@ Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay
 - Decided for Wandcrawl: a Projectile hits an enemy whose body it passes within 2 Cells of, knocks it 2 Cells a tick along its way (dying away by a quarter a tick), and a burning trail sets it Burning. Projectiles never hurt the Wizard, and enemies never hurt each other.
 - Decided for Wandcrawl: fire under a body sets it Burning: an enemy for 140 ticks, losing 2 Health every 20; the Wizard for 70 ticks, losing 1 every 35 (Grace still holds). Standing in fire keeps it alight. Water under it puts it out at once with a hiss. A burning body sets alight whatever burns under its feet (oil, grass, moss), so a burning enemy running through an oil slick lights it.
 - Decided for Wandcrawl: steam is cover: a Shot that meets a Cell of steam dissolves. Walls stop Shots.
-- Decided for Wandcrawl: when the Wizard's Health runs out the world holds still under the Game Over screen, which names the Floor reached and the enemies slain; after 60 ticks a confirm or a pointer press starts the next run on the next seed, as the Pause Menu's Restart does.
+- Decided for Wandcrawl: when the Wizard's Health runs out the world holds still under the Game Over screen, which names the Floor reached and the enemies slain; after 60 ticks Enter, the pad's A or a click starts the next run on the next seed, as the Pause Menu's Restart does. Space, which also rolls, does not, so a dodge mashed in the fight just lost never skips the screen.
 - Decided for Wandcrawl: an Encounter holds at most 8 enemies, the enemy count the performance budget is set for. `bench --scene floor` fights its way to the exit with a `FloorPilot`, which aims at the nearest enemy, casts and holds the Room's clear middle, and reports the most enemies, Projectiles and Shots at once; the same pilot proves in the tests that a fresh run on seeds 1 to 3 reaches the exit of Floor 1.
+
+## Feel
+
+Pillar 2 in practice. Everything here but the Hitstop and the slow motion is presentation: never hashed, never read by a system (ADR 0007).
+
+- Decided for Wandcrawl: the Wizard's walk reaches full speed in 3 ticks and stops in 2 when the move input lets go, 4 to turn back; pushing into a wall builds no speed. Enough weight to read as a body, never enough to lag the stick.
+- Decided for Wandcrawl: a Hitstop (ADR 0006) of 3 ticks when an enemy is slain and 6 when a blow knocks the Wizard; Burning's hurts hold nothing. Clearing a Room slows time to 30% once the last kill's Hitstop is over (the Hitstop itself runs at full speed, 50 ms like any other) and climbs back to full over 30 ticks.
+- Decided for Wandcrawl: a dodge pressed during a Hitstop is kept and starts its Dodge Roll on the first tick that moves the world again, so the kill or hurt that holds the world never eats the press.
+- Decided for Wandcrawl: while the cast input is held the view leans up to 14 Cells along the Aim, easing in and out, over the camera of Rooms and Floors; without it the camera settles exactly as decided there.
+- Decided for Wandcrawl: the screen shakes by trauma (the Settings' shake scales it; 0 turns it off): a little on a hit of an enemy or a Training Dummy, more on a kill, most when the Wizard is hurt; every cast kicks the view a Cell against the Aim. The shake never moves the point the mouse's Aim is measured from.
+- Decided for Wandcrawl: a cast throws the Wizard back a Cell from the Aim for 3 ticks and flares its held focus with a star and a Light Flash; Projectiles trail light over about four ticks of their flight; a hit throws sparks, more off a body than a wall.
+- Decided for Wandcrawl: a hit squashes an enemy wide and low as it flashes white. Each hit on an enemy shows its damage rising from it, merged with hits within 10 Cells and 12 ticks, gold at 10 or more.
+- Decided for Wandcrawl: the Reticle answers the Wand: its four ticks jump out at each cast, are gold while the Cast Delay holds and red while the Wand recharges, with a red ring filling as it recharges; a cross marks a hit, red on a kill. A hurt reddens the edge of the view.
+- Decided for Wandcrawl: with Flashes off in the Settings there is no muzzle flash, no Light Flash of hits or slain enemies, no white hit flash and no red edge; hits still squash.
 
 ## Materials
 

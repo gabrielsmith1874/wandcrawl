@@ -112,6 +112,17 @@ public class InputLogTests
         Assert.Equal(InputActions.None, edit.WithoutEdges().Actions);
     }
 
+    [Fact]
+    public void Dodge_round_trips_and_is_an_edge()
+    {
+        var dodge = new TickInput(127, 0, 0, 0, InputActions.Dodge | InputActions.Cast, 1024);
+        var text = new InputLog("floor", 1, [dodge]).ToString();
+
+        Assert.Contains("1 127 0 0 0 cast+dodge 1024", text, StringComparison.Ordinal);
+        Assert.Equal([dodge], InputLog.Parse(text).Inputs);
+        Assert.Equal(InputActions.Cast, dodge.WithoutEdges().Actions);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("two words")]
