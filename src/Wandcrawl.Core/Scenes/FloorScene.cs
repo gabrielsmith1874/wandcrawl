@@ -178,7 +178,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        _doorView = new DoorView(atlas);
+        _doorView = new DoorView(atlas, _effects);
         var frames = SpriteNames.WizardPoses().ToList();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
@@ -316,6 +316,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _effects.Step();
         _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(at, _run.World.Get<Wizard>(_wizard).FacingLeft), stepped.Aim, _ticks, Settings.Flashes);
         _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks);
+        _doorView.Step(Floor, _doors, _ticks);
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
@@ -517,7 +518,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         for (var i = 0; i < _doors.Length; i++)
         {
             var now = Floor.DoorAt(i);
-            if (now != _doors[i] && (now == DoorState.Open || _doors[i] == DoorState.Open))
+            if (DoorView.Moves(_doors[i], now))
             {
                 var (x, y) = Floor.Plan.Doors[i].Center;
                 Cues.Raise(now == DoorState.Open ? SoundCue.DoorOpen : SoundCue.DoorShut, x - wizard.CellX, y - wizard.CellY);
@@ -614,7 +615,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
-        _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height);
+        _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
 
         var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
