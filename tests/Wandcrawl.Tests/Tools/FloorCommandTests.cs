@@ -2,6 +2,7 @@ using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Tests.Harness;
 using Wandcrawl.Tools;
 
 namespace Wandcrawl.Tests.Tools;
@@ -71,7 +72,7 @@ public class FloorCommandTests
         var log = new StringWriter();
         try
         {
-            FloorCommand.Parse(["--seed", "1", "--out", png, "--depth", "2", "--room", $"{start}", "--mode", "fight"]).Run(log);
+            FloorCommand.Parse(["--seed", "1", "--out", png, "--depth", "2", "--room", $"{start}", "--mode", "fight", "--deck", string.Join(',', TestDecks.Fighting)]).Run(log);
 
             Assert.True(File.Exists(png));
             Assert.Contains($"reached Room {start} of Floor 2", log.ToString(), StringComparison.Ordinal);

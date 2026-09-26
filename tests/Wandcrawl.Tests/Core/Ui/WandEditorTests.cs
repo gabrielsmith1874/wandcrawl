@@ -15,7 +15,14 @@ public class WandEditorTests
     private static readonly TickInput Left = new(-TickInput.MoveMax, 0, 0, 0, InputActions.None);
     private static readonly TickInput Confirm = new(0, 0, 0, 0, InputActions.Confirm);
 
-    private static Wand Starting() => BaseSpells.StartingWand(Content.Base, new Rng(1));
+    // Ten places, eight of them filled, so moves, swaps and the drop well have room to act.
+    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 10 };
+
+    private static Wand Starting() => BaseSpells.Make(
+        Content.Base,
+        Stats,
+        [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.FireTrail, BaseSpells.SparkBolt, BaseSpells.DoubleSpell, BaseSpells.DamagePlus, BaseSpells.SparkBoltWithTrigger, BaseSpells.BouncingBurst],
+        new Rng(1));
 
     private static string?[] Keys(Wand wand) => [.. wand.Places.Select(p => p is { } id ? Content.Base.Spells[id].Id.Key : null)];
 
@@ -36,7 +43,7 @@ public class WandEditorTests
 
     private static TickInput Pointer(int place, InputActions actions)
     {
-        var (x, y) = WandEditor.SlotCenter(place, BaseSpells.StartingStats.Capacity);
+        var (x, y) = WandEditor.SlotCenter(place, Stats.Capacity);
         return new TickInput(0, 0, (short)x, (short)y, actions);
     }
 
