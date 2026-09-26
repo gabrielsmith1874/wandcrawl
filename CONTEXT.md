@@ -214,7 +214,7 @@ How many ticks run per sixtieth of a second of real time. Slow motion lowers it,
 _Avoid_: Time dilation, game speed
 
 **Standstill**:
-A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited. Nothing uses one yet; the Pause Menu runs no ticks at all.
+A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited on the Wand Editing Screen. The Pause Menu runs no ticks at all.
 _Avoid_: Slowdown, world pause
 
 **Pause Menu**:
