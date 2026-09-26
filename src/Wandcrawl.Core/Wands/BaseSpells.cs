@@ -22,7 +22,7 @@ public static class BaseSpells
     private const int Sub = Position.SubCells;
 
     /// <summary>The starting Wand's Wand Stats.</summary>
-    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 10, Spread: WandStats.Degrees(2));
+    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 10, Spread: WandStats.Degrees(5));
 
     /// <summary>
     /// The starting Deck: a Spark Bolt, a Bouncing Burst, a burning Spark Bolt, then a Double Spell whose
