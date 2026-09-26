@@ -18,6 +18,8 @@ public enum SoundCue : byte
     MenuMove,
     Cast,
     Impact,
+    SpellFound,
+    Refused,
 }
 
 /// <summary>

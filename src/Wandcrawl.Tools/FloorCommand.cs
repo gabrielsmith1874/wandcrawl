@@ -16,11 +16,16 @@ namespace Wandcrawl.Tools;
 /// from the start Room by the Doors to that Room of the first Floor (down the stairs, for the exit Room,
 /// to the Floor Cleared screen), and writes the lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
-/// <c>--guard</c> marks a Room as holding enemies, so its Doors lock once the Wizard is inside.
+/// <c>--guard</c> marks a Room as holding enemies, so its Doors lock once the Wizard is inside;
+/// <c>--deck</c> gives the Wand those Spells (keys, comma-separated) in place of the starting Deck;
+/// <c>--edit</c> presses the edit input on arrival and steps the highlight to that place.
 /// </summary>
-public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, int Guard = -1)
+public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, int Guard = -1, IReadOnlyList<string>? Deck = null, int Edit = -1)
 {
-    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--guard <i>]] [--scale <k>]";
+    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--guard <i>] [--deck <keys>] [--edit <place>]] [--scale <k>]";
+
+    // Ticks the Wand Editing Screen shows before the frame is written.
+    private const int EditTicks = 10;
 
     // A walk that has not arrived by then is stuck.
     private const int MostTicks = 60 * 60 * 10;
@@ -29,7 +34,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
     public static FloorCommand Parse(IReadOnlyList<string> args)
     {
-        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "guard");
+        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "guard", "deck", "edit");
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
@@ -37,7 +42,9 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             cli.OptionalInt("room", fallback: -1, min: 0),
             cli.OptionalInt("every", fallback: 0, min: 1),
             cli.OptionalInt("scale", fallback: 1, min: 1),
-            cli.OptionalInt("guard", fallback: -1, min: 0));
+            cli.OptionalInt("guard", fallback: -1, min: 0),
+            cli.Optional("deck")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            cli.OptionalInt("edit", fallback: -1, min: 0));
     }
 
     public void Run(TextWriter log)
@@ -49,7 +56,17 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             return;
         }
 
-        using var host = new SimulationHost(new FloorScene(Seed, Content.Base, ArtBake.Atlas()));
+        FloorScene made;
+        try
+        {
+            made = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), deck: Deck);
+        }
+        catch (ArgumentException e)
+        {
+            throw new UsageException($"'--deck': {e.Message}");
+        }
+
+        using var host = new SimulationHost(made);
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         if (Room >= plan.Rooms.Count || Guard >= plan.Rooms.Count)
@@ -84,6 +101,19 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         for (var i = 0; i < ArrivalTicks; i++)
         {
             host.Step();
+            host.Render(frame);
+        }
+
+        if (Edit >= 0)
+        {
+            host.Step(new TickInput(0, 0, 0, 0, InputActions.Edit));
+            for (var i = 0; i < Edit; i++)
+            {
+                host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
+                host.Step();
+            }
+
+            host.Run(EditTicks);
             host.Render(frame);
         }
 

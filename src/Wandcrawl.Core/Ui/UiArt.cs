@@ -45,6 +45,24 @@ public sealed class UiArt
         Draw(target, sprite, x - r.PivotX, y - r.PivotY);
     }
 
+    /// <summary>Draws Sprite <paramref name="sprite"/> enlarged <paramref name="scale"/> times, nearest neighbor, with its pivot at (x, y); its hard edges stay hard.</summary>
+    public void DrawScaled(Framebuffer target, int sprite, int x, int y, int scale)
+    {
+        var r = Atlas[sprite];
+        var (left, top) = (x - (r.PivotX * scale), y - (r.PivotY * scale));
+        for (var row = 0; row < r.Height; row++)
+        {
+            var from = Atlas.Pixels.Row(r.Y + row).Slice(r.X, r.Width);
+            for (var column = 0; column < r.Width; column++)
+            {
+                if (from[column].A >= 128)
+                {
+                    target.FillRect(left + (column * scale), top + (row * scale), scale, scale, from[column] with { A = 255 });
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Draws Sprite <paramref name="sprite"/> over a <paramref name="width"/> x <paramref name="height"/>
     /// rectangle: the <paramref name="inset"/>-pixel corners as they are, the edges and middle repeated.

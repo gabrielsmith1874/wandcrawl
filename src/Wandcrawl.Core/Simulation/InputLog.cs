@@ -29,6 +29,7 @@ public sealed class InputLog
         (InputActions.PointerHeld, "held"),
         (InputActions.Confirm, "confirm"),
         (InputActions.Cast, "cast"),
+        (InputActions.Edit, "edit"),
     ];
 
     public InputLog(string scene, ulong seed, IEnumerable<TickInput> inputs)

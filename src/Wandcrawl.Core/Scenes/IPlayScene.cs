@@ -21,6 +21,9 @@ public interface IPlayScene : IScene
     /// <summary>Where on the last frame drawn the Wizard's Projectiles leave from, in framebuffer Cells: what the shell measures the mouse's Aim from. Presentation only.</summary>
     (int X, int Y) AimOrigin => (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
+    /// <summary>Whether the Wand Editing Screen is open, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
+    bool Editing => false;
+
     /// <summary>The Settings the game feel is drawn by. Presentation only.</summary>
     Settings Settings { get; set; }
 

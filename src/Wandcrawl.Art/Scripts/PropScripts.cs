@@ -5,7 +5,8 @@ namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
 /// Structure props: statues, hooded mourners on plinths, mossy and rimed; stone braziers with a
-/// gold band, cold or burning in two frames.
+/// gold band, cold or burning in two frames; the Pedestal a Spell waits on, a banded stone column
+/// with arcane runes cut round its top.
 /// </summary>
 internal static class PropScripts
 {
@@ -18,6 +19,32 @@ internal static class PropScripts
         {
             yield return new Sprite(SpriteNames.BrazierLit(f), Brazier(f), 6, 14);
         }
+
+        yield return new Sprite(SpriteNames.Pedestal, Pedestal(), 6, 15);
+    }
+
+    private static Canvas Pedestal()
+    {
+        var c = new Canvas(13, 17);
+        const double Cx = 6.5;
+        c.Ball(Cx, 15, 5.5, 1.5, Palette.Stone, ambient: 0.12, bias: -0.06);
+        c.Cone(Cx, 7, 14, 2.4, 3.4, Palette.Stone, ambient: 0.16);
+        for (var x = 3; x <= 9; x++)
+        {
+            c.Put(x, 10, Palette.Gold, x < 7 ? 0.5 : 0.28);
+        }
+
+        // The top: a slab seen from above, its face lit, runes glowing round the rim.
+        c.Cone(Cx, 5, 7, 5.5, 5.5, Palette.Stone, ambient: 0.14, bias: -0.04);
+        c.Ball(Cx, 4.6, 5.5, 2.2, Palette.Stone, ambient: 0.2, bias: 0.06);
+        c.Ball(Cx, 4.2, 3.2, 1.1, Palette.Night, ambient: 0.2, bias: 0);
+        foreach (var (x, y, tone) in ((int, int, double)[])[(2, 6, 0.7), (4, 6, 0.9), (8, 6, 0.8), (10, 6, 0.6), (6, 4, 1)])
+        {
+            c.Put(x, y, Palette.Arcane, tone);
+        }
+
+        c.Outline(Palette.Outline);
+        return c;
     }
 
     private static Canvas Statue(Rng rng)

@@ -148,6 +148,10 @@ _Avoid_: Multishot
 **Trigger**:
 A Projectile that draws a Payload for itself and releases it when it hits something.
 
+**Loose Spell**:
+A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand's first empty place; a full Wand leaves it lying.
+_Avoid_: Pickup
+
 **Training Dummy**:
 A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
 _Avoid_: Target dummy, test enemy
@@ -188,6 +192,10 @@ _Avoid_: Chamber
 **Exit Stairs**:
 The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins.
 
+**Pedestal**:
+A stone stand in some Rooms of a Floor holding a Spell to be found.
+_Avoid_: Altar, chest
+
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
@@ -206,12 +214,16 @@ How many ticks run per sixtieth of a second of real time. Slow motion lowers it,
 _Avoid_: Time dilation, game speed
 
 **Standstill**:
-A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited. Nothing uses one yet; the Pause Menu runs no ticks at all.
+A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited on the Wand Editing Screen. The Pause Menu runs no ticks at all.
 _Avoid_: Slowdown, world pause
 
 **Pause Menu**:
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
 _Avoid_: Options menu, escape menu
+
+**Wand Editing Screen**:
+The screen that shows the Wizard's Wand whole, its Wand Stats and every place in Wand order, where its Spells are reordered or dropped. It opens only in a Room without enemies, and holds the world in a Standstill while open.
+_Avoid_: Inventory
 
 **Settings**:
 The player's choices of volume, display, frame pacing, feel and lighting. They are kept in their own file in the app-data folder and never reach the simulation.
