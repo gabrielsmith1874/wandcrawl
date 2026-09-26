@@ -20,7 +20,6 @@ internal sealed class LooseSpellView
     private const int BobTicks = 10;
     private const int NameReach = 56;
 
-    private static readonly QueryDescription Lying = new QueryDescription().WithAll<LooseSpell, Position>();
     private static readonly Rgba32 Glow = new(170, 120, 255);
     private static readonly int[] Bob = [0, 1, 2, 1];
 
@@ -41,7 +40,7 @@ internal sealed class LooseSpellView
     /// <summary>Queues every Loose Spell's Sprites and glow for a frame at tick <paramref name="tick"/>.</summary>
     public void Queue(WorldRenderer renderer, World world, long tick)
     {
-        foreach (ref var chunk in world.Query(Lying))
+        foreach (ref var chunk in world.Query(LooseSpellSystem.Lying))
         {
             var spells = chunk.GetSpan<LooseSpell>();
             var positions = chunk.GetSpan<Position>();
@@ -67,7 +66,7 @@ internal sealed class LooseSpellView
     /// <summary>The name of each Loose Spell near <paramref name="wizard"/> over it, and "WAND FULL" when the Wizard is in reach of one it cannot take.</summary>
     public void DrawNames(Framebuffer target, Camera camera, World world, Position wizard, bool full, long tick)
     {
-        foreach (ref var chunk in world.Query(Lying))
+        foreach (ref var chunk in world.Query(LooseSpellSystem.Lying))
         {
             var spells = chunk.GetSpan<LooseSpell>();
             var positions = chunk.GetSpan<Position>();
