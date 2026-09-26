@@ -1,0 +1,289 @@
+# Wandcrawl
+
+A room-based pixel-art dungeon crawler built on Noita's wand system, in a world whose matter is simulated Cell by Cell. All art and sound are authored as code.
+
+## Language
+
+### World
+
+**Cell**:
+The smallest unit of the world. One Cell is exactly one art pixel.
+_Avoid_: Tile, voxel, pixel (when meaning a world unit)
+
+**Material**:
+The substance that occupies a Cell, such as sand, water or oil, together with the rules for how it behaves and reacts.
+
+**Material Layer**:
+The simulated grid of Cells that makes up the ground, walls and liquids of the world.
+_Avoid_: Terrain, level geometry
+
+**Chunk**:
+A fixed square block of Cells. The world is generated, simulated and stored Chunk by Chunk.
+_Avoid_: Tile, sector, region
+
+**Ground**:
+What a Cell is left holding when the Material occupying it flows away or runs out, such as the flagstone under a puddle. Burning can change it for good. The walkable surface of a Room is Ground.
+_Avoid_: Underlay
+
+**Active Chunks**:
+The Chunks around the focus, the middle of the view, where the Material Layer is simulated. Chunks outside them do not change.
+_Avoid_: Loaded region, simulation zone
+
+**Persistence Tier**:
+How a Chunk left behind is kept: Near (frozen in full, resumes exactly), Far (a diff against its seeded generation) or Pruned (regenerated fresh, its changes lost). Chunks move to lower tiers with distance and age.
+_Avoid_: Cache level, LOD
+
+**Height**:
+How high a Cell stands. It fakes verticality in the top-down view: walls, pits, cliffs, and liquids running downhill.
+_Avoid_: Z, elevation
+
+**Reaction**:
+A world event where Materials interact, such as water meeting fire to make steam.
+_Avoid_: Combo, chemistry event
+
+**Deposit**:
+Material written into the bare Cells around a point, such as a splash. It lies over the Ground rather than becoming it, so what burns or melts away leaves the Ground below.
+
+**Structure**:
+A place in the world built from Cells by a Structure Script and set over the land around it, with its props, such as the test Room or the Flooded Crypt.
+_Avoid_: POI, building, prefab
+
+**Structure Script**:
+Code that deterministically generates one kind of Structure from a seed.
+_Avoid_: Prefab, template
+
+**Entity**:
+Anything in the world that is not a Cell, such as the Wizard, enemies and Projectiles. It moves freely over the Material Layer.
+_Avoid_: Actor, object
+
+**Wizard**:
+The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
+_Avoid_: Hero, player (when meaning the Entity), avatar
+
+**Footing**:
+How a Cell treats whoever walks on it: open, slowing (water, oil, ice) or impassable (stone, walls, cliffs).
+_Avoid_: Walkability, terrain type
+
+### Wands
+
+**Wand**:
+The weapon the Wizard casts with: a Deck of Spells and the Wand Stats that set how it casts.
+_Avoid_: Gun, Grimoire
+
+**Wand Stats**:
+The numbers that set how a Wand casts: Mana, Mana Charge Speed, Cast Delay, Recharge Time, Spells per Cast, Shuffle, Capacity and Spread.
+
+**Deck**:
+The Spells of a Wand waiting to be drawn, in the order they will be drawn. A recharge restores it to Wand order, or a random order on a Shuffle Wand.
+_Avoid_: Magazine, spell list
+
+**Hand**:
+The Spells drawn by the cast in progress. None of them can be drawn again until the cast ends and they move to the Discard.
+
+**Discard**:
+The Spells already cast, or skipped for want of Mana, since the Deck was last filled.
+
+**Draw**:
+Taking the top Spell of the Deck for a cast. A cast starts with Spells per Cast draws, and Modifiers, Multicasts and Triggers make more.
+
+**Wrap**:
+A draw finding the Deck empty in the middle of a cast, so the Discard returns to the Deck and the cast goes on. The Wand recharges after that cast.
+
+**Cast**:
+One firing of a Wand: its draws, and the Projectiles that leave the Wand together at the end.
+_Avoid_: Volley
+
+**Spells per Cast**:
+The Wand Stat for how many draws a cast starts with. With no Multicast, it is how many Projectiles each cast fires.
+
+**Mana**:
+What a Wand spends to cast Spells: both the Wand Stat for how much it holds when full and what it holds now. A Spell that costs more than the Wand holds is skipped.
+_Avoid_: Ammo
+
+**Mana Charge Speed**:
+The Wand Stat for how much Mana the Wand regains per second.
+_Avoid_: Mana regen
+
+**Cast Delay**:
+The wait after a cast before the Wand can cast again: the Wand's own, plus the Cast Delay of the Spells in that cast.
+_Avoid_: Fire rate
+
+**Recharge Time**:
+The wait while a Wand whose Deck ran out or wrapped fills its Deck again: the Wand's own, plus the Recharge Time of the Spells cast. It runs alongside the Cast Delay, and the longer of the two holds.
+_Avoid_: Reload
+
+**Shuffle**:
+The Wand Stat that, when set, orders the Deck at random each time it is filled, instead of in Wand order.
+
+**Capacity**:
+The Wand Stat for how many Spells a Wand can hold.
+_Avoid_: Deck size
+
+**Spread**:
+How far a Projectile may stray from the aim: the Wand's Spread plus that of the Spells in its group.
+_Avoid_: Accuracy
+
+**Spell**:
+One entry in a Wand, of one of four kinds: Projectile, Modifier, Multicast or Trigger.
+_Avoid_: Rune, card
+
+**Projectile**:
+The kind of Spell that puts something into the world when cast, such as Spark Bolt, and the Entity it puts there, which leaves the Wand carrying the Modifiers of its group.
+_Avoid_: Bullet
+
+**Modifier**:
+The kind of Spell that changes every Projectile of its group, such as more damage or speed, and draws one more Spell into it.
+
+**Multicast**:
+The kind of Spell that draws several more Spells into the same group, so they leave together, such as Double Spell.
+_Avoid_: Multishot
+
+**Trigger**:
+A Projectile that draws a Payload for itself and releases it when it hits something.
+
+**Payload**:
+The Spells a Trigger draws for itself during the cast, released as Projectiles when the Trigger hits. The Modifiers of the cast do not reach it; its own Modifiers apply only within it.
+_Avoid_: Child spell, sub-spell
+
+### Rooms
+
+**Room**:
+One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
+
+**Door**:
+An opening that joins two Rooms. A Room's Doors close while enemies remain in it.
+
+**Floor**:
+One level of the dungeon: a set of Rooms joined by Doors, laid out from a seed. Not the ground a Room stands on, which is Ground.
+_Avoid_: Chamber
+
+### Play
+
+**Tick**:
+One fixed step of the simulation. There are 60 ticks per second of play, and all simulation time is counted in ticks.
+_Avoid_: Timestep
+
+**Tick Input**:
+The player's abstract intent for one tick: movement, pointer presses, releases and drags, confirm and pause. Aim and cast come with the MVP. The simulation sees only Tick Inputs, never devices.
+_Avoid_: Input frame, input event
+
+**Time Scale**:
+How many ticks run per sixtieth of a second of real time. Slow motion lowers it, while every tick stays the same size.
+_Avoid_: Time dilation, game speed
+
+**Pause Menu**:
+The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
+_Avoid_: Options menu, escape menu
+
+**Settings**:
+The player's choices of volume, display, frame pacing, feel and lighting. They are kept in their own file in the app-data folder and never reach the simulation.
+_Avoid_: Preferences
+
+### Art and sound
+
+**Art Script**:
+Code that deterministically draws a Sprite. It is the only source of truth for that art.
+_Avoid_: Asset source, generator
+
+**Sprite**:
+An image of an Entity, a prop or an interface element, baked from an Art Script.
+_Avoid_: Texture, image, asset
+
+**Atlas**:
+The packed runtime image of every baked Sprite, together with the manifest that names where each Sprite sits in it.
+_Avoid_: Sprite sheet, texture atlas
+
+**Ramp**:
+An ordered run of palette colors that a surface is shaded along, darkest first. Values between two colors are dithered, never blended into new colors.
+_Avoid_: Gradient
+
+**Contact Sheet**:
+One labeled image that shows every baked Sprite, enlarged, so all the art can be reviewed at a glance.
+_Avoid_: Sprite sheet (that is the packed runtime image), preview
+
+**Sound Script**:
+Code that deterministically synthesizes the sound of one Sound Cue, or one Stem. It is the only source of truth for that sound.
+_Avoid_: Sound asset, SFX file
+
+**Sound Cue**:
+A moment of play that a sound effect answers, such as a footstep or a Reaction. Scenes raise them; the shell plays the baked sound for each.
+_Avoid_: Sound event, SFX trigger
+
+**Mixer**:
+The shell's single path for all sound. It decides which Sound Cues are heard, how loud and where, and keeps the sum from clipping.
+_Avoid_: Audio engine, sound manager
+
+**Stem**:
+One loopable layer of the generative music, the drone or the combat pulse, baked from a Sound Script. The Mixer plays the Stems in step and fades them by play state.
+_Avoid_: Track, music loop
+
+**Voice**:
+One sound playing in the Mixer. Each Sound Cue may hold only a limited number of Voices at once.
+_Avoid_: Sound channel
+
+**VFX**:
+Visuals drawn at runtime that are neither Cells nor Sprites, such as particles, lights, glows and weather.
+_Avoid_: Particles (as the category name)
+
+**Light Field**:
+Light baked Chunk by Chunk from the lights that never move there, with the shadows walls and props cast and the ambient occlusion where the Ground meets them, kept until what it was baked from changes.
+_Avoid_: Lightmap
+
+**Light Flash**:
+The short flare of light at a hit or an explosion: bright at once, then fading like a cooling fireball, casting shadows while it lasts. Presentation only.
+_Avoid_: Flash light, screen flash (that is the whole view turning white)
+
+### Tooling
+
+**Input Log**:
+The Tick Input of every tick, together with the Scene and seed the simulation started from.
+_Avoid_: Input history, input file
+
+**Replay**:
+Re-simulating an Input Log from its seed. It reproduces the simulation exactly, tick for tick.
+_Avoid_: Playback
+
+**Scene**:
+A named setup that runs headless from a seed, used by the game, the render tool and tests.
+_Avoid_: Demo, sandbox
+
+**State Hash**:
+A single number summarizing the entire simulation state. Equal hashes after the same ticks mean the runs are identical.
+_Avoid_: Checksum, world hash
+
+**State Dump**:
+A human-readable text listing of the simulation state at one tick, including its State Hash.
+_Avoid_: State log
+
+**Golden Snapshot**:
+An approved render or State Hash, committed to the repo, that tests compare against exactly.
+_Avoid_: Reference image, baseline image
+
+### Mods
+
+**Mod**:
+A folder of code and assets, loaded at start, that adds to or changes the game.
+_Avoid_: Plugin, addon, DLC
+
+**Registry**:
+The open list of one kind of content, such as the Scenes, that the base game and Mods add to.
+_Avoid_: Database
+
+**Content**:
+Every Registry of one Mod Set, frozen: what every Scene reads its content from.
+
+**Namespaced Id**:
+The name of one piece of content, prefixed by the Mod that registered it, such as `wandcrawl:room`.
+_Avoid_: Slug
+
+**Load Order**:
+The fixed order in which Mods are loaded and register.
+_Avoid_: Mod priority
+
+**Mod Set**:
+The Mods a game has loaded, in Load Order, named by one hash.
+_Avoid_: Modpack
+
+**Mod API**:
+The public surface of the game that Mods build on, with its own version.
+_Avoid_: SDK

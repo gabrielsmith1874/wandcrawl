@@ -1,0 +1,112 @@
+# AGENTS.md
+
+Wandcrawl is a room-based pixel-art dungeon crawler: the Wizard fights through Rooms with a Wand that follows Noita's wand rules exactly, aimed by hand, in a world of simulated Materials that burn, flood and boil. All art and sound are authored as code. Design brief: [docs/design/vision.md](docs/design/vision.md).
+
+## Invariants (non-negotiable)
+
+Each is (or will be) enforced by a blocking CI check. Breaking one needs an accepted ADR first.
+
+- **All art and SFX are code** ([ADR 0001](docs/adr/0001-all-art-and-sound-authored-as-code.md)). Change the Art Script or Sound Script, never a baked file. Baked output is gitignored and never committed. Licensed music is the only exemption.
+- **Strict determinism** ([ADR 0002](docs/adr/0002-strict-determinism.md)). Fixed 60 Hz tick. One seeded Rng stream per system. In simulation code: no wall clock, no `System.Random`, no dependence on unordered iteration (`Dictionary`/`HashSet` order) or thread scheduling, and no floating point (`float`, `double`, `decimal`, `MathF`, `System.Numerics`, `RngFloats`, the double `Turns`; use `IntMath`), so every machine computes the same ticks. Parallel work runs in a fixed order.
+- **CPU-composited world** ([ADR 0003](docs/adr/0003-cpu-composited-world-gpu-post-only.md)). Core draws the whole 480x270 world buffer. The GPU only upscales and applies optional post. Nothing gameplay-relevant lives in post.
+- **Core never references MonoGame.** `Wandcrawl.Core` stays headless.
+- **Architecture changes go through an ADR** ([ADR 0004](docs/adr/0004-architecture-is-enforced-and-changed-only-by-accepted-adr.md)). New dependency, layering change, or relaxing a banned API: add `docs/adr/NNNN-title.md` with `Status: proposed` and stop. Do not work around the rule.
+- **Content is typed C# data in open Registries** ([ADR 0008](docs/adr/0008-content-is-typed-data-in-open-registries-and-mods-register-namespaced-content.md)). The base game registers as the Mod `wandcrawl` into the Registries of a `Content`, which every scene is made with; behavior lives on the definition, never in a switch over content kinds, and no static field holds content. Only Scenes are in Registries so far. Materials, their Reactions and Footings still live in static catalogs in Core (`MaterialCatalog`, `FootingCatalog`) until they move into Registries. Structure Scripts are code.
+
+## Start here for the MVP
+
+The repo holds the engine and one playable scene: the Wizard walking a hand-built test Room with lighting (`room`). There is no Wand, enemy, Projectile, health, Floor or Door yet.
+
+- Build the MVP on the branch `feat/mvp`, to the MVP scope in [vision.md](docs/design/vision.md) (MVP scope, Wands, Rooms and Floors). The weapon model is [ADR 0009](docs/adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md).
+- Wand evaluation goes in a new Core folder `Wands` (`Wandcrawl.Core.Wands`). It is simulation code: integer math only (`IntMath`, angles in `Turns.Whole` units), and each Wand draws Shuffle and Spread from its own seeded Rng stream (`run.Stream(...)`). Spells are a Registry on `Content`; the four Spell kinds are a closed enum. Add `Wands` to `SimulationFolders` in `tests/Wandcrawl.Tests/Architecture/ArchitectureTests.cs` so the float ban covers it.
+- `TickInput` needs aim and cast: the aim as an integer angle (1/4096 of a turn, decided in vision.md) and a held cast action. Extend the Input Log format and `DeviceInput` with them (the right stick drives the pad cursor today).
+- Still to build: enemies (the `chaser` and `runner` Sprites exist, no enemy system does), Projectiles, health, Rooms and Doors of a Floor, and the Wand editing screen. `RoomGraph` and `StructureScript` are the starting point for Floor layout.
+- Every new term (Wand, Deck, Room and the rest are already in CONTEXT.md) goes into [CONTEXT.md](CONTEXT.md) in the same change. The MVP sets the enemy and Projectile counts of the performance budget, and `bench` checks them from then on.
+
+## Dev loop
+
+Run from the repo root. Warnings are errors. Tests run on Microsoft.Testing.Platform (set in `global.json`).
+
+```sh
+dotnet build                                   # must be green
+dotnet test                                    # unit, snapshot, determinism, architecture
+dotnet format --verify-no-changes              # format check (CI blocking); `dotnet format` fixes
+dotnet run -c Release --project src/Wandcrawl.Game -- --mute   # play (always Release; agents always add --mute)
+dotnet run -c Release --project src/Wandcrawl.Game -- --mute --smoke-ticks 300 --screenshot artifacts/render/shell.png   # launch check, exits 0
+```
+
+Golden Snapshots live in `tests/Snapshots/Golden`. On mismatch, `artifacts/snapshots/` gets `{name}.received.png` and `{name}.diff.png`. Approve an intended change with `WANDCRAWL_APPROVE=1 dotnet test` (PowerShell: `$env:WANDCRAWL_APPROVE=1; dotnet test`, then `Remove-Item Env:WANDCRAWL_APPROVE`) and commit the goldens.
+
+Tools CLI (`src/Wandcrawl.Tools`, details in its README):
+
+```sh
+dotnet run --project src/Wandcrawl.Tools -- render --scene room --seed 1 --ticks 120 --out artifacts/render/frame.png [--scale 3] [--dump artifacts/render/frame.txt | --dump -] [--menu pause|settings|controls|restart]
+dotnet run --project src/Wandcrawl.Tools -- vocab-check   # glossary lint, warning only
+dotnet run --project src/Wandcrawl.Tools -- bake [--out artifacts/bake] [--seed 1] [--sheet]   # Art Scripts -> atlas.png + atlas.txt, Sound Scripts -> sfx/*.wav + music/*.wav
+dotnet run --project src/Wandcrawl.Tools -- sheet [--out artifacts/bake/contact-sheet.png] [--seed 1]   # Contact Sheet: every Sprite at 4x and 1x
+dotnet run --project src/Wandcrawl.Tools -- replay --log artifacts/replays/latest.log --out artifacts/render/replay.png [--tick <n>] [--scale 3] [--dump -]
+dotnet run -c Release --project src/Wandcrawl.Tools -- bench [--seed 1] [--warmup 120] [--ticks 600] [--workers 4] [--out artifacts/bench/stress.png] [--scene stress|stress-heavy|room] [--lighting high|low|off]   # budget check, exit 1 when over
+```
+
+Scenes are registered in `Content.Scenes` in Core: `test-pattern`, `materials`, `room` and `crypt`. An unknown `--scene` prints the known ones. The interface (the Pause Menu) is drawn by Core, so `render --menu` shows it headless; the shell's GPU post shows only in a smoke `--screenshot`. For scripted input, write an Input Log by hand (format in the Tools README) and render it with `replay`. The game writes `artifacts/replays/latest.log` on exit.
+
+Art: `render`, `replay` and the Golden Snapshots draw with the atlas built in memory from the Art Scripts, exactly as `bake` writes it. The game loads the baked files from `artifacts/bake/` and falls back to placeholder Sprites, with a message, when they are missing or older than the Art Scripts, so run `bake` after changing art or sound. Review art on the Contact Sheet (`sheet`) and in a render.
+
+Performance budget (Ryzen 5 3600 class, [ADR 0007](docs/adr/0007-rendering-runs-at-display-refresh-within-a-render-budget.md)): the simulation ticks at 60 Hz; rendering runs at display refresh, interpolated between the last two ticks. The world render of a new tick at most 2.5 ms at p95 on the CPU; the p95 simulation plus 2.4 p95 world renders (144 / 60: one of the new tick, 1.4 between ticks, which reuse the shaded Cells) within one tick (16.67 ms). Interpolation and presentation effects (shake, particles, flashes, audio) are never hashed and never feed simulation state.
+
+`bench` times `StressScene` in Core (bench only, not a registered scene): the test Room with Materials scattered over it every tick, 12 explosions and 150 drifting lights round the Wizard walking a square. It exits 1 when either check fails. `--scene stress-heavy` (40 explosions, 400 lights) is past the budget by design and information only; `--scene room` times the Room as the shell plays it, against the same checks. Enemy and Projectile budgets are set by the MVP. Run it in Release; CI runs it as information only.
+
+## Where things go
+
+| Path | Purpose | May reference |
+|---|---|---|
+| `src/Wandcrawl.Core` | Simulation, Entities (Arch ECS), movement, the Material Layer, Structures, Registries, scenes, the CPU renderer, the Mixer, the Pause Menu and Settings, shared raster primitives (`Wandcrawl.Core.Raster`) | Arch and the BCL only. Never MonoGame. |
+| `src/Wandcrawl.Art` | Art Scripts, Sound Scripts and the synthesizer, the bake (atlas, manifest, WAVs, Contact Sheet), PNG encode and decode | Core, Stb image packages |
+| `src/Wandcrawl.Game` | MonoGame DesktopGL shell: window, input devices, audio output, GPU upload, post | Core, Art (baked output only), MonoGame |
+| `src/Wandcrawl.Tools` | CLI: render, replay, bake, sheet, bench, vocab-check | Core, Art |
+| `tests/Wandcrawl.Tests` | xUnit: unit, golden snapshot, determinism hash, architecture tests | Any project except Game |
+| `tests/Snapshots/Golden` | Golden Snapshots (committed) | |
+| `tools/vocab-check` | Glossary lint allow-list | |
+| `docs/adr` | Architecture decisions | |
+| `docs/design` | Design docs (the vision brief) | |
+| `CONTEXT.md` | Glossary | |
+| `artifacts/` | Build and bake output (gitignored) | |
+| `.claude/` | Claude config: hooks, review agents, skills (see Claude config) | |
+
+Each project folder has a README: purpose, allowed dependencies, entry points, conventions. Read it before touching the project and keep it accurate.
+
+Committed: Golden Snapshots. Not committed: anything baked.
+
+## Naming
+
+- Use the terms in [CONTEXT.md](CONTEXT.md) exactly, in code, docs and commits. Never use a term listed as _Avoid_.
+- A new domain term goes into CONTEXT.md (definition only, no implementation detail) in the same change that introduces it.
+- The glossary lint (`vocab-check`) only warns for now (ADR 0004). False positives go in `tools/vocab-check/allowlist.txt` with a reason; prefer renaming.
+
+## Change policy
+
+- Every change is a PR on a conventional branch (`feat/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`).
+- Commits use conventional messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`). Concise, no AI attribution.
+- A PR merges only after CI is green and the architecture-reviewer agent has passed it. A human merges.
+- Architecture changes need an ADR accepted by the human before the implementing PR merges (ADR 0004).
+- Write behavior-focused xUnit tests for logic you add. Never weaken a test to make it pass.
+- Smallest complete change. If something is out of scope, leave a clean seam and note it.
+- Drift audits are run by hand (audit-drift skill), not on a schedule.
+
+## Verifying visual work
+
+Tests passing is not enough for anything that changes pixels.
+
+1. Render headless with the `render` command (fixed scene, seed, ticks) to a PNG.
+2. Look at the PNG yourself. Iterate until it looks right.
+3. For art, bake and check the Contact Sheet.
+4. Compare against the art direction in [vision.md](docs/design/vision.md) (Art direction): limited palette on dithered Ramps, dark outlines, light from the top left, the Light Field, and the Wizard, enemies and Projectiles readable over busy Materials and in dark Rooms.
+5. If a Golden Snapshot changes on purpose, update it in the same PR and say why. On failure the test writes a diff image; inspect it before updating anything.
+
+## Claude config
+
+Project config lives in `.claude/` (hooks in `settings.json`, scripts in `.claude/hooks/`, which need bash and git; on Windows, Git Bash). Personal overrides go in `.claude/settings.local.json`, which is gitignored.
+
+- Hooks: before an edit, writes to baked or build output (`artifacts/`, `bin/`, `obj/`, `TestResults/`, `out/`, `Baked/`) and to Golden Snapshots are blocked. After an edit to a `.cs` or `.csproj` file, its project is built and errors come back at once. On stop, the full Release build and test run (as CI) must be green or the agent is sent back to fix it; a green tree is remembered, so an unchanged tree is not re-run.
+- Agents (`.claude/agents`), review only: `architecture-reviewer` (a diff against AGENTS.md, the ADRs, CONTEXT.md and the READMEs), `art-reviewer` (renders and the Contact Sheet against the art direction in vision.md, crop by crop), `feel-reviewer` (the `room` scene, replays and State Dumps for game feel and clarity), `perf-reviewer` (the bench and the hot paths).
+- Skills (`.claude/skills`): `render` (headless render and look), `bake` (atlas, sounds, Contact Sheet), `polish` (render, art and feel review in parallel, fix, re-render), `new-material` (catalog row, test and snapshot, the same way every time), `new-structure` (Structure Script, props, test and snapshot), `audit-drift` (manual drift audit, report and issues list).

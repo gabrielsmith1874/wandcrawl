@@ -1,0 +1,237 @@
+# Wandcrawl: Vision
+
+A room-based pixel-art dungeon crawler in the spirit of Enter the Gungeon, built on Noita's wand system. Native desktop, Steam as the target platform.
+
+This document is the authoritative design brief. Terms follow [CONTEXT.md](../../CONTEXT.md). Architecture decisions are in [docs/adr](../adr).
+
+## Pitch
+
+You aim, you fire, and your Wand decides what comes out. Every Spell you slot changes what one cast does, and the Room's Materials burn, flood and boil around the result.
+
+## Pillars
+
+Tie-breakers, applied in this order:
+
+1. **The Wand is the build.** Noita's wand rules, exactly, so a Deck can be read, predicted and broken.
+2. **Shooting feels good.** Manual aim, instant response, readable Projectiles.
+3. **Rooms react.** Fire, water, oil and steam are simulated Cells, not decoration.
+
+## Controls
+
+- Move with WASD or the left stick. Aim with the mouse or the right stick. Hold the cast input (left mouse button or right trigger) to cast.
+- There is no auto-aim. Every Projectile leaves along the aim, scattered only by Spread.
+- Keyboard and mouse, and gamepad, from day one, through one input abstraction. The simulation sees only Tick Inputs, never devices.
+- Decided for Wandcrawl: the aim is carried in the Tick Input as an integer angle (1/4096 of a turn, the `Turns.Whole` unit), so a Replay reproduces every shot.
+- Decided for Wandcrawl: holding the cast input casts on every tick the Wand is ready. A press shorter than the wait is not queued.
+
+## Wands
+
+See [ADR 0009](../adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md). The rules below follow Noita's wand mechanics as documented on the Noita wiki (sources at the end). Where the wiki does not settle a case, the rule is marked "Decided for Wandcrawl".
+
+### Wand stats
+
+| Stat | Meaning | Held in the simulation as |
+|---|---|---|
+| Mana | The Mana the Wand holds when full (Noita's Mana Max). The Wand also has its current Mana, which casting spends. | Integer, in 1/60 Mana |
+| Mana Charge Speed | Mana regained per second. | Integer, 1/60 Mana per tick, so a second of 60 ticks adds exactly the stat |
+| Cast Delay | The wait after a cast before the Wand can cast again. | Ticks (one tick is one Noita frame, both 60 per second) |
+| Recharge Time | The wait after the Deck runs out, while every Spell returns to the Deck. | Ticks |
+| Spells per Cast | How many draws a cast starts with. Fixed per Wand; no Spell changes it. | Integer, at least 1 |
+| Shuffle | Yes or No. A Shuffle Wand draws its Spells in a random order instead of Wand order. | Flag, with the Wand's own seeded Rng stream |
+| Capacity | How many Spells the Wand can hold. | Integer |
+| Spread | How far each Projectile may stray from the aim, in degrees. | Integer, 1/4096 of a turn |
+
+Noita's hidden Speed Multiplier and its Always Casts are not Wandcrawl stats. Decided for Wandcrawl: neither exists in the MVP; Always Casts may come later through an ADR.
+
+Spells have their own values that add to the Wand's during a cast: a Mana cost (may be negative), a Cast Delay modifier, a Recharge Time modifier and a Spread modifier, each positive or negative.
+
+### Deck, Hand and Discard
+
+- The **Deck** is the Wand's Spells in Wand order, empty places skipped. Drawing takes from its top.
+- The **Hand** holds the Spells drawn by the cast in progress. A Spell in the Hand cannot be drawn again until the cast ends.
+- The **Discard** holds Spells already cast, or skipped for want of Mana, since the Deck was last filled.
+
+### The draw rule
+
+The core rule: a cast draws Spells until it has drawn Spells per Cast Projectiles. Modifiers drawn attach to the Projectiles of that cast. Multicast Spells draw extra. A Trigger carries the next draw as its Payload. When the Deck is exhausted, the Wand recharges.
+
+Mechanically, as Noita does it:
+
+1. **Ready.** A cast starts only on a tick when the cast input is held and the Wand's wait (Cast Delay, or Recharge Time after the Deck ran out) has passed. The cast happens entirely within that tick.
+2. **Open the cast.** The cast opens its main group of Projectiles and makes Spells per Cast draws into it, one after another.
+3. **One draw** takes the top Spell of the Deck:
+   1. If the Deck is empty, the Wand **wraps**: every Spell in the Discard goes back into the Deck, in Wand order (shuffled on a Shuffle Wand), the cast is marked as wrapped, and the draw goes on from the new top. Spells in the Hand stay in the Hand.
+   2. If the Spell costs more Mana than the Wand holds right now, it is **skipped**: it goes straight to the Discard, is not cast, and the next Spell is drawn in its place without using up the draw. The exception: if the skipped Spell was the last one in the Deck, the draw is used up.
+   3. Otherwise the Wand pays the Spell's Mana at once, the Spell goes into the Hand, and it acts by its kind (step 4).
+4. **What a drawn Spell does**, in the group it was drawn into:
+   - A **Projectile** is added to the group. It draws nothing.
+   - A **Modifier** adds its effect to the group, then makes 1 more draw into the same group.
+   - A **Multicast** makes its count of draws into the same group (Double Spell 2, Triple Spell 3).
+   - A **Trigger** is a Projectile added to the group that opens a new group of its own, its **Payload**, and makes 1 draw into it. Everything that draw sets off (Modifiers, Multicasts, further Triggers) lands in the Payload, not in the outer group.
+5. **Order.** Draws run depth first: every draw a Spell sets off finishes before the next draw of the group above it. A Trigger inside a Payload opens a Payload inside that Payload, to any depth.
+6. **What the count means.** Each Modifier replaces itself with the Spell it draws, and a Trigger's Payload draws apart from its group, so with no Multicast a cast's main group holds exactly Spells per Cast Projectiles. A Multicast adds more. Skipped Spells and an empty Wand can leave fewer.
+7. **Release.** When every draw is done, the main group's Projectiles leave the Wand together. Every Modifier of a group applies to every Projectile of that group, whether it was drawn before or after them. Modifiers never cross groups: the main group's Modifiers do not reach a Payload, and a Payload's Modifiers apply only to its own Projectiles.
+8. **Payload release.** A Trigger releases its Payload's Projectiles when it hits something. The Payload's Spells were drawn and paid for during the cast, not at the hit.
+9. **End the cast.** The Hand moves to the Discard.
+10. **Wait.** The Cast Delay of this cast is the Wand's Cast Delay plus the Cast Delay modifiers of every Spell in the main group. Spells inside Payloads do not add to it.
+11. **Recharge.** If the Deck is empty at the end of the cast, or the cast wrapped, the Wand recharges: every Spell returns to the Deck in Wand order (shuffled on a Shuffle Wand), and the next cast starts from the top. Recharge Time and Cast Delay run at the same time from the end of the cast; the Wand waits for the longer of the two.
+
+Decided for Wandcrawl: if a draw finds both the Deck and the Discard empty (every Spell is in the Hand), the draw fails and the cast goes on with what it has.
+
+Decided for Wandcrawl: a cast may wrap more than once. Each wrap returns only the Discard, so no Spell is cast twice in one cast; the last-Spell exception in step 3.2 uses up a draw on every pass, so a cast always ends.
+
+Decided for Wandcrawl: a Spells per Cast draw that finds the Deck empty wraps like any other draw.
+
+Decided for Wandcrawl: a draw made for a Payload wraps and skips exactly like any other draw.
+
+Decided for Wandcrawl: a cast that fires nothing (every draw skipped or failed) still counts as a cast: its Spells move to the Discard, the Wand's Cast Delay applies, and it recharges if its Deck is empty.
+
+Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. Noita's timer and expiry variants may come later as their own Spells.
+
+### Mana
+
+- A drawn Spell is skipped when it costs more than the Wand's current Mana (step 3.2).
+- Decided for Wandcrawl: casting spends the current Mana Spell by Spell, at the moment each is drawn. A Spell with a negative cost adds Mana at that moment, so the Spells after it may afford more.
+- Current Mana regains Mana Charge Speed per second, a sixtieth of it every tick, during Cast Delay and Recharge Time alike.
+- Decided for Wandcrawl: current Mana never exceeds the Wand's Mana, including after a negative-cost Spell.
+- Decided for Wandcrawl: every MVP Spell has unlimited uses. Noita's limited-use Spells, if added, are skipped like an unaffordable Spell once spent.
+
+### Cast Delay and Recharge Time
+
+- The Wand's Cast Delay applies after every cast. Spells in the main group add their Cast Delay modifiers to it for that cast only; negative modifiers take time off.
+- Recharge Time applies only when the Wand recharges. Recharge Time modifiers count from every Spell cast, main group or Payload.
+- Decided for Wandcrawl: Recharge Time modifiers add up over every cast since the last recharge and are used, and cleared, when the next recharge starts. (The wiki says Recharge Time "can be changed by spells from anywhere" and advises placing Reduce Recharge Time early, but does not say whether casts before the last one count.)
+- Decided for Wandcrawl: the total Cast Delay is at least 1 tick, so a Wand casts at most once per tick; the total Recharge Time is at least 0.
+
+### Shuffle
+
+- A Shuffle Wand orders its Deck at random when the Wand is equipped, on every wrap (only the returning Discard is ordered, since the Deck is empty then) and on every recharge.
+- The order comes from the Wand's own seeded Rng stream, so a Replay reproduces it.
+- Shuffle only reorders. The draw rule is unchanged.
+
+### Spread
+
+- A Projectile's Spread is the Wand's Spread plus the Spread modifiers of every Spell in its group. Negative Spread only cancels positive Spread; it never adds accuracy past zero.
+- Decided for Wandcrawl: each Projectile leaves at the aim plus a uniform random integer angle between minus and plus its Spread, one roll per Projectile from the Wand's Rng stream.
+- Decided for Wandcrawl: a Payload's Projectiles take Spread from the Wand and their own group's Spells, around the direction the Trigger was flying when it hit.
+
+### Capacity
+
+- Capacity is how many Spells the Wand can hold. An empty place is not in the Deck and costs nothing.
+- Capacity limits the Deck, not a cast: a cast may draw every Spell the Wand holds.
+
+### Worked examples
+
+Spell values below are close to the Noita wiki's and are for the examples only; Wandcrawl tunes its own.
+
+| Spell | Kind | Mana | Cast Delay | Other |
+|---|---|---|---|---|
+| Spark Bolt | Projectile | 5 | +3 ticks | 3 damage, Spread -1 degree |
+| Spark Bolt With Trigger | Trigger | 10 | +3 ticks | 3 damage, Spread -1 degree, Payload of 1 draw, released on hit |
+| Bouncing Burst | Projectile | 5 | -2 ticks | 3 damage, bounces up to 10 times |
+| Double Spell | Multicast | 0 | 0 | 2 draws |
+| Damage Plus | Modifier | 5 | +5 ticks | +10 damage |
+
+#### Example 1: a Multicast, a Modifier and a Trigger
+
+Wand: Spells per Cast 1, Shuffle No, Capacity 6, Mana 100, Mana Charge Speed 60 (1 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks, Spread 0.
+
+Deck, in Wand order: 1 Double Spell, 2 Damage Plus, 3 Spark Bolt (a), 4 Spark Bolt With Trigger, 5 Bouncing Burst, 6 Spark Bolt (b).
+
+Cast 1, tick 0, Mana 100:
+
+- Draw 1 of 1: Double Spell (0 Mana, 100 left). It makes 2 draws into the main group:
+  - Damage Plus (5, 95 left). A Modifier: it makes 1 draw:
+    - Spark Bolt a (5, 90 left).
+  - Spark Bolt With Trigger (10, 80 left). It opens its Payload and makes 1 draw into it:
+    - Bouncing Burst (5, 75 left), in the Payload.
+- Fires: Spark Bolt a and Spark Bolt With Trigger, each with Damage Plus (13 damage). When the Trigger hits, it releases Bouncing Burst at 3 damage: Damage Plus is in the main group and does not reach the Payload.
+- Spread: 0 - 1 - 1 is below zero, so 0.
+- Cast Delay: 10 + 0 (Double Spell) + 5 (Damage Plus) + 3 + 3 (the two bolts) = 21 ticks. Bouncing Burst's -2 does not count: it is in a Payload.
+- Deck left: Spark Bolt b. Not empty and no wrap, so no recharge.
+
+Cast 2, tick 21, Mana 75 + 21 = 96:
+
+- Draw 1 of 1: Spark Bolt b (5, 91 left). Fires one plain Spark Bolt (3 damage).
+- The Deck is empty, so the Wand recharges. Cast Delay 10 + 3 = 13, Recharge Time 30: the Wand waits 30 ticks. All six Spells return to the Deck in Wand order.
+
+Cast 3, tick 51, Mana 91 + 30 = 121, held at 100: exactly as cast 1. Holding the cast input, this Wand casts twice every 51 ticks.
+
+#### Example 2: a wrap
+
+Wand as in example 1. Deck: 1 Spark Bolt (a), 2 Spark Bolt (b), 3 Double Spell.
+
+- Cast 1, tick 0: Spark Bolt a. Cast Delay 13. Deck left: b, Double Spell.
+- Cast 2, tick 13: Spark Bolt b. Cast Delay 13. Deck left: Double Spell.
+- Cast 3, tick 26: Double Spell makes 2 draws, but the Deck is empty, so the Wand wraps: the Discard (a, b) returns to the Deck. It draws a, then b. Fires a and b together. The cast wrapped, so the Wand recharges: Cast Delay 10 + 0 + 3 + 3 = 16, Recharge Time 30, it waits 30 ticks.
+- Cast 4, tick 56: the Deck is whole again from the top, so it fires Spark Bolt a.
+
+#### Example 3: not enough Mana
+
+Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks. Deck: 1 Spark Bolt With Trigger, 2 Bouncing Burst, 3 Spark Bolt.
+
+- Cast 1, tick 0, Mana 12: Spark Bolt With Trigger (10, 2 left). Its Payload draw finds Bouncing Burst (5, more than 2): skipped to the Discard, the draw goes on. Spark Bolt (5) is also too dear, and it is the last Spell in the Deck, so the draw is used up. The Trigger fires with an empty Payload. The Deck is empty, so the Wand recharges and waits 30 ticks (Cast Delay 13).
+- Cast 2, tick 30, Mana 2 + 3 = 5: Spark Bolt With Trigger (10) is skipped; the draw goes on to Bouncing Burst (5, 0 left), which fires. Cast Delay 10 - 2 = 8 ticks. Deck left: Spark Bolt.
+- Cast 3, tick 38, Mana 0.8: Spark Bolt is too dear and is the last Spell in the Deck, so the draw is used up. Nothing fires. The Deck is empty: the Wand recharges and waits 30 ticks.
+
+## Rooms and Floors
+
+- A **Floor** is a set of **Rooms** joined by **Doors**, laid out from the Floor's seeded Rng stream.
+- Rooms are built from Cells in the Material Layer, so their walls, pools and fires burn, flood and break like the rest of the world. Each kind of Room is generated by code (ADR 0001).
+- Decided for Wandcrawl: entering a Room with enemies closes its Doors until every enemy in it is slain.
+- Decided for Wandcrawl: a Floor has one start Room and one exit Room; every Room is reachable from the start.
+
+## Materials
+
+The Material Layer, its Cells and its Reactions come from the engine unchanged: fire spreads over what burns, water puts fire out into steam, oil burns and floats on water. A Room's Materials are part of the fight: a Spell's fire lights an oil pool, and water between the Wizard and a fire holds it back.
+
+## MVP scope
+
+Built later, not now. The repo ships only a minimal playable scene: the Wizard walking around one hand-built test Room with lighting.
+
+| Item | MVP |
+|---|---|
+| Floors | 1 |
+| Rooms | About a dozen, connected at random through Doors, from a small set of Room kinds |
+| Characters | 1: the Wizard, in the Emberwright look |
+| Wands | 1 starting Wand |
+| Spells | A couple of Projectiles, Modifiers, one Multicast and one Trigger |
+| Materials | Fire, water, oil and steam, with their Reactions |
+
+- Decided for Wandcrawl: the MVP Spells are Spark Bolt, Bouncing Burst and Spark Bolt With Trigger (Projectiles), Damage Plus and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
+- Decided for Wandcrawl: the MVP has a few enemy kinds; their number and design are set by the MVP plan.
+- Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies. The editing screen is set by the MVP plan.
+- Out of scope for the MVP: further characters, bosses, more Floors, found Wands with rolled stats, shops and passive items, Always Casts, limited-use Spells, timer and expiry Triggers, meta-progression between runs, co-op.
+
+### Balance
+
+Balance is deferred to owner QA. Agents implement features and keep the game winnable, but do not spend time on tuning.
+
+## Art direction
+
+Unchanged from the engine's source game.
+
+- **Resolution.** The whole world is composited on the CPU into a 480x270 buffer, one Cell to one art pixel, and integer-upscaled to the window. The GPU does only optional post (ADR 0003).
+- **Art as code.** Every Sprite comes from an Art Script and every sound from a Sound Script. No hand-drawn or generated art is checked in (ADR 0001).
+- **Pixel rules.** A limited palette shaded along dithered Ramps, never blended into new colors; dark outlines; light from the top left.
+- **Light Field.** Lights that never move are baked per Chunk, with the shadows walls and tall props cast and ambient occlusion where floor meets wall, and kept until what they were baked from changes. Moving lights (Projectiles, fire, hits, explosions) are added each frame, the strongest casting shadows. Falloff is an inverse square closed smoothly at the radius; every dither is anchored to the world, so nothing swims as the camera moves. A filmic tone curve and exposure keep a barrage of bursts from washing out while one explosion still flares. Sprites keep a brighter ambient so enemies and Projectiles read in the darkest Room.
+- **The Wizard** keeps the Emberwright look: the approved pointed-hat wizard with a staff whose tip burns, in a 17x23 frame. The held focus sits 5 pixels right of and 12 above the feet; the muzzle flash and the Wizard's light start there, and Projectiles leave from it.
+- **Readability.** Projectiles, the Wizard and enemies must stay readable over busy Materials and in dark Rooms: rim light, ground shadows and value contrast over hue.
+
+## Architecture
+
+- C# on .NET. MonoGame DesktopGL for the shell only. Arch ECS for Entities.
+- Strict determinism: fixed 60 Hz tick, seeded Rng streams, no floating point in simulation, `IntMath` for trigonometry and square roots (ADR 0002).
+- Content is typed C# data in open Registries; the base game is the Mod `wandcrawl` (ADR 0008).
+
+| Project | Holds |
+|---|---|
+| `Wandcrawl.Core` | Simulation, Wand evaluation, Entities, Materials, Registries, CPU renderer. No MonoGame. |
+| `Wandcrawl.Art` | Art Scripts, Sound Scripts, the bake |
+| `Wandcrawl.Game` | Thin MonoGame DesktopGL shell: window, input, audio, GPU upload, post |
+| `Wandcrawl.Tools` | CLI: `render`, `bake`, `sheet`, `replay`, `bench`, `vocab-check` |
+| `Wandcrawl.Tests` | xUnit: unit, snapshot, determinism and architecture tests |
+
+## Sources
+
+Noita wiki (noita.wiki.gg), read September 2026: "Wand" (stat definitions), "Guide: Wand Mechanics", "Expert Guide: Draw" (Deck, Hand and Discard, draws, wraps, skipped Spells, shot states, timing), "Spells", "Spread", and the pages of Spark Bolt, Spark Bolt With Trigger, Bouncing Burst, Double Spell, Damage Plus and Reduce Recharge Time.
