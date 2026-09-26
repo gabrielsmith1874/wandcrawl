@@ -9,7 +9,7 @@ A loop of evidence, critique and small fixes. Each round ends with fresh renders
 
 ## Steps
 
-1. **Scope.** Note what is being polished (a scene, a Sprite group, a system) and the scenes that show it. Default set: `room` 120 and 600, `materials` 600, `crypt` 120, and a replay of the Wizard walking the Room (render skill, step 3).
+1. **Scope.** Note what is being polished (a scene, a Sprite group, a system) and the scenes that show it. Default set: `floor` 120, `room` 120 and 600, `materials` 600, `crypt` 120, a replay of the Wizard walking and casting in the Room (render skill, step 3), and a fight frame from `floor --seed 1 --room 4 --mode fight` (Tools README).
 2. **Render.** With the render skill, write each scene at 1x and 3x plus a State Dump under `artifacts/polish/round-<n>/`. Bake with `--sheet` (bake skill) when Sprites are in scope. Look at every image yourself first.
 3. **Critique in parallel.** In one message, start both reviewers as subagents:
    - `art-reviewer`: give it the image paths and the Contact Sheet, and ask for a crop-by-crop critique against the art direction in `docs/design/vision.md`.
