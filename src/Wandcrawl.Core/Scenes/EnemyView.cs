@@ -47,8 +47,10 @@ internal sealed class EnemyView
     private static readonly QueryDescription Burning = new QueryDescription().WithAll<Health, Position>();
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly Rgba32 SigilLight = new(170, 120, 255);
-    private static readonly Rgba32 BileLight = new(160, 210, 80);
-    private static readonly Rgba32 LobMark = new(240, 170, 70);
+
+    // The hot pink light of everything an enemy fires, Palette.Threat in the Art Scripts, and the ring
+    // where a Lob will land: a hue no Spell uses, so enemy fire never reads as the Wizard's.
+    private static readonly Rgba32 Threat = new(255, 60, 120);
     private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob, Position>();
     private static readonly Rgba32[] Flames = [Rgba32.FromRgb(0xfff6c8), Rgba32.FromRgb(0xffe07a), Rgba32.FromRgb(0xffb24a), Rgba32.FromRgb(0xf07a34), Rgba32.FromRgb(0xc8442a)];
@@ -235,8 +237,7 @@ internal sealed class EnemyView
             for (var i = 0; i < chunk.Count; i++)
             {
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
-                sprites.Add(_spit, at.CellX, at.CellY, SpriteLayer.Standing, lift: Shot.Height);
-                lights.Add(at.CellX, at.CellY - Shot.Height, 14, BileLight, 170);
+                QueueShot(renderer, at.CellX, at.CellY);
             }
         }
 
@@ -247,8 +248,7 @@ internal sealed class EnemyView
             for (var i = 0; i < chunk.Count; i++)
             {
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
-                sprites.Add(_spit, at.CellX, at.CellY, SpriteLayer.Standing, lift: lobs[i].Height, scaleX: SpriteBatch.FullScale * 3 / 2, scaleY: SpriteBatch.FullScale * 3 / 2);
-                lights.Add(at.CellX, at.CellY - lobs[i].Height, 12, LobMark, 120);
+                QueueLob(renderer, at.CellX, at.CellY, lobs[i].Height);
             }
         }
 
@@ -317,6 +317,20 @@ internal sealed class EnemyView
         }
     }
 
+    /// <summary>A Shot with its ground point at world Cell (x, y) and its light.</summary>
+    internal void QueueShot(WorldRenderer renderer, int x, int y)
+    {
+        renderer.Sprites.Add(_spit, x, y, SpriteLayer.Standing, lift: Shot.Height);
+        renderer.Lights.Add(x, y - Shot.Height, 14, Threat, 170);
+    }
+
+    /// <summary>A Lob <paramref name="height"/> Cells over its ground point at world Cell (x, y), and its light.</summary>
+    internal void QueueLob(WorldRenderer renderer, int x, int y, int height)
+    {
+        renderer.Sprites.Add(_spit, x, y, SpriteLayer.Standing, lift: height, scaleX: SpriteBatch.FullScale * 3 / 2, scaleY: SpriteBatch.FullScale * 3 / 2);
+        renderer.Lights.Add(x, y - height, 12, Threat, 120);
+    }
+
     /// <summary>The spokes of <paramref name="ring"/> round a body of <paramref name="radius"/> at <paramref name="at"/>: where each Shot will fly, the gap left open.</summary>
     private static void Spokes(Framebuffer target, Camera camera, Position at, RingOfShots ring, int radius, Rgba32 color, int alpha)
     {
@@ -332,7 +346,7 @@ internal sealed class EnemyView
     }
 
     /// <summary>Where a Lob will land: a dotted ring the size of the splash that hurts, closing in and brightening as it falls.</summary>
-    private static void Landing(Framebuffer target, Camera camera, in Lob lob, long tick)
+    internal static void Landing(Framebuffer target, Camera camera, in Lob lob, long tick)
     {
         var (cx, cy) = (camera.ScreenX(lob.ToX >> Position.SubCellShift), camera.ScreenY(lob.ToY >> Position.SubCellShift));
         var near = lob.Flight <= 0 ? 256 : lob.Age * 256 / lob.Flight;
@@ -342,10 +356,10 @@ internal sealed class EnemyView
         for (var i = 0; i < Dots; i++)
         {
             var (x, y) = IntMath.Around(cx, cy, radius, (i * Turns.Whole / Dots) + (int)(tick * 8 % Turns.Whole));
-            target.Blend(x, y, LobMark, alpha);
+            target.Blend(x, y, Threat, alpha);
         }
 
-        target.Blend(cx, cy, LobMark, alpha);
+        target.Blend(cx, cy, Threat, alpha);
     }
 
     /// <summary>What bodies and Shots shed on tick <paramref name="tick"/>: embers and smoke off a burning body, dust behind a rushing enemy, glints off a spawn sigil, bile dripping from a Shot.</summary>

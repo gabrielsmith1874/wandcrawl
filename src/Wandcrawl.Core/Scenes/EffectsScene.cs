@@ -15,8 +15,8 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The VFX side by side, as the materials scene shows the Materials: a pen for every Projectile Spell,
 /// cast from the left and flying across to hit the right, one for every Modifier on the first of
-/// them, one for the death of every Enemy Kind, and one each for a Shot's splash, a body catching fire
-/// and one put out. Each pen plays again every <see cref="Period"/> ticks, through the same views the
+/// them, one for the death of every Enemy Kind, a Shot flying across to splash on the right, a Lob
+/// arcing over to where it lands, and one each for a body catching fire and one put out. Each pen plays again every <see cref="Period"/> ticks, through the same views the
 /// game draws with, over flagstone in the dungeon's dark. Tick Input is ignored; its seed and tick are its state.
 /// </summary>
 public sealed class EffectsScene : IScene, IDisposable
@@ -27,7 +27,7 @@ public sealed class EffectsScene : IScene, IDisposable
     public const int Period = 60;
 
     private const int Columns = 4;
-    private const int Rows = 3;
+    private const int Rows = 4;
     private const int Inset = 14;
     private const int Sub = Position.SubCells;
     private const int East = Turns.Whole / 4;
@@ -81,13 +81,8 @@ public sealed class EffectsScene : IScene, IDisposable
             });
         }
 
-        Add("SHOT SPLASH", (x, y, t) =>
-        {
-            if (t == 8)
-            {
-                _enemies.Splash(ShotEnd.Wall, x, y);
-            }
-        });
+        AddShot();
+        AddLob();
         Add("CAUGHT FIRE", (x, y, t) =>
         {
             if (t == 8)
@@ -127,6 +122,16 @@ public sealed class EffectsScene : IScene, IDisposable
             {
                 _wand.QueueProjectile(_renderer, in p, pen.At.X, pen.At.Y);
             }
+
+            if (pen.Shot)
+            {
+                _enemies.QueueShot(_renderer, pen.At.X, pen.At.Y);
+            }
+
+            if (pen.Lob is { } lob)
+            {
+                _enemies.QueueLob(_renderer, pen.At.X, pen.At.Y, lob.Height);
+            }
         }
 
         _effects.QueueLights(_renderer.Lights);
@@ -134,6 +139,11 @@ public sealed class EffectsScene : IScene, IDisposable
         _effects.Draw(target, camera);
         foreach (var pen in _pens)
         {
+            if (pen.Lob is { } lob)
+            {
+                EnemyView.Landing(target, camera, in lob, _ticks);
+            }
+
             var box = pen.Box;
             UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, PenEdge);
             UiDraw.Text(target, pen.Label, box.Left + 4, box.Bottom - 8, UiDraw.Faint);
@@ -190,6 +200,51 @@ public sealed class EffectsScene : IScene, IDisposable
         });
     }
 
+    /// <summary>A pen where a Shot flies from the left across to splash on the right.</summary>
+    private void AddShot()
+    {
+        const int Speed = 2 * Sub;
+        var index = _pens.Count;
+        Add("SHOT", (x, y, t) =>
+        {
+            var pen = _pens[index];
+            var (from, to) = (pen.Box.Left + Inset, pen.Box.Right - Inset);
+            var ticks = (to - from) * Sub / Speed;
+            if (t < ticks)
+            {
+                _pens[index] = pen with { Shot = true, At = (from + (t * Speed / Sub), y + 12) };
+                return;
+            }
+
+            if (t == ticks)
+            {
+                _enemies.Splash(ShotEnd.Wall, to, y + 12);
+            }
+
+            _pens[index] = pen with { Shot = false };
+        });
+    }
+
+    /// <summary>A pen where a Lob arcs from the left over to where it lands on the right, its landing ring closing in under it.</summary>
+    private void AddLob()
+    {
+        const int Flight = 48;
+        var index = _pens.Count;
+        Add("LOB", (x, y, t) =>
+        {
+            var pen = _pens[index];
+            var (from, to, ground) = (pen.Box.Left + Inset, pen.Box.Right - Inset, pen.Box.Bottom - 16);
+            if (t < Flight)
+            {
+                var lob = new Lob(to * Sub, ground * Sub, Flight, MaterialId.Oil, 0, 0) { Age = t };
+                _pens[index] = pen with { Lob = lob, At = (from + ((to - from) * t / Flight), ground) };
+                return;
+            }
+
+            _pens[index] = pen with { Lob = null };
+        });
+    }
+
     private void Add(string label, Action<int, int, int> play)
     {
         var (column, row) = (_pens.Count % Columns, _pens.Count / Columns);
@@ -197,10 +252,14 @@ public sealed class EffectsScene : IScene, IDisposable
         _pens.Add(new Pen(label, new Generation.Box(column * wide, row * high, ((column + 1) * wide) - 1, ((row + 1) * high) - 1), play));
     }
 
-    /// <summary>One pen: its label, its rectangle of the view, what it plays at each tick of a period from its middle, and the Projectile flying in it now, if any.</summary>
+    /// <summary>One pen: its label, its rectangle of the view, what it plays at each tick of a period from its middle, and the Projectile, Shot or Lob flying in it now, if any.</summary>
     private sealed record Pen(string Label, Generation.Box Box, Action<int, int, int> Play)
     {
         public Projectile? Flight { get; init; }
+
+        public bool Shot { get; init; }
+
+        public Lob? Lob { get; init; }
 
         public (int X, int Y) At { get; init; }
     }
