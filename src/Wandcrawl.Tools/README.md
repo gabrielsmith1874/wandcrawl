@@ -47,7 +47,7 @@ Scenes for checking by eye, and their Golden Snapshots (all at seed 1):
 | `materials` | A pen per Material and a bench per Reaction, kept stocked so all of them show at any tick, and a strip of every Sprite. | State Hash and render at t600 |
 | `room` | The Wizard in the hand-built test Room: braziers, statues, water, burning oil, sand, ice, moss and rubble, lit. | State Hash at t600, render at t120; a walk round the Room (`room-walk`): State Hash at t600, render at t150; the Pause Menu main page and its Settings over the Room at t120 (`menu-main-...`, `menu-settings-...`) |
 | `crypt` | The example Structure Script, the Flooded Crypt, at night, from the middle of its first Vault. | State Hash at t600, render at t120 |
-| `effects` | Every VFX side by side in pens: each Projectile Spell cast, flying and hitting, each Modifier on the first, each Enemy Kind's death, a Shot's splash, a body catching fire and one put out, playing again every 60 ticks. | Render at t132 |
+| `effects` | Every VFX side by side in pens: each Projectile Spell cast, flying and hitting, each Modifier on the first, each Enemy Kind's death, a Shot flying to its splash, a Lob arcing to its landing ring, a body catching fire and one put out, playing again every 60 ticks. | Render at t132 |
 | `floor` | The game: the Wizard in the start Room of a generated Floor, with its Hearts, the Wand's corner and the minimap. | State Hash at t600, render at t120 |
 
 Tick Input pans the view in `materials` and `crypt` and walks the Wizard in `room` and `floor`.
