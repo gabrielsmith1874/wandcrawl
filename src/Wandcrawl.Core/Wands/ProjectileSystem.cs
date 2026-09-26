@@ -45,7 +45,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
     private readonly List<Entity> _gone = [];
     private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
     private readonly List<(Entity Entity, Position At)> _dummies = [];
-    private readonly List<(Entity Entity, Position At, int Reach)> _enemies = [];
+    private readonly List<(Entity Entity, Position At, int Reach, int Knock)> _enemies = [];
     private readonly List<Impact> _impacts = [];
 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
@@ -74,7 +74,8 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
             {
                 if (enemies[i].Active)
                 {
-                    _enemies.Add((chunk.Entities[i], at[i], run.Content.Enemies[enemies[i].Kind].Radius + EnemyReach));
+                    var kind = run.Content.Enemies[enemies[i].Kind];
+                    _enemies.Add((chunk.Entities[i], at[i], kind.Radius + EnemyReach, EnemyKnock * kind.KnockPercent / 100));
                 }
             }
         }
@@ -167,12 +168,12 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
                 }
             }
 
-            foreach (var (entity, foot, reach) in _enemies)
+            foreach (var (entity, foot, reach, knock) in _enemies)
             {
                 ref var health = ref world.Get<Health>(entity);
                 if (!health.Dead && Steering.Within(at, foot, reach))
                 {
-                    var (kx, ky) = Steering.Toward((long)p.Vx * 64, (long)p.Vy * 64, EnemyKnock);
+                    var (kx, ky) = Steering.Toward((long)p.Vx * 64, (long)p.Vy * 64, knock);
                     health.Hurt(p.Stats.Damage, 0, kx, ky);
                     if (p.Stats.Trail == MaterialId.Fire)
                     {

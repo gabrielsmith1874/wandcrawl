@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -13,14 +14,17 @@ public readonly record struct EnemyKindId(int Index) : IHandle<EnemyKindId>
 /// <summary>
 /// One Enemy Kind: how it fights (its <see cref="EnemyBrain"/>), its Health, its walking
 /// <see cref="Speed"/> in sub-Cells per tick, its body's <see cref="Radius"/> in Cells, the Health the
-/// Wizard loses touching it, its Sprite, and how often an encounter picks it (<see cref="Weight"/>, at
-/// most <see cref="MostPerRoom"/> in one Room). Values are working values; balance is the owner's QA.
+/// Wizard loses touching it, its Sprite, its sounds, and how often an encounter picks it (<see cref="Weight"/>,
+/// at most <see cref="MostPerRoom"/> in one Room). A Boss (<see cref="BossOf"/>) is excluded from random
+/// pools, so never rolled into an Encounter; it guards the exit Room of its Floor alone. Values are
+/// working values; balance is the owner's QA.
 /// </summary>
 public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 {
     public const string Chaser = "chaser";
     public const string Runner = "runner";
     public const string Spitter = "spitter";
+    public const string BroodMother = "brood-mother";
 
     public int Health { get; init; } = 10;
 
@@ -30,15 +34,35 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 
     public int ContactDamage { get; init; } = 1;
 
+    /// <summary>How much of a Projectile's Knockback it takes, in percent.</summary>
+    public int KnockPercent { get; init; } = 100;
+
     /// <summary>The Sprite name it is drawn with, one of <see cref="Rendering.SpriteNames.Enemies"/>.</summary>
     public string Sprite { get; init; } = "";
+
+    /// <summary>The name shown over a Boss's Health bar.</summary>
+    public string Name { get; init; } = "";
 
     /// <summary>The color of its Telegraphs: the glow as it winds up and the line it will strike along.</summary>
     public Rgba32 Telegraph { get; init; } = new(230, 70, 60);
 
+    /// <summary>The sound of it firing its Shots.</summary>
+    public SoundCue FireCue { get; init; } = SoundCue.Spit;
+
+    /// <summary>The sound of its Telegraph starting, if it has one.</summary>
+    public SoundCue? WindupCue { get; init; }
+
+    /// <summary>The sound of it being slain.</summary>
+    public SoundCue SlainCue { get; init; } = SoundCue.Slain;
+
     public int Weight { get; init; } = 1;
 
     public int MostPerRoom { get; init; } = int.MaxValue;
+
+    /// <summary>The Floor whose exit Room it guards as that Floor's Boss; null for an enemy of the Encounters.</summary>
+    public int? BossOf { get; init; }
+
+    public bool IsBoss => BossOf is not null;
 
     /// <summary>The base game's Enemy Kinds.</summary>
     internal static void Register(ModBuilder builder)
@@ -48,5 +72,20 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
         kinds.Register(new EnemyKind(builder.Id(Chaser), new ChaseBrain()) { Health = 18, Speed = Sub * 2 / 5, Sprite = Chaser, Weight = 5 });
         kinds.Register(new EnemyKind(builder.Id(Runner), new DashBrain()) { Health = 12, Speed = Sub / 2, Sprite = Runner, Weight = 3, MostPerRoom = 2 });
         kinds.Register(new EnemyKind(builder.Id(Spitter), new KeepBrain()) { Health = 14, Speed = Sub * 3 / 10, Sprite = Spitter, Weight = 3, MostPerRoom = 2, Telegraph = new(170, 220, 80) });
+        kinds.Register(new EnemyKind(builder.Id(BroodMother), new BroodBrain([builder.Id(Chaser), builder.Id(Runner)]))
+        {
+            Health = 600,
+            Speed = Sub / 4,
+            Radius = 11,
+            KnockPercent = 10,
+            Sprite = BroodMother,
+            Name = "THE BROOD MOTHER",
+            Telegraph = new(190, 110, 255),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.BossRoar,
+            SlainCue = SoundCue.BossSlain,
+            BossOf = 1,
+        });
+        kinds.Exclude(builder.Id(BroodMother));
     }
 }

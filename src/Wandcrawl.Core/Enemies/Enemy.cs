@@ -7,7 +7,8 @@ namespace Wandcrawl.Core.Enemies;
 /// <see cref="Spawning"/> while its spawn Telegraph shows, then one of its brain's own; <see cref="Timer"/>
 /// counts the ticks left in the phase, <see cref="Cooldown"/> those until it may attack again. <see cref="AimX"/>
 /// and <see cref="AimY"/> are the way it will dash or shoot, <see cref="Side"/> the way it circles (1 or -1),
-/// <see cref="Stuck"/> the ticks its walk has been blocked and <see cref="Detour"/> those left stepping round what blocked it.
+/// <see cref="Stuck"/> the ticks its walk has been blocked, <see cref="Detour"/> those left stepping round what blocked it,
+/// and <see cref="Round"/> the attacks it has made, which picks the next of a brain that takes turns.
 /// </summary>
 public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 {
@@ -29,6 +30,8 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 
     public int Detour { get; set; }
 
+    public int Round { get; set; }
+
     public readonly bool Active => Phase != Spawning;
 
     public readonly void AddTo(StateHasher hasher)
@@ -43,5 +46,6 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
         hasher.Add(Side);
         hasher.Add(Stuck);
         hasher.Add(Detour);
+        hasher.Add(Round);
     }
 }

@@ -61,7 +61,7 @@ public class SynthTests
         double Loudness(SoundCue cue) => Baked.Value.Where(b => b.Cue == cue).Max(b => Meter.ShortTermDb(b.Samples));
         var impacts = Content.Base.Spells.All.Select(s => s.Impact).Distinct().ToList();
         SoundCue[] footsteps = [SoundCue.FootstepSoft, SoundCue.FootstepHard, SoundCue.FootstepWet];
-        SoundCue[] biggest = [SoundCue.Hurt, SoundCue.Lock, SoundCue.Clear, SoundCue.GameOver];
+        SoundCue[] biggest = [SoundCue.Hurt, SoundCue.Lock, SoundCue.Clear, SoundCue.GameOver, SoundCue.BossSlain];
         var interfaceCues = Enum.GetValues<SoundCue>().Where(c => CueMix.For(c).Bus == Bus.Ui).ToList();
 
         Assert.All(footsteps, step => Assert.True(Loudness(step) < Loudness(SoundCue.Cast), $"{step} is louder than a cast."));
