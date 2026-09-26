@@ -21,7 +21,7 @@ dotnet run --project src/Wandcrawl.Tools -- render --scene <scene> --seed 1 --ti
 dotnet run --project src/Wandcrawl.Tools -- render --scene <scene> --seed 1 --ticks <n> --out artifacts/review/<scene>-x3.png --scale 3
 ```
 
-Default scenes and ticks: `room` 120 and 600, `materials` 600, `crypt` 120. Use the scenes the caller names instead, when given. Look at every PNG with the Read tool: the 1x frame for readability, the 3x frame for pixel detail.
+Default scenes and ticks: `floor` 120, `room` 120 and 600, `materials` 600, `crypt` 120, and a fight frame from `floor --seed 1 --room 4 --mode fight` (Tools README). Use the scenes the caller names instead, when given. Look at every PNG with the Read tool: the 1x frame for readability, the 3x frame for pixel detail.
 
 ## Critique crop by crop
 
@@ -31,7 +31,7 @@ Split each render into a 3x3 grid of crops and walk this checklist, drawn from t
 2. Calm large areas (solid clusters, narrow dithered seams) with small deliberate details on top; dither anchored to the world, so nothing swims.
 3. Height reads: lit lips, dark wall faces, cliff shadows, raised patches, light from the top left.
 4. Light pools reveal color; shadows from walls and props fall where the Light Field puts them; glows are bounded and a flare rolls off below white instead of washing out.
-5. The Wizard (and, once they exist, enemies and Projectiles) stays readable over busy Materials and in the darkest corner: rim light, ground shadow, value contrast over hue.
+5. The Wizard, enemies, Shots and Projectiles stay readable over busy Materials and in the darkest corner: rim light, ground shadow, value contrast over hue.
 
 Then the Contact Sheet, Sprite by Sprite: silhouette readable at 1x on both swatches, light from the top left, a dark outline, no stray or semi-transparent pixels, hit flashes that keep the silhouette, walk frames that differ enough to animate. The Wizard keeps the approved Emberwright look.
 
