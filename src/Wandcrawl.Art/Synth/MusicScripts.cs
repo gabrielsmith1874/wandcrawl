@@ -62,7 +62,6 @@ public static class MusicScripts
         loop.Bed(new Layer { Osc = Osc.Saw, Unison = 4, Detune = 20, Pitch = Midi(38), Filter = FilterMode.LowPass, Cutoff = 300, CutoffLfo = 0.8, CutoffLfoRate = 1 / LoopSeconds, Drive = 0.5, Gain = 0.3, Pan = 0.15 }, rng);
         loop.Bed(new Layer { Pitch = Midi(33), Tremolo = 0.25, TremoloRate = 1 / LoopSeconds, Gain = 0.15 }, rng);
         loop.Bed(new Layer { Osc = Osc.Brown, Filter = FilterMode.BandPass, Cutoff = 700, Resonance = 0.7, CutoffLfo = 1, CutoffLfoRate = 2 / LoopSeconds, Tremolo = 0.4, TremoloRate = 1 / LoopSeconds, Gain = 0.3, Pan = -0.3 }, rng);
-        loop.Bed(new Layer { Osc = Osc.Crackle, Pitch = 6, Filter = FilterMode.BandPass, Cutoff = 2500, Gain = 0.2, Pan = 0.4 }, rng);
         int[][] chords = variation == 0
             ? [[50, 53, 57, 63], [46, 50, 53, 57], [50, 55, 58, 62], [45, 52, 55, 58]]
             : [[50, 53, 57, 62], [51, 55, 58, 63], [48, 51, 55, 60], [46, 50, 53, 58]];

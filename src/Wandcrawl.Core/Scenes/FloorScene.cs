@@ -61,13 +61,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int LowHearts = 2;
 
     // The Ambience: how loud water drips in a Passage; how often the fire near the Wizard is counted,
-    // over what box round it, reading every how many rows; how near a brazier is heard.
+    // over what box round it, reading every how many rows; how near a brazier is heard, and how loud each is:
+    // a Room's four corner braziers are a soft crackle, not a roar.
     private const int PassageDrips = 15;
     private const int CrackleTicks = 15;
     private const int HearWidth = 320;
     private const int HearHeight = 200;
     private const int HearRowStep = 4;
     private const int BrazierReach = 120;
+    private const int BrazierCrackle = 6;
 
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
@@ -600,7 +602,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
             braziers += prop.Kind == PropKind.Brazier && Math.Max(Math.Abs(prop.X - at.CellX), Math.Abs(prop.Y - at.CellY)) <= BrazierReach ? 1 : 0;
         }
 
-        return Math.Min(100, (fire * HearRowStep / 8) + (25 * braziers));
+        return Math.Min(100, (fire * HearRowStep / 8) + (BrazierCrackle * braziers));
     }
 
     /// <summary>Draws the world <paramref name="blend"/>/<see cref="Motion.Full"/> of the way from the tick before the latest to it, with the minimap and the Floor Cleared screen over it.</summary>
