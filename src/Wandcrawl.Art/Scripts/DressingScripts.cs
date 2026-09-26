@@ -1,4 +1,5 @@
 using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 
@@ -8,7 +9,8 @@ namespace Wandcrawl.Art.Scripts;
 /// Room dressing: what stands in a Room and lies on its floor so each Room kind reads as its own
 /// place. On the north wall a crimson banner and a torch in its bracket; on the floor candles, an urn,
 /// a stone coffin, a barrel and stacked crates, a spire of rock, glowing mushrooms and reeds; flat on
-/// the ground bones, a crack, a rug, pebbles and a cobweb in the corner.
+/// the ground bones, a crack, a rug, pebbles and a cobweb in the corner; and a shut Door's iron gate,
+/// across or along its doorway, with the red sigil that seals a locked one.
 /// </summary>
 internal static class DressingScripts
 {
@@ -34,6 +36,78 @@ internal static class DressingScripts
         yield return new Sprite(SpriteNames.Rug, Rug(rng), 13, 20);
         yield return new Sprite(SpriteNames.Pebbles, Pebbles(), 4, 3);
         yield return new Sprite(SpriteNames.Cobweb, Cobweb(), 0, 0);
+        yield return new Sprite(SpriteNames.DoorAcross, Gate(across: true), 0, 0);
+        yield return new Sprite(SpriteNames.DoorAlong, Gate(across: false), 0, 0);
+        yield return new Sprite(SpriteNames.DoorSeal, Seal(), 6, 6);
+    }
+
+    /// <summary>
+    /// An iron gate seen from above, as wide as a doorway: bars over the dark of the Passage beyond,
+    /// held by two rails riveted in gold. <paramref name="across"/> spans a north or south wall; else it runs along an east or west one.
+    /// </summary>
+    private static Canvas Gate(bool across)
+    {
+        const int Long = FloorPlan.DoorWidth;
+        const int Deep = 12;
+        var c = across ? new Canvas(Long, Deep) : new Canvas(Deep, Long);
+        for (var along = 0; along < Long; along++)
+        {
+            for (var depth = 0; depth < Deep; depth++)
+            {
+                var (x, y) = across ? (along, depth) : (depth, along);
+                var rail = depth is 2 or 3 or 8 or 9;
+                var bar = along % 5 is 1 or 2;
+                if (rail)
+                {
+                    c.Put(x, y, Palette.Stone, (depth is 2 or 8 ? 0.62 : 0.34) - (0.003 * along));
+                }
+                else if (bar)
+                {
+                    c.Put(x, y, Palette.Stone, along % 5 == 1 ? 0.5 : 0.28);
+                }
+                else
+                {
+                    c.Put(x, y, Palette.Night, 0.1);
+                }
+
+                if (rail && along % 5 == 1 && depth is 2 or 8)
+                {
+                    c.Put(x, y, Palette.Gold, 0.7);
+                }
+            }
+        }
+
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
+    /// <summary>A diamond of red runes round a burning eye, sealing a locked Door.</summary>
+    private static Canvas Seal()
+    {
+        var c = new Canvas(13, 13);
+        for (var y = 0; y < 13; y++)
+        {
+            for (var x = 0; x < 13; x++)
+            {
+                var d = Math.Abs(x - 6) + Math.Abs(y - 6);
+                if (d is 5 or 6)
+                {
+                    c.Put(x, y, Palette.Blood, d == 5 ? 0.95 : 0.7);
+                }
+                else if (d <= 2)
+                {
+                    c.Put(x, y, Palette.Fire, 1 - (0.25 * d));
+                }
+            }
+        }
+
+        foreach (var (x, y) in ((int, int)[])[(6, 3), (3, 6), (9, 6), (6, 9)])
+        {
+            c.Put(x, y, Palette.Blood, 1);
+        }
+
+        c.Outline(Palette.Outline);
+        return c;
     }
 
     /// <summary>A crimson banner on a gold rod, its tail cut in a swallowtail, a gold star on it.</summary>

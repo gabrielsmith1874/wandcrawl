@@ -1,53 +1,56 @@
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Ui;
 
 namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The Floor's interface, drawn over the world: the minimap in the top right corner, one pixel to every
-/// <see cref="Scale"/> Cells, showing the Rooms discovered so far, the Passages leading from them, the
-/// Room the Wizard is in, the exit once found and where the Wizard stands; the Floor Cleared screen;
-/// and the Game Over screen.
+/// <see cref="Scale"/> Cells, on a panel: the Rooms discovered so far and the Passages leading from them,
+/// the Room the Wizard is in framed in gold, a guarded one in red with a skull, the exit's stairs once
+/// found, the Spells still waiting on Pedestals in the Rooms found, locked Doors and the Wizard; the
+/// Floor Cleared screen; and the Game Over screen.
 /// </summary>
-internal sealed class FloorView
+internal sealed class FloorView(UiArt art)
 {
     /// <summary>Cells to one pixel of the minimap.</summary>
     public const int Scale = 32;
 
     private const int Margin = 6;
-    private const int Pad = 3;
+    private const int Pad = 5;
 
     private static readonly Rgba32 Known = new(58, 50, 74);
+    private static readonly Rgba32 Here = new(92, 80, 112);
+    private static readonly Rgba32 Guarded = new(78, 30, 44);
     private static readonly Rgba32 Exit = new(120, 200, 255);
+    private static readonly Rgba32 Way = new(46, 38, 60);
+
+    private readonly int _stairs = art.Atlas.IndexOf(SpriteNames.MapStairs);
+    private readonly int _spell = art.Atlas.IndexOf(SpriteNames.MapSpell);
+    private readonly int _foe = art.Atlas.IndexOf(SpriteNames.MapFoe);
+    private readonly int _wizard = art.Atlas.IndexOf(SpriteNames.MapWizard);
 
     /// <summary>The screen rectangle the minimap covered in the last frame drawn.</summary>
     public Box Hud { get; private set; }
 
-    public void DrawMinimap(Framebuffer target, Floor floor, int wizardX, int wizardY)
+    /// <param name="spells">Where Spells still wait on Pedestals, in Cells; those in Rooms not yet found are not shown.</param>
+    public void DrawMinimap(Framebuffer target, Floor floor, int wizardX, int wizardY, IReadOnlyList<(int X, int Y)> spells)
     {
         var plan = floor.Plan;
         var area = plan.Area;
         var (width, height) = (area.Width / Scale, area.Height / Scale);
         var left = target.Width - Margin - width - (2 * Pad);
         var top = Margin;
-        Hud = new Box(left, top, left + width + (2 * Pad) - 1, top + height + (2 * Pad) + 8);
-        for (var y = Hud.Top; y <= Hud.Bottom; y++)
-        {
-            for (var x = Hud.Left; x <= Hud.Right; x++)
-            {
-                target.Blend(x, y, UiDraw.Fill, 200);
-            }
-        }
-
-        UiDraw.Frame(target, Hud.Left, Hud.Top, Hud.Width, Hud.Height, UiDraw.Edge);
+        Hud = new Box(left, top, left + width + (2 * Pad) - 1, top + height + (2 * Pad) + 7);
+        art.Panel(target, Hud.Left, Hud.Top, Hud.Width, Hud.Height);
         var (ox, oy) = (left + Pad - (area.Left / Scale), top + Pad - (area.Top / Scale));
         foreach (var passage in plan.Passages)
         {
             if (floor.IsDiscovered(passage.From) || floor.IsDiscovered(passage.To))
             {
-                Fill(target, passage.Floor, ox, oy, UiDraw.Edge);
+                Fill(target, passage.Floor, ox, oy, Way);
             }
         }
 
@@ -58,13 +61,27 @@ internal sealed class FloorView
                 continue;
             }
 
-            Fill(target, room.Inside, ox, oy, Known);
+            var (here, guarded, exit) = (room.Index == floor.Current, floor.IsGuarded(room.Index), room.Index == plan.Exit);
+            Fill(target, room.Inside, ox, oy, guarded ? Guarded : here ? Here : Known);
             var box = Scaled(room.Inside, ox, oy);
-            UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, room.Index == floor.Current ? UiDraw.Gold : UiDraw.Faint);
-            if (room.Index == plan.Exit)
+            UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, here ? UiDraw.Gold : guarded ? UiDraw.Danger : exit ? Exit : UiDraw.Faint);
+            var (cx, cy) = room.Inside.Center;
+            if (exit)
             {
-                var (sx, sy) = plan.ShapeOf(room.Index).Stairs.Center;
-                target.FillRect(ox + (sx / Scale) - 1, oy + (sy / Scale) - 1, 3, 3, Exit);
+                (cx, cy) = plan.ShapeOf(room.Index).Stairs.Center;
+                art.DrawAt(target, _stairs, ox + (cx / Scale), oy + (cy / Scale));
+            }
+            else if (guarded)
+            {
+                art.DrawAt(target, _foe, ox + (cx / Scale), oy + (cy / Scale));
+            }
+        }
+
+        foreach (var (x, y) in spells)
+        {
+            if (plan.RoomAt(x, y) is var room and >= 0 && floor.IsDiscovered(room))
+            {
+                art.DrawAt(target, _spell, ox + (x / Scale), oy + (y / Scale));
             }
         }
 
@@ -73,13 +90,13 @@ internal sealed class FloorView
             if (floor.DoorAt(i) == DoorState.Locked)
             {
                 var (dx, dy) = plan.Doors[i].Center;
-                target.Plot(ox + (dx / Scale), oy + (dy / Scale), UiDraw.Danger);
+                target.FillRect(ox + (dx / Scale), oy + (dy / Scale), 2, 2, UiDraw.Danger);
             }
         }
 
-        target.FillRect(ox + (wizardX / Scale) - 1, oy + (wizardY / Scale) - 1, 2, 2, UiDraw.Ink);
+        art.DrawAt(target, _wizard, ox + (wizardX / Scale), oy + (wizardY / Scale));
         Span<char> text = stackalloc char[16];
-        UiDraw.Text(target, UiDraw.Format(text, $"FLOOR {floor.Depth}"), left + Pad, top + height + (2 * Pad), UiDraw.Faint);
+        UiDraw.Text(target, UiDraw.Format(text, $"FLOOR {floor.Depth}"), left + Pad, top + height + (2 * Pad) - 1, UiDraw.Faint);
     }
 
     public void DrawCleared(Framebuffer target, int depth)

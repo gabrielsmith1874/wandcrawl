@@ -7,7 +7,8 @@ namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
 /// The interface: beveled night-dark panels with gold rivets (plain and gold-rimmed), the sunken
-/// well of a bar and the pointer. Frames are drawn so their middles repeat seamlessly
+/// well of a bar, the pointer and the minimap's marks (the exit stairs, a Spell on a Pedestal, a
+/// guarded Room's skull and the Wizard). Frames are drawn so their middles repeat seamlessly
 /// (<see cref="UiArt.Frame"/>).
 /// </summary>
 internal static class UiScripts
@@ -18,6 +19,35 @@ internal static class UiScripts
         yield return new Sprite(SpriteNames.PanelGold, Panel(Palette.Panel, Palette.Gold, goldRim: true), 0, 0);
         yield return new Sprite(SpriteNames.BarWell, Well(), 0, 0);
         yield return new Sprite(SpriteNames.Cursor, Cursor(), 0, 0);
+        yield return new Sprite(SpriteNames.MapStairs, Mark(["hhh..", "LLhhh", "MLLLh", "MMMLL"], Palette.Frost), 3, 3);
+        yield return new Sprite(SpriteNames.MapSpell, Mark([".h.", "hLh", ".M."], Palette.Gold), 2, 2);
+        yield return new Sprite(SpriteNames.MapFoe, Mark([".hhh.", "hMhMh", ".hhh.", ".L.L."], Palette.Blood), 3, 3);
+        yield return new Sprite(SpriteNames.ManaGem, ManaGem(), 3, 3);
+        yield return new Sprite(SpriteNames.MapWizard, Mark(["..h..", ".hLh.", "hLMLh", ".hLh.", "..h.."], Palette.Gold), 3, 3);
+    }
+
+    /// <summary>A cut blue gem, lit from the top left, a glint on its crown.</summary>
+    private static Canvas ManaGem()
+    {
+        var c = new Canvas(7, 7);
+        c.Fill((x, y) => Math.Abs(x - 3) + Math.Abs(y - 3) <= 3, Palette.Frost, (x, y) => 0.85 - (0.09 * (x + y - 3)));
+        c.Put(2, 2, Palette.Frost, 1);
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
+    /// <summary>A minimap mark stamped from <paramref name="rows"/> in the top three colors of <paramref name="ramp"/> (h lightest), outlined.</summary>
+    private static Canvas Mark(string[] rows, Ramp ramp)
+    {
+        var c = new Canvas(rows[0].Length + 2, rows.Length + 2);
+        c.Stamp(1, 1, rows, ch => ch switch
+        {
+            'h' => ramp[ramp.Count - 1],
+            'L' => ramp[ramp.Count - 2],
+            _ => ramp[ramp.Count - 3],
+        });
+        c.Outline(Palette.Outline);
+        return c;
     }
 
     // A tileable 4x4 grain: which pixels of a surface take the next ramp color.

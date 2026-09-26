@@ -113,6 +113,27 @@ public static class SpriteNames
     /// <summary>A cobweb spun across a Room's top-left corner; the top-right one is it mirrored.</summary>
     public const string Cobweb = "cobweb";
 
+    /// <summary>A shut Door's iron gate seen from above, across a doorway in a north or south wall.</summary>
+    public const string DoorAcross = "door-across";
+
+    /// <summary>A shut Door's iron gate seen from above, along a doorway in an east or west wall.</summary>
+    public const string DoorAlong = "door-along";
+
+    /// <summary>The red sigil that seals a locked Door.</summary>
+    public const string DoorSeal = "door-seal";
+
+    /// <summary>Minimap marks: the exit stairs, a Spell waiting on a Pedestal, a Room still guarded, and the Wizard.</summary>
+    public const string MapStairs = "map-stairs";
+
+    public const string MapSpell = "map-spell";
+
+    public const string MapFoe = "map-foe";
+
+    public const string MapWizard = "map-wizard";
+
+    /// <summary>The gem at the head of the Wand's Mana bar.</summary>
+    public const string ManaGem = "mana-gem";
+
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
     public static IReadOnlyList<string> All { get; } = BuildAll();
 
@@ -241,6 +262,8 @@ public static class SpriteNames
         }
 
         names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, Bones, Crack, Rug, Pebbles, Cobweb]);
+        names.AddRange([DoorAcross, DoorAlong, DoorSeal]);
+        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
         return names;
     }
 }
