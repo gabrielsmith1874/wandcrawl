@@ -150,7 +150,7 @@ A Projectile that draws a Payload for itself and releases it when it hits someth
 
 **Loose Spell**:
 A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand's first empty place; a full Wand leaves it lying.
-_Avoid_: Pickup, item, drop
+_Avoid_: Pickup
 
 **Training Dummy**:
 A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
