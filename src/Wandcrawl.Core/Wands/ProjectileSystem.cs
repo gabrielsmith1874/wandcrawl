@@ -23,7 +23,7 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
 /// off walls while it has Bounces left, else a wall stops it; it hits the first Training Dummy it comes
 /// within <see cref="Dummy.Radius"/> of; a Trigger releases its Payload where it hits, around the way it
-/// was flying; a trail sets the Cells it passes to its Material, until water puts it out; and a
+/// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; and a
 /// Projectile past its lifetime is gone without a hit.
 /// </summary>
 public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
@@ -96,6 +96,13 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
     {
         if (++p.Age > p.Stats.Lifetime)
         {
+            return false;
+        }
+
+        // Launched from inside a wall, as from a Wizard pressed against one: it hits the wall at once.
+        if (Walled(at.CellX, at.CellY))
+        {
+            Hit(ImpactKind.Wall, p, at);
             return false;
         }
 
@@ -182,7 +189,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
             p.Stats = p.Stats with { Trail = MaterialId.None };
             _impacts.Add(new(ImpactKind.Quench, p.Spell, x, y));
         }
-        else if (cell.Material != trail)
+        else if (cell.Material != trail && cell.Material != MaterialId.Ice)
         {
             layer.Place(x, y, trail);
         }

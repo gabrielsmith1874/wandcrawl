@@ -225,6 +225,31 @@ public class ProjectileTests
     }
 
     [Fact]
+    public void A_projectile_launched_inside_a_wall_hits_it_at_once()
+    {
+        using var range = new Range();
+        range.Launch(Range.Shot(BaseSpells.SparkBolt), x: Range.WallX + 2, angle: 3072);
+
+        range.Step();
+
+        Assert.Empty(range.Flying());
+        Assert.Equal(ImpactKind.Wall, Assert.Single(range.Impacts).Kind);
+    }
+
+    [Fact]
+    public void A_fire_trail_passes_over_ice_and_leaves_it()
+    {
+        using var range = new Range((x, _) => x is >= -40 and < -30 ? new Cell(MaterialId.Ice, MaterialId.Flagstone, 50, 0) : null);
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -60);
+
+        range.Step(10);
+
+        Assert.All(Enumerable.Range(-40, 10), x => Assert.NotEqual(MaterialId.Fire, range.Layer.At(x, 0).Material));
+        Assert.Contains(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X > -30);
+    }
+
+    [Fact]
     public void A_fire_trail_lights_oil()
     {
         using var range = new Range((x, y) => x is >= -20 and < 0 && Math.Abs(y) < 6 ? new Cell(MaterialId.Oil, MaterialId.Flagstone, 48, 0) : null);
