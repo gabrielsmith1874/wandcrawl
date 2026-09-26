@@ -44,5 +44,6 @@ public static class SceneFactory
         Add(RoomScene.Name, a => new RoomScene(a.Seed, a.Content, a.Atlas));
         Add(CryptScene.Name, a => new CryptScene(a.Seed, a.Atlas));
         Add(FloorScene.Name, a => new FloorScene(a.Seed, a.Content, a.Atlas));
+        Add(EffectsScene.Name, a => new EffectsScene(a.Seed, a.Content, a.Atlas));
     }
 }

@@ -54,16 +54,9 @@ internal sealed class WandView
     /// </summary>
     public void Record(World world, IReadOnlyList<Impact> impacts, CastResult? cast, Position focus, int aim, long tick)
     {
-        if (cast is { Projectiles.Count: > 0 } c)
+        if (cast is not null)
         {
-            var count = c.Projectiles.Count;
-            var look = _spells[c.Projectiles[0].Spell].Effect.Look;
-            _effects.Burst(look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core, 26, 300 + (60 * count));
-            for (var i = 0; i < count; i++)
-            {
-                var effect = _spells[c.Projectiles[i].Spell].Effect;
-                _effects.Spray(MoteKind.Spark, effect.Look, focus.X, focus.Y, Air, 3, 360, aim + c.Projectiles[i].Offset, 340, 8, lift: 40);
-            }
+            Cast(cast, focus, aim);
         }
 
         foreach (ref var chunk in world.Query(Flying))
@@ -85,23 +78,14 @@ internal sealed class WandView
     /// <summary>Queues the Projectiles, their glow and the Training Dummies for a frame <paramref name="blend"/> of the way to the latest tick.</summary>
     public void Queue(WorldRenderer renderer, World world, Motion motion, int blend)
     {
-        var (sprites, lights) = (renderer.Sprites, renderer.Lights);
         foreach (ref var chunk in world.Query(Flying))
         {
             var projectiles = chunk.GetSpan<Projectile>();
             var positions = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
-                var p = projectiles[i];
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
-                var (x, y) = (at.CellX, at.CellY);
-                if (_looks[p.Spell.Index] is { } look)
-                {
-                    sprites.Add(look[SpriteNames.Direction(p.Vx, p.Vy)], x, y, SpriteLayer.Standing, lift: Projectile.Height);
-                }
-
-                var glow = p.Stats.Trail == Materials.MaterialId.None ? _spells[p.Spell].Effect.Look.Light : LightColors.Fire;
-                lights.Add(x, y - Projectile.Height, GlowRadius, glow, 190);
+                QueueProjectile(renderer, in projectiles[i], at.CellX, at.CellY);
             }
         }
 
@@ -111,7 +95,7 @@ internal sealed class WandView
             var positions = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
-                sprites.Add(dummies[i].ShownTicks > Dummy.FlashTicks ? _dummyHit : _dummy, positions[i].CellX, positions[i].CellY);
+                renderer.Sprites.Add(dummies[i].ShownTicks > Dummy.FlashTicks ? _dummyHit : _dummy, positions[i].CellX, positions[i].CellY);
             }
         }
     }
@@ -140,8 +124,38 @@ internal sealed class WandView
 
     public void DrawReticle(Framebuffer target, UiArt art, int x, int y) => art.DrawAt(target, _reticle, x, y);
 
+    /// <summary>Queues Projectile <paramref name="p"/> at world Cell (x, y), facing the way it flies, and its glow: its Spell's light, or fire's while it burns.</summary>
+    internal void QueueProjectile(WorldRenderer renderer, in Projectile p, int x, int y)
+    {
+        if (_looks[p.Spell.Index] is { } look)
+        {
+            renderer.Sprites.Add(look[SpriteNames.Direction(p.Vx, p.Vy)], x, y, SpriteLayer.Standing, lift: Projectile.Height);
+        }
+
+        var glow = p.Stats.Trail == Materials.MaterialId.None ? _spells[p.Spell].Effect.Look.Light : LightColors.Fire;
+        renderer.Lights.Add(x, y - Projectile.Height, GlowRadius, glow, 190);
+    }
+
+    /// <summary>The flare of <paramref name="cast"/> at the held focus <paramref name="focus"/>, in the first Projectile's colors, and sparks along <paramref name="aim"/> for each Projectile.</summary>
+    internal void Cast(CastResult cast, Position focus, int aim)
+    {
+        var count = cast.Projectiles.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        var look = _spells[cast.Projectiles[0].Spell].Effect.Look;
+        _effects.Burst(look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core, 26, 300 + (60 * count));
+        for (var i = 0; i < count; i++)
+        {
+            var effect = _spells[cast.Projectiles[i].Spell].Effect;
+            _effects.Spray(MoteKind.Spark, effect.Look, focus.X, focus.Y, Air, 3, 360, aim + cast.Projectiles[i].Offset, 340, 8, lift: 40);
+        }
+    }
+
     /// <summary>The motes a Projectile at <paramref name="at"/> sheds this tick, behind it: its Spell's trail, flames when it burns, sparks when a Modifier made it stronger.</summary>
-    private void Trail(in Projectile p, Position at, long beat)
+    internal void Trail(in Projectile p, Position at, long beat)
     {
         var spell = _spells[p.Spell];
         var effect = spell.Effect;
@@ -168,7 +182,7 @@ internal sealed class WandView
     }
 
     /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, else sparks and a flash, or the Spell's blast.</summary>
-    private void Hit(Impact impact)
+    internal void Hit(Impact impact)
     {
         var effect = _spells[impact.Spell].Effect;
         var look = effect.Look;

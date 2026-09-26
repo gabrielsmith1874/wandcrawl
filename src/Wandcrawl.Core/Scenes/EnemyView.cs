@@ -24,7 +24,7 @@ internal sealed class EnemyView
 
     // How high over its feet a slain enemy bursts, and how far its blast reaches, in Cells.
     private const int Chest = 6;
-    private const int KillBlast = 12;
+    private const int KillBlast = 16;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
     private static readonly QueryDescription Burning = new QueryDescription().WithAll<Health, Position>();
@@ -69,39 +69,56 @@ internal sealed class EnemyView
         for (var i = 0; i < events.Count; i++)
         {
             var (what, x, y, kind) = events[i];
-            var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
-            switch (what)
+            if (what == BodyEvent.Slain && kind is { } k)
             {
-                case BodyEvent.Slain when kind is { } k:
-                    _slain.Add((x, y, k, tick));
-                    _effects.Blast(_blasts[k.Index], x, y, Chest, KillBlast);
-                    _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Chest * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
-                    break;
-                case BodyEvent.Ignited:
-                    _effects.Burst(EffectLook.Fire, sx, sy, Chest * Sub, 3, 8, BurstParts.Core, 22, 220);
-                    _effects.Spray(MoteKind.Flame, EffectLook.Fire, sx, sy, Sub * 2, 6, 80, 0, Turns.Whole, 14, lift: 90);
-                    break;
-                case BodyEvent.Quenched:
-                    _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 6, 70, 0, Turns.Whole, 32, lift: 60, size: 2);
-                    break;
+                _slain.Add((x, y, k, tick));
             }
+
+            Body(what, x, y, kind);
         }
 
         for (var i = 0; i < ends.Count; i++)
         {
             var (end, x, y) = ends[i];
-            var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
-            if (end == ShotEnd.Steam)
-            {
-                _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Shot.Height * Sub, 3, 50, 0, Turns.Whole, 26, lift: 40, size: 2);
-                continue;
-            }
-
-            _effects.Burst(EffectLook.Bile, sx, sy, Shot.Height * Sub, 4, 8, BurstParts.Core | BurstParts.Ring, 16, 180);
-            _effects.Spray(MoteKind.Debris, EffectLook.Bile, sx, sy, Shot.Height * Sub, 6, 170, 0, Turns.Whole, 22, lift: 90);
+            Splash(end, x, y);
         }
 
         Shed(world, tick);
+    }
+
+    /// <summary>What a body throws at world Cell (x, y) when <paramref name="what"/> befalls it: a slain enemy of <paramref name="kind"/> blasts in its Telegraph's color as its glints rise, one set alight flares, one put out steams.</summary>
+    internal void Body(BodyEvent what, int x, int y, EnemyKindId? kind)
+    {
+        var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+        switch (what)
+        {
+            case BodyEvent.Slain when kind is { } k:
+                _effects.Blast(_blasts[k.Index], x, y, Chest, KillBlast);
+                _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Chest * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
+                break;
+            case BodyEvent.Ignited:
+                _effects.Burst(EffectLook.Fire, sx, sy, Chest * Sub, 5, 10, BurstParts.Core | BurstParts.Ring, 26, 260);
+                _effects.Spray(MoteKind.Flame, EffectLook.Fire, sx, sy, Sub * 2, 12, 240, 0, Turns.Whole, 18, lift: 110);
+                _effects.Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, Chest * Sub, 6, 90, 0, Turns.Whole, 30, lift: 80);
+                break;
+            case BodyEvent.Quenched:
+                _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 10, 90, 0, Turns.Whole, 36, lift: 70, size: 3);
+                break;
+        }
+    }
+
+    /// <summary>Where a Shot ended at world Cell (x, y): steam dissolving it, or a splash of bile.</summary>
+    internal void Splash(ShotEnd end, int x, int y)
+    {
+        var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+        if (end == ShotEnd.Steam)
+        {
+            _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Shot.Height * Sub, 3, 50, 0, Turns.Whole, 26, lift: 40, size: 2);
+            return;
+        }
+
+        _effects.Burst(EffectLook.Bile, sx, sy, Shot.Height * Sub, 6, 10, BurstParts.Core | BurstParts.Ring, 18, 200);
+        _effects.Spray(MoteKind.Debris, EffectLook.Bile, sx, sy, Shot.Height * Sub, 10, 200, 0, Turns.Whole, 26, lift: 110);
     }
 
     /// <summary>Queues the enemies, the Shots and their light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>, the Wizard at <paramref name="wizard"/>.</summary>

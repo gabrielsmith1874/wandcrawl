@@ -9,7 +9,7 @@ public class BaseContentTests
     [Fact]
     public void The_base_game_registers_its_scenes_in_a_fixed_order()
     {
-        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name, FloorScene.Name], Content.Base.SceneNames());
+        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name, FloorScene.Name, EffectsScene.Name], Content.Base.SceneNames());
         Assert.All(Content.Base.Scenes.Ids, id => Assert.Equal(NamespacedId.Base, id.Mod));
     }
 
