@@ -146,7 +146,7 @@ public partial class ArchitectureTests
     {
         var core = Path.Combine(RepoPaths.Root, "src/Wandcrawl.Core");
         var unsorted = Directory.GetDirectories(core).Select(d => Path.GetFileName(d))
-            .Where(f => f is not ("bin" or "obj" or "Scenes") && !SimulationFolders.Contains(f) && !PresentationFolders.Contains(f))
+            .Where(f => f is not ("bin" or "obj" or "Scenes") && !f.StartsWith('.') && !SimulationFolders.Contains(f) && !PresentationFolders.Contains(f))
             .Concat(Directory.GetFiles(core, "*.cs").Select(f => Path.GetFileName(f)))
             .ToList();
 
