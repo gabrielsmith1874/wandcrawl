@@ -381,6 +381,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
+        _dodge = InputActions.None;
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
