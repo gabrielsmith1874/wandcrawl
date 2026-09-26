@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
@@ -20,8 +22,9 @@ namespace Wandcrawl.Core.Rendering;
 /// Materials), so the lighting can show glints where light falls on it.
 /// The Cells are shaded into a buffer a little larger than the view and kept: a frame of the same
 /// layer tick and version whose view still lies inside it (as display frames between two ticks do,
-/// ADR 0007) copies its rows instead of shading them again. Shading reads only the tick and the
-/// Cells, so a kept pixel is the pixel a fresh shade would give.
+/// ADR 0007) copies its rows instead of shading them again. A frame of a later tick copies from the
+/// last shade each Cell whose shade does not follow the tick and none of whose Cells read have
+/// changed. Shading reads only the tick and the Cells, so a kept pixel is the pixel a fresh shade would give.
 /// </summary>
 public sealed class CellRenderer
 {
@@ -69,10 +72,22 @@ public sealed class CellRenderer
     private const int SheenEvery = 72;
     private const int SheenBand = 8;
 
+    // Buffer rows above and below a Cell, and columns either side, whose Cells its shade may read: the
+    // slope two Cells out, and a cliff face, which runs at most MaxFace rows down from the step that starts it.
+    private const int ReadAbove = MaxFace;
+    private const int ReadBelow = 2;
+    private const int ReadSide = 2;
+
+    // Bytes either side of a row of change marks, so they spread sideways with plain vector loads.
+    private const int Pad = 16;
+
     private static readonly bool[] Liquids = ById(m => m.Phase == MaterialPhase.Liquid);
     private static readonly bool[] Glows = ById(m => m.Light.A != 0);
     private static readonly bool[] Raised = ById(m => m.Raised);
     private static readonly byte[] Gloss = GlossById();
+
+    // Materials whose shade never follows the tick; a Cell north of fire still does, by its flame tongue.
+    private static readonly bool[] Still = ById(m => m.Phase == MaterialPhase.Solid && !m.Embers);
 
     // The darker steps of each liquid's ramp, below its two shallows, foam and glint colors, for deep liquid.
     private static readonly Ramp[] DeepShades = DeepRamps();
@@ -97,6 +112,19 @@ public sealed class CellRenderer
     private int _shadedTop;
     private (MaterialLayer? Layer, long Tick, long Version, int Width, int Height) _shadedFrom;
     private List<(int X, int Y, Rgba32 Light)>[] _glows = [];
+
+    // The Cells, shaded Cells and gloss of the shade before, and the world Cell its buffer started at,
+    // when one of this layer and size serves; each band's marks of Cells changed since, spread over
+    // what reads them, and the marks of its shaded row.
+    private Cell[] _lastCells = [];
+    private Rgba32[] _lastShaded = [];
+    private byte[] _lastGloss = [];
+    private (int Left, int Top)? _last;
+    private byte[][] _changed = [];
+    private byte[][] _stale = [];
+    private int _marksWide;
+    private (int Width, int Height) _prepared;
+
     private int[] _bins = [];
     private int _binsWide;
     private (int X, int Y) _view;
@@ -145,7 +173,14 @@ public sealed class CellRenderer
             return true;
         }
 
-        Prepare(target.Width, target.Height);
+        _last = Prepare(target.Width, target.Height) && _shadedFrom.Layer == layer ? (_left, _top) : null;
+        if (_last is not null)
+        {
+            (_cells, _lastCells) = (_lastCells, _cells);
+            (_shaded, _lastShaded) = (_lastShaded, _shaded);
+            (_shadedGloss, _lastGloss) = (_lastGloss, _shadedGloss);
+        }
+
         (_shadedLeft, _shadedTop, _shadedFrom, _view) = (camera.Left - Slack, camera.Top - Slack, from, (Slack, Slack));
         (_layer, _left, _top) = (layer, _shadedLeft - MarginSide, _shadedTop - MarginTop);
         return false;
@@ -159,6 +194,13 @@ public sealed class CellRenderer
         var bottom = Math.Min(top + BandRows, _shadedHeight);
         var glows = _glows[band];
         glows.Clear();
+        var (dx, dy) = _last is { } last ? (_left - last.Left, _top - last.Top) : (0, 0);
+        if (_last is not null)
+        {
+            MarkChanged(band, top + MarginTop - ReadAbove, bottom + MarginTop + ReadBelow, dx, dy);
+        }
+
+        var stale = _stale[band];
         for (var sy = top; sy < bottom; sy++)
         {
             var row = _shaded.AsSpan(sy * _shadedWidth, _shadedWidth);
@@ -166,17 +208,92 @@ public sealed class CellRenderer
             var wy = _shadedTop + sy;
             var index = ((sy + MarginTop) * _stride) + MarginSide;
             var faceAt = (MarginSide * _rows) + sy + MarginTop;
+
+            // The shaded Cells of this row the last shade holds too, and where it holds them.
+            var (keepFrom, keepTo) = _last is null || (uint)(sy + dy) >= (uint)_shadedHeight ? (0, 0) : (Math.Max(0, -dx), Math.Min(_shadedWidth, _shadedWidth - dx));
+            if (keepFrom < keepTo)
+            {
+                MarkStale(band, sy - top, stale);
+            }
+
+            var lastAt = ((sy + dy) * _shadedWidth) + dx;
             for (var sx = 0; sx < row.Length; sx++, index++, faceAt += _rows)
             {
                 var material = _cells[index].Material;
                 var wx = _shadedLeft + sx;
-                row[sx] = material == MaterialId.None ? Outside : Shade(index, faceAt, wx, wy, tick);
-                gloss[sx] = _faces[faceAt] == 0 ? Gloss[(int)material] : (byte)0;
+                if (sx >= keepFrom && sx < keepTo && stale[Pad + MarginSide + sx] == 0 && Still[(int)material] && _cells[index + _stride].Material != MaterialId.Fire)
+                {
+                    row[sx] = _lastShaded[lastAt + sx];
+                    gloss[sx] = _lastGloss[lastAt + sx];
+                }
+                else
+                {
+                    row[sx] = material == MaterialId.None ? Outside : Shade(index, faceAt, wx, wy, tick);
+                    gloss[sx] = _faces[faceAt] == 0 ? Gloss[(int)material] : (byte)0;
+                }
+
                 if (Glows[(int)material])
                 {
                     glows.Add((wx, wy, MaterialCatalog.Get(material).Light));
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Marks, for buffer rows [<paramref name="from"/>, <paramref name="to"/>) into the band's own marks,
+    /// each Cell that differs from the Cell the last shade held at its place, (<paramref name="dx"/>,
+    /// <paramref name="dy"/>) along in its buffer, or that it did not hold, spread <see cref="ReadSide"/> columns either way.
+    /// </summary>
+    private void MarkChanged(int band, int from, int to, int dx, int dy)
+    {
+        var marks = _changed[band];
+        var cells = MemoryMarshal.Cast<Cell, uint>(_cells);
+        var last = MemoryMarshal.Cast<Cell, uint>(_lastCells);
+        Span<byte> raw = stackalloc byte[_marksWide];
+        var (c0, c1) = (Math.Max(0, -dx), Math.Min(_stride, _stride - dx));
+        for (var r = from; r < to; r++)
+        {
+            raw.Fill(1);
+            var old = r + dy;
+            if ((uint)old < (uint)_rows)
+            {
+                var (at, lastAt) = (r * _stride, (old * _stride) + dx);
+                for (var c = c0; c < c1; c++)
+                {
+                    raw[Pad + c] = cells[at + c] != last[lastAt + c] ? (byte)1 : (byte)0;
+                }
+            }
+
+            ref var rawAt = ref MemoryMarshal.GetReference(raw);
+            ref var into = ref marks[(r - from) * _marksWide];
+            for (var c = Pad; c < _marksWide - Pad; c += Vector128<byte>.Count)
+            {
+                var spread = Vector128<byte>.Zero;
+                for (var side = -ReadSide; side <= ReadSide; side++)
+                {
+                    spread |= Vector128.LoadUnsafe(ref rawAt, (nuint)(c + side));
+                }
+
+                spread.StoreUnsafe(ref into, (nuint)c);
+            }
+        }
+    }
+
+    /// <summary>Marks in <paramref name="stale"/> each Cell of the band's shaded row <paramref name="row"/> whose shade reads a Cell changed since the last shade.</summary>
+    private void MarkStale(int band, int row, byte[] stale)
+    {
+        var marks = _changed[band];
+        ref var from = ref marks[row * _marksWide];
+        for (var c = 0; c < _marksWide; c += Vector128<byte>.Count)
+        {
+            var any = Vector128<byte>.Zero;
+            for (var r = 0; r <= ReadAbove + ReadBelow; r++)
+            {
+                any |= Vector128.LoadUnsafe(ref from, (nuint)((r * _marksWide) + c));
+            }
+
+            any.StoreUnsafe(ref stale[0], (nuint)c);
         }
     }
 
@@ -284,21 +401,29 @@ public sealed class CellRenderer
     // A new grain offset every other tick: independent per Cell, changing twice as slow as the tick.
     private static int Flicker(int x, int y, long tick) => ShadeNoise.Grain(x + (int)((tick >> 1) * 97), y + (int)((tick >> 1) * 53)) >> 2;
 
-    private void Prepare(int width, int height)
+    /// <summary>Sizes the buffers for a frame; false when they had to be made anew, so nothing of the last shade is kept.</summary>
+    private bool Prepare(int width, int height)
     {
         (_shadedWidth, _shadedHeight) = (width + (2 * Slack), height + (2 * Slack));
         _stride = _shadedWidth + (2 * MarginSide);
         _rows = _shadedHeight + MarginTop + MarginBottom;
         _binsWide = (width >> BinShift) + 1;
-        var size = _stride * _rows;
-        if (_cells.Length != size)
+        _marksWide = Pad + ((_stride + 15) & ~15) + Pad;
+        if (_prepared == (width, height))
         {
-            (_cells, _faces, _faceOf) = (new Cell[size], new byte[size], new MaterialId[size]);
-            _shaded = new Rgba32[_shadedWidth * _shadedHeight];
-            _shadedGloss = new byte[_shadedWidth * _shadedHeight];
-            _glows = [.. Enumerable.Range(0, ShadeBands).Select(_ => new List<(int, int, Rgba32)>())];
-            _bins = new int[_binsWide * ((height >> BinShift) + 1) * BinInts];
+            return true;
         }
+
+        _prepared = (width, height);
+        var size = _stride * _rows;
+        (_cells, _lastCells, _faces, _faceOf) = (new Cell[size], new Cell[size], new byte[size], new MaterialId[size]);
+        (_shaded, _lastShaded) = (new Rgba32[_shadedWidth * _shadedHeight], new Rgba32[_shadedWidth * _shadedHeight]);
+        (_shadedGloss, _lastGloss) = (new byte[_shadedWidth * _shadedHeight], new byte[_shadedWidth * _shadedHeight]);
+        _glows = [.. Enumerable.Range(0, ShadeBands).Select(_ => new List<(int, int, Rgba32)>())];
+        _changed = [.. Enumerable.Range(0, ShadeBands).Select(_ => new byte[(BandRows + ReadAbove + ReadBelow) * _marksWide])];
+        _stale = [.. Enumerable.Range(0, ShadeBands).Select(_ => new byte[_marksWide])];
+        _bins = new int[_binsWide * ((height >> BinShift) + 1) * BinInts];
+        return false;
     }
 
     // faceAt: the Cell's place in the column-major face arrays.

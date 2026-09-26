@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
@@ -258,6 +259,44 @@ public class CellRendererTests
         Assert.False(after.PixelsEqual(before));
         Assert.True(after.PixelsEqual(fresh));
     }
+
+    [Fact]
+    public void A_renderer_kept_from_tick_to_tick_draws_what_a_fresh_one_draws_as_the_cells_change_and_the_view_moves()
+    {
+        using var layer = Layers.Create(Mixed);
+        var scatter = Rng.Stream(1, "test.scatter");
+        MaterialId[] dropped = [MaterialId.Water, MaterialId.Fire, MaterialId.Sand, MaterialId.Oil, MaterialId.Stone, MaterialId.Steam, MaterialId.Ash, MaterialId.Ice];
+        var kept = new CellRenderer();
+        for (var tick = 0; tick < 150; tick++)
+        {
+            layer.Place(scatter.NextInt(-48, 48), scatter.NextInt(-48, 48), dropped[scatter.NextInt(dropped.Length)]);
+
+            // Raises or sinks a little block, so cliff faces and slopes change with the Cells.
+            var (x, y) = (scatter.NextInt(-48, 48), scatter.NextInt(-48, 48));
+            layer.Fill(x, y, x + scatter.NextInt(3), y + scatter.NextInt(3), Cell.Bare(scatter.NextBool() ? MaterialId.Grass : MaterialId.Stone, (byte)scatter.NextInt(20, 140)));
+            layer.Step();
+
+            // Walks a Cell a tick, holds, and now and then jumps farther than the kept Cells reach.
+            var sway = tick % 40;
+            var camera = new Camera(-40 + (sway < 20 ? sway : 20 - (sway - 20)) + (tick % 50 == 49 ? 17 : 0), -30 + (tick / 12));
+            var (reused, reusedLights) = (new Framebuffer(64, 48), new LightList());
+            var (fresh, freshLights) = (new Framebuffer(64, 48), new LightList());
+            kept.Draw(layer, reused, camera, reusedLights);
+            new CellRenderer().Draw(layer, fresh, camera, freshLights);
+
+            Assert.True(reused.PixelsEqual(fresh), $"Tick {tick} at {camera}: the kept renderer draws as a fresh one.");
+            Assert.Equal(freshLights.Count, reusedLights.Count);
+        }
+    }
+
+    // Laid walls over a cliff, flagstone, sloping grass and moss, a pool, raised stone and ash.
+    private static Cell Mixed(int x, int y) =>
+        y < -24 ? Cell.Bare(MaterialId.Masonry, 120)
+        : x < -24 ? Cell.Bare(MaterialId.Flagstone, 40)
+        : x < 0 ? Cell.Bare((x + y) % 5 == 0 ? MaterialId.Moss : MaterialId.Grass, (byte)(40 + (((x * x) + y) & 31)))
+        : x < 16 && y > 8 ? new Cell(MaterialId.Water, MaterialId.Sand, 30, 0)
+        : x > 36 ? Cell.Bare(MaterialId.Stone, 90)
+        : Cell.Bare(y % 12 < 4 ? MaterialId.Ash : MaterialId.Glass, 40);
 
     [Fact]
     public void World_render_draws_queued_sprites_once_then_clears_the_queues()

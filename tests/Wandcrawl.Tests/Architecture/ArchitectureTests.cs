@@ -137,6 +137,22 @@ public partial class ArchitectureTests
     private static readonly string[] SimulationFolders =
         ["Determinism", "Enemies", "Entities", "Floors", "Generation", "Materials", "Mods", "Movement", "Simulation", "Ui", "Wands"];
 
+    // Compute nothing that feeds state (ADR 0002), so they may keep floats.
+    private static readonly string[] PresentationFolders = ["Audio", "Raster", "Rendering"];
+
+    // A new Core folder must be put on one side, so simulation code cannot slip out of the float ban unnoticed.
+    [Fact]
+    public void Every_core_folder_is_simulation_presentation_or_scenes()
+    {
+        var core = Path.Combine(RepoPaths.Root, "src/Wandcrawl.Core");
+        var unsorted = Directory.GetDirectories(core).Select(d => Path.GetFileName(d))
+            .Where(f => f is not ("bin" or "obj" or "Scenes") && !f.StartsWith('.') && !SimulationFolders.Contains(f) && !PresentationFolders.Contains(f))
+            .Concat(Directory.GetFiles(core, "*.cs").Select(f => Path.GetFileName(f)))
+            .ToList();
+
+        Assert.True(unsorted.Count == 0, "Core folders or files neither simulation nor presentation:\n" + string.Join('\n', unsorted));
+    }
+
     // Scenes run on ticks, apart from the views, which only draw.
     private static bool IsSimulation(string path)
     {

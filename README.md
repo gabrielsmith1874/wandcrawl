@@ -2,7 +2,7 @@
 
 A room-based pixel-art dungeon crawler built on Noita's wand system. You aim, you cast, and your Wand's Spells decide what comes out, while the Room's Materials burn, flood and boil around the result. All art and sound are generated from code.
 
-Status: engine imported; the MVP is next. The game currently plays one scene: the Wizard walking a hand-built test Room with lighting.
+Status: the MVP is built and in the owner's QA. The game plays generated Floors of Rooms: the Wizard casts a Wand built by Noita's rules, finds Spells on Pedestals, edits its Wand between fights and battles three kinds of enemies through Rooms that lock until cleared, down Floor after Floor, until a Game Over starts the next run.
 
 - Design: [docs/design/vision.md](docs/design/vision.md)
 - Glossary: [CONTEXT.md](CONTEXT.md)
