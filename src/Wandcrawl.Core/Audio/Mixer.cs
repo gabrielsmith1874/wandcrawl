@@ -42,6 +42,7 @@ public sealed class Mixer
     private readonly Rng _rng;
     private readonly Voice[] _voices = new Voice[Slots];
     private readonly long[] _lastStart = new long[Enum.GetValues<SoundCue>().Length];
+    private readonly long[] _lastRaise = new long[Enum.GetValues<SoundCue>().Length];
     private readonly int[] _lastTake = new int[Enum.GetValues<SoundCue>().Length];
     private readonly int[] _started = new int[Enum.GetValues<SoundCue>().Length];
     private readonly Stem[] _stems = new Stem[Enum.GetValues<MusicStem>().Length];
@@ -63,6 +64,7 @@ public sealed class Mixer
         _mixes = mixes ?? CueMix.For;
         _rng = Rng.Stream(seed, "audio.mixer");
         Array.Fill(_lastStart, long.MinValue / 2);
+        Array.Fill(_lastRaise, long.MinValue / 2);
         Array.Fill(_lastTake, -1);
     }
 
@@ -148,7 +150,9 @@ public sealed class Mixer
         var mix = _mixes(e.Cue);
         var cue = (int)e.Cue;
         var burst = Math.Min(MaxMergeDb, mix.MergeDb * MathF.Log2(Math.Max(1, e.Count)));
-        if (_now - _lastStart[cue] < (long)mix.CooldownMs * SampleRate / 1000)
+        var since = _now - (mix.Sustained ? _lastRaise[cue] : _lastStart[cue]);
+        _lastRaise[cue] = _now;
+        if (since < (long)mix.CooldownMs * SampleRate / 1000)
         {
             var newest = Newest(e.Cue);
             if (newest >= 0)
