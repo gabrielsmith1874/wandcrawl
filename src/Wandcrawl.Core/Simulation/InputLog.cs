@@ -31,6 +31,7 @@ public sealed class InputLog
         (InputActions.Cast, "cast"),
         (InputActions.Edit, "edit"),
         (InputActions.Dodge, "dodge"),
+        (InputActions.Map, "map"),
     ];
 
     public InputLog(string scene, ulong seed, IEnumerable<TickInput> inputs)
