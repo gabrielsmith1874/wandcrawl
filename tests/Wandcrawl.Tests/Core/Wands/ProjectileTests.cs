@@ -1,0 +1,238 @@
+using Arch.Core;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
+using Wandcrawl.Tests.Core.Materials;
+
+namespace Wandcrawl.Tests.Core.Wands;
+
+/// <summary>A flagstone yard walled in masonry from x = 40 east, with whatever <paramref name="cellAt"/> adds, and Projectiles flying over it.</summary>
+internal sealed class Range : IDisposable
+{
+    public const int WallX = 40;
+    private const int East = 1024;
+
+    private readonly ProjectileSystem _system;
+
+    public Range(Func<int, int, Cell?>? cellAt = null)
+    {
+        Layer = Layers.Create((x, y) => x >= WallX ? Cell.Bare(MaterialId.Masonry, 90) : cellAt?.Invoke(x, y) ?? Cell.Bare(MaterialId.Flagstone, 50));
+        Run = new Run(1, Content.Base);
+        Run.Register<Position>();
+        Run.Register<Projectile>();
+        Run.Register<Dummy>();
+        _system = new ProjectileSystem(Layer);
+        Run.Add(_system);
+    }
+
+    public MaterialLayer Layer { get; }
+
+    public Run Run { get; }
+
+    public World World => Run.World;
+
+    public List<Impact> Impacts { get; } = [];
+
+    public static SpellId Spell(string name) => Content.Base.Spells.HandleOf(NamespacedId.Of(name));
+
+    public static CastProjectile Shot(string name, IReadOnlyList<CastProjectile>? payload = null) =>
+        new(Spell(name), Content.Base.Spells[Spell(name)].Projectile, 0, payload);
+
+    public Entity Launch(CastProjectile shot, int x = 0, int y = 0, int angle = East) =>
+        ProjectileSystem.Launch(World, Position.FromCells(x, y), angle, shot);
+
+    public Entity Dummy(int x, int y) => World.Create(Position.FromCells(x, y), default(Dummy));
+
+    public void Step(int ticks = 1)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            Run.Step(i, default);
+            Layer.Step();
+            Impacts.AddRange(_system.Impacts);
+        }
+    }
+
+    public List<(Position At, Projectile Projectile)> Flying()
+    {
+        var all = new List<(Position, Projectile)>();
+        World.Query(new QueryDescription().WithAll<Projectile, Position>(), (ref Position at, ref Projectile p) => all.Add((at, p)));
+        return all;
+    }
+
+    public void Dispose()
+    {
+        Run.Dispose();
+        Layer.Dispose();
+    }
+}
+
+public class ProjectileTests
+{
+    [Fact]
+    public void A_projectile_flies_along_its_angle_at_its_speed()
+    {
+        using var range = new Range();
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot);
+        range.Launch(shot, y: 10, angle: 2048);
+
+        range.Step();
+
+        var flying = range.Flying().Select(f => f.At).ToList();
+        Assert.Contains(new Position(shot.Stats.Speed, 0), flying);
+        Assert.Contains(new Position(0, (10 * Position.SubCells) + shot.Stats.Speed), flying);
+    }
+
+    [Fact]
+    public void A_wall_stops_a_projectile_before_it_enters_the_wall()
+    {
+        using var range = new Range();
+        range.Launch(Range.Shot(BaseSpells.SparkBolt));
+        var farthest = 0;
+
+        for (var i = 0; i < 30 && range.Flying().Count > 0; i++)
+        {
+            range.Step();
+            farthest = Math.Max(farthest, range.Flying().Select(f => f.At.CellX).DefaultIfEmpty(0).Max());
+        }
+
+        Assert.Empty(range.Flying());
+        Assert.True(farthest < Range.WallX);
+        Assert.Equal([new Impact(ImpactKind.Wall, Range.Spell(BaseSpells.SparkBolt), Range.WallX - 1, 0)], range.Impacts);
+    }
+
+    [Fact]
+    public void A_bouncing_burst_bounces_off_walls_until_its_bounces_run_out()
+    {
+        using var range = new Range();
+        var burst = Range.Shot(BaseSpells.BouncingBurst) with { Stats = Range.Shot(BaseSpells.BouncingBurst).Stats with { Bounces = 1, Lifetime = 1000 } };
+        range.Launch(burst, x: 30);
+
+        range.Step(10);
+
+        var (at, p) = Assert.Single(range.Flying());
+        Assert.True(p.Vx < 0);
+        Assert.Equal(0, p.Stats.Bounces);
+        Assert.True(at.CellX < Range.WallX);
+        Assert.Contains(range.Impacts, i => i.Kind == ImpactKind.Bounce);
+    }
+
+    [Fact]
+    public void A_projectile_runs_out_after_its_lifetime_without_a_hit()
+    {
+        using var range = new Range();
+        var shot = Range.Shot(BaseSpells.SparkBoltWithTrigger, [Range.Shot(BaseSpells.SparkBolt)]);
+        range.Launch(shot with { Stats = shot.Stats with { Lifetime = 3 } }, x: -60);
+
+        range.Step(4);
+
+        Assert.Empty(range.Flying());
+        Assert.Empty(range.Impacts);
+    }
+
+    [Fact]
+    public void A_projectile_hits_a_training_dummy_for_its_damage()
+    {
+        using var range = new Range();
+        var dummy = range.Dummy(20, 2);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt) with { Stats = Range.Shot(BaseSpells.SparkBolt).Stats with { Damage = 13 } });
+
+        range.Step(10);
+
+        Assert.Empty(range.Flying());
+        var d = range.World.Get<Dummy>(dummy);
+        Assert.Equal(13, d.Taken);
+        Assert.Equal(13, d.Shown);
+        Assert.Equal(ImpactKind.Dummy, Assert.Single(range.Impacts).Kind);
+    }
+
+    [Fact]
+    public void Hits_while_the_damage_still_shows_add_up_and_the_count_fades()
+    {
+        using var range = new Range();
+        var dummy = range.Dummy(20, 0);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt));
+        range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -4);
+
+        range.Step(10);
+        Assert.Equal(6, range.World.Get<Dummy>(dummy).Shown);
+
+        range.Step(Dummy.ShowTicks);
+        Assert.Equal(0, range.World.Get<Dummy>(dummy).ShownTicks);
+        Assert.Equal(6, range.World.Get<Dummy>(dummy).Taken);
+    }
+
+    [Fact]
+    public void A_trigger_releases_its_payload_where_it_hits_the_way_it_was_flying()
+    {
+        using var range = new Range();
+        var payload = new[] { Range.Shot(BaseSpells.BouncingBurst), Range.Shot(BaseSpells.BouncingBurst) with { Offset = 1024 } };
+        range.Launch(Range.Shot(BaseSpells.SparkBoltWithTrigger, payload), x: 10, angle: 2048 - 1024);
+
+        range.Step(12);
+
+        Assert.Equal(ImpactKind.Wall, range.Impacts[0].Kind);
+        var released = range.Flying();
+        Assert.Equal(2, released.Count);
+        Assert.All(released, r => Assert.Equal(Range.Spell(BaseSpells.BouncingBurst), r.Projectile.Spell));
+
+        // One flies on east into the wall and bounces back west; the other was turned a quarter, south.
+        Assert.Contains(released, r => r.Projectile.Vy > 0 && r.Projectile.Vx == 0);
+    }
+
+    [Fact]
+    public void A_trigger_with_an_empty_payload_releases_nothing()
+    {
+        using var range = new Range();
+        range.Launch(Range.Shot(BaseSpells.SparkBoltWithTrigger, []), x: 10);
+
+        range.Step(12);
+
+        Assert.Empty(range.Flying());
+    }
+
+    [Fact]
+    public void A_fire_trail_sets_the_cells_it_passes_alight()
+    {
+        using var range = new Range();
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -60);
+
+        range.Step(3);
+
+        var burning = range.Layer.Cells().Where(c => c.Cell.Material == MaterialId.Fire).ToList();
+        Assert.NotEmpty(burning);
+        Assert.All(burning, c => Assert.Equal(0, c.Y));
+        Assert.All(burning, c => Assert.InRange(c.X, -59, -60 + (3 * shot.Stats.Speed / Position.SubCells)));
+    }
+
+    [Fact]
+    public void Water_puts_a_fire_trail_out_and_is_not_set_alight()
+    {
+        using var range = new Range((x, _) => x is >= -40 and < -30 ? new Cell(MaterialId.Water, MaterialId.Sand, 45, 0) : null);
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -60);
+
+        range.Step(8);
+
+        var (_, p) = Assert.Single(range.Flying());
+        Assert.Equal(MaterialId.None, p.Stats.Trail);
+        Assert.Contains(range.Impacts, i => i.Kind == ImpactKind.Quench && i.X == -40);
+        Assert.DoesNotContain(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X >= -40);
+    }
+
+    [Fact]
+    public void A_fire_trail_lights_oil()
+    {
+        using var range = new Range((x, y) => x is >= -20 and < 0 && Math.Abs(y) < 6 ? new Cell(MaterialId.Oil, MaterialId.Flagstone, 48, 0) : null);
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -30);
+
+        range.Step(60);
+
+        Assert.True(range.Layer.Cells().Count(c => c.Cell.Material == MaterialId.Fire && Math.Abs(c.Y) >= 2) > 10);
+    }
+}

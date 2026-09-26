@@ -2,7 +2,7 @@ using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Tests.Harness;
 
-/// <summary>A fixed input script that exercises every kind of Tick Input: movement, a confirm and a pointer drag.</summary>
+/// <summary>A fixed input script that exercises every kind of Tick Input: movement, a confirm, a pointer drag and casting with the Aim sweeping round.</summary>
 public static class ScriptedInput
 {
     public const int ConfirmFrame = 200;
@@ -26,9 +26,10 @@ public static class ScriptedInput
         }
 
         actions |= frame == 320 ? InputActions.PointerPressed : frame == 400 ? InputActions.PointerReleased : InputActions.None;
+        actions |= frame is >= 100 and < 300 ? InputActions.Cast : InputActions.None;
         var pointerX = (short)(dragging ? 60 + ((frame - 320) * 4) : 0);
         var pointerY = (short)(dragging ? 200 : 0);
-        return new TickInput((sbyte)mx, (sbyte)my, pointerX, pointerY, actions);
+        return new TickInput((sbyte)mx, (sbyte)my, pointerX, pointerY, actions, (short)(frame * 23 % 4096));
     }
 
     public static TickInput[] Ticks(int count) => [.. Enumerable.Range(0, count).Select(At)];
