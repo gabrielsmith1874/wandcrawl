@@ -98,6 +98,7 @@ public sealed class PauseMenu(UiArt art)
         ("AIM", "MOUSE / RIGHT STICK"),
         ("CAST", "LEFT MOUSE / PAD RT"),
         ("CONFIRM", "ENTER / SPACE / PAD A"),
+        ("EDIT WAND", "TAB / PAD BACK"),
         ("MENU", "ESC / PAD START"),
         ("POST EFFECTS", "F2"),
     ];

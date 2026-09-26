@@ -36,8 +36,9 @@ public sealed class DeviceInput
     /// <param name="world">Where the world framebuffer is drawn in the window, for pointer mapping.</param>
     /// <param name="seconds">Real time since the last sample, which the pad cursor moves by.</param>
     /// <param name="menu">Whether the Pause Menu is open, where the pad's B goes back as Pause does.</param>
+    /// <param name="editing">Whether the Wand Editing Screen is open, where the right stick moves the pad cursor and the pad's B closes it.</param>
     /// <param name="origin">Where the Wizard's Projectiles leave from on the last frame, in framebuffer cells: what the Aim is measured from.</param>
-    public TickInput Sample(Rectangle world, double seconds, bool menu, (int X, int Y) origin)
+    public TickInput Sample(Rectangle world, double seconds, bool menu, bool editing, (int X, int Y) origin)
     {
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
@@ -55,12 +56,17 @@ public sealed class DeviceInput
             actions |= InputActions.Pause;
         }
 
+        if (KeyEdge(keys, Keys.Tab) || PadEdge(pad, Buttons.Back) || (editing && !menu && PadEdge(pad, Buttons.B)))
+        {
+            actions |= InputActions.Edit;
+        }
+
         var mousePointer = new Vector2(
             (mouse.X - world.X) * (float)Framebuffer.WorldWidth / Math.Max(1, world.Width),
             (mouse.Y - world.Y) * (float)Framebuffer.WorldHeight / Math.Max(1, world.Height));
         var stick = pad.ThumbSticks.Right;
         var from = new Vector2(origin.X + 0.5f, origin.Y + 0.5f);
-        if (stick.Length() > StickThreshold && !menu)
+        if (stick.Length() > StickThreshold && !menu && !editing)
         {
             // Stick up is +Y in MonoGame; the simulation's +Y is down.
             _aim = (short)IntMath.Angle((int)(stick.X * 4096), (int)(-stick.Y * 4096));
