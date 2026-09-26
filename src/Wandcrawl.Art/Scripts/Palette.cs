@@ -31,7 +31,7 @@ public static class Palette
     /// <summary>Bile: the sickly green of the spitter's hide and the glob it fires.</summary>
     public static readonly Ramp Bile = Ramp.Of(0x16200e, 0x2a3a14, 0x46601c, 0x6c8a26, 0x9cb838, 0xd2e070);
 
-    /// <summary>Threat: the hot pink rim of everything an enemy fires, a hue no Spell uses, so enemy fire never reads as the Wizard's.</summary>
+    /// <summary>The hot pink rim of everything an enemy fires, a hue no Spell uses, so enemy fire never reads as the Wizard's.</summary>
     public static readonly Ramp Threat = Ramp.Of(0x3a0a24, 0x7a1440, 0xc41e5a, 0xff3c78, 0xff8cb0);
 
     public static readonly Ramp Panel = Ramp.Of(0x0c0a14, 0x14101e, 0x1c1628, 0x282036, 0x3a3048, 0x564866);

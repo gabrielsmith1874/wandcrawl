@@ -4,7 +4,7 @@ using Wandcrawl.Core.Rendering;
 namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
-/// What a fight puts on screen besides its fighters: the spitter's glob of bile ringed in Threat, the ring of sigils
+/// What a fight puts on screen besides its fighters: the spitter's glob of bile ringed in hot pink, the ring of sigils
 /// where an enemy is about to spawn, and the Hearts of the Wizard's Health, full, half and empty.
 /// </summary>
 internal static class CombatScripts
@@ -18,7 +18,7 @@ internal static class CombatScripts
         yield return new Sprite(SpriteNames.HeartEmpty, Heart(0), 4, 4);
     }
 
-    /// <summary>A glob of bile, outlined dark, then ringed in Threat so it never reads as a Spell.</summary>
+    /// <summary>A glob of bile, outlined dark, then ringed in hot pink so it never reads as a Spell.</summary>
     private static Canvas Spit()
     {
         var c = new Canvas(9, 9);
