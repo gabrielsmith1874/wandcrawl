@@ -37,6 +37,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
 
+    // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
+    private const int PreparePerTick = 4;
+
     private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
@@ -65,6 +68,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         atlas ??= PlaceholderAtlas.Create();
         _chunks = new FloorChunks(seed, content);
+        _chunks.Prepare(1, int.MaxValue);
         _layer = new MaterialLayer(
             seed,
             new MaterialLayerOptions
@@ -119,6 +123,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_cleared > 0)
         {
             _advanced = false;
+            _chunks.Prepare(Floor.Depth + 1, PreparePerTick);
             if (--_cleared == 0)
             {
                 Enter(Floor.Depth + 1);
@@ -188,6 +193,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
+        _chunks.Release(depth - 1);
         _floorProps.Clear();
         _floorProps.AddRange(_chunks.Structures(depth).SelectMany(s => s.Props));
         var (x, y) = Floor.Plan.ShapeOf(Floor.Plan.Start).Center;

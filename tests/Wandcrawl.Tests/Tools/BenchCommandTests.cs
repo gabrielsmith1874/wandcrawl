@@ -6,8 +6,8 @@ namespace Wandcrawl.Tests.Tools;
 
 public class BenchCommandTests
 {
-    private static readonly Timing Fast = new(1, 1, 1);
-    private static readonly string[] ReportLines = ["load:", "sim:", "render:", "between:", "tick:", "result:"];
+    private static readonly Timing Fast = new(1, 1, 1, 1);
+    private static readonly string[] ReportLines = ["load:", "sim:", "render:", "between:", "tick:", "slow:", "result:"];
 
     [Fact]
     public void Parse_defaults_to_seed_one_a_full_warmup_and_the_workers_the_game_plays_with()
@@ -28,12 +28,12 @@ public class BenchCommandTests
     }
 
     [Fact]
-    public void Timing_takes_the_mean_the_95th_percentile_and_the_worst_sample()
+    public void Timing_takes_the_mean_the_95th_and_99th_percentiles_and_the_worst_sample()
     {
-        var samples = Enumerable.Range(1, 20).Select(i => (double)i).Reverse().ToArray();
+        var samples = Enumerable.Range(1, 200).Select(i => (double)i).Reverse().ToArray();
 
-        Assert.Equal(new Timing(10.5, 19, 20), Timing.Of(samples));
-        Assert.Equal(new Timing(3, 3, 3), Timing.Of([3.0]));
+        Assert.Equal(new Timing(100.5, 190, 198, 200), Timing.Of(samples));
+        Assert.Equal(new Timing(3, 3, 3, 3), Timing.Of([3.0]));
         Assert.Throws<ArgumentOutOfRangeException>(() => Timing.Of([]));
     }
 
@@ -50,7 +50,7 @@ public class BenchCommandTests
     public void A_95th_percentile_over_the_render_or_tick_budget_fails(double simP95, double renderP95, double betweenP95)
     {
         // A tick holds the simulation, one render of it and 1.4 renders between ticks: 16.76 and 16.78 ms pass the 16.67 ms tick.
-        var report = Report(new Timing(1, simP95, 30), new Timing(1, renderP95, 30), new Timing(1, betweenP95, 30));
+        var report = Report(new Timing(1, simP95, simP95, 30), new Timing(1, renderP95, renderP95, 30), new Timing(1, betweenP95, betweenP95, 30));
 
         Assert.False(report.WithinBudget);
         var text = new StringWriter();
@@ -61,13 +61,23 @@ public class BenchCommandTests
     [Fact]
     public void Rare_spikes_above_the_budget_do_not_fail_it()
     {
-        Assert.True(Report(new Timing(8, 10, 40), new Timing(2, 2.4, 12), new Timing(1, 3, 9)).WithinBudget);
+        Assert.True(Report(new Timing(8, 10, 10, 40), new Timing(2, 2.4, 3, 12), new Timing(1, 3, 3.5, 9)).WithinBudget);
+    }
+
+    [Fact]
+    public void A_stall_in_one_tick_of_a_hundred_fails_the_slow_tick_check()
+    {
+        // A cheap tick at p95, but at p99 12 ms of simulation, one 2.4 ms render and 1.4 renders of 2 ms: 17.2 ms.
+        var report = Report(new Timing(0.2, 0.3, 12, 16), new Timing(2, 2.4, 2.4, 3), new Timing(1.5, 2, 2, 3));
+
+        Assert.True(report.TickWithinBudget);
+        Assert.False(report.WithinBudget);
     }
 
     [Fact]
     public void A_load_past_the_budget_is_information_only()
     {
-        var slow = Report(new Timing(1, 20, 30), new Timing(1, 9, 30)) with { Budgeted = false };
+        var slow = Report(new Timing(1, 20, 20, 30), new Timing(1, 9, 9, 30)) with { Budgeted = false };
         var text = new StringWriter();
         slow.Write(text);
 
@@ -78,6 +88,7 @@ public class BenchCommandTests
     [Theory]
     [InlineData(StressScene.Name)]
     [InlineData(RoomScene.Name)]
+    [InlineData(FloorScene.Name)]
     public void Run_times_the_scene_and_reports_every_measure(string scene)
     {
         var log = new StringWriter();
