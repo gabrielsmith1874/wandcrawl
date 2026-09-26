@@ -218,7 +218,7 @@ _Avoid_: Enemy type, monster class
 The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
 
 **Health**:
-What the Wizard and each enemy have left before they die. Hits, touching an enemy and Burning take it. The Wizard's shows as Hearts, two points each.
+What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.
 _Avoid_: HP, hit points
 
 **Grace**:
@@ -236,7 +236,7 @@ What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls sto
 _Avoid_: Bullet, enemy projectile
 
 **Burning**:
-Said of the Wizard or an enemy that fire has set alight: it loses Health now and then and sets alight what burns under its feet, until it burns out or water puts it out.
+Said of the Wizard or an enemy that fire has set alight: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
 **Game Over**:
 The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
