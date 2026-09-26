@@ -3,6 +3,7 @@ using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
@@ -44,6 +45,37 @@ public class FeelTests
         Assert.True(scene.Health.Points < scene.Health.Max);
 
         AssertHeld(host, scene, FloorScene.HurtHitstop);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_dodge_pressed_during_a_hitstop_starts_its_roll_on_the_first_tick_the_world_moves_again(bool kill)
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        FightFirstGuardedRoom(host, scene);
+        var enemy = Bodies(scene.World)[0];
+        if (kill)
+        {
+            scene.World.Get<Health>(enemy).Points = 0;
+        }
+        else
+        {
+            scene.World.Get<Position>(enemy) = scene.WizardPosition with { X = scene.WizardPosition.X + (3 * Position.SubCells) };
+        }
+
+        host.Step();
+        var hitstop = kill ? FloorScene.KillHitstop : FloorScene.HurtHitstop;
+        Assert.Equal(kill, scene.Slain == 1);
+        Assert.Equal(kill, scene.Health.Points == scene.Health.Max);
+
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Dodge, East));
+        host.Run(hitstop - 1);
+        Assert.False(TheWizard(scene).Rolling);
+
+        host.Step();
+        Assert.Equal(WizardSystem.RollTicks - 1, TheWizard(scene).Roll);
     }
 
     [Fact]
@@ -169,6 +201,13 @@ public class FeelTests
         }
 
         host.Run(EncounterSystem.SpawnTicks);
+    }
+
+    private static Wizard TheWizard(FloorScene scene)
+    {
+        var found = new List<Wizard>();
+        scene.World.Query(new QueryDescription().WithAll<Wizard>(), (ref Wizard w) => found.Add(w));
+        return Assert.Single(found);
     }
 
     private static List<Entity> Bodies(World world)
