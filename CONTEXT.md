@@ -188,6 +188,10 @@ _Avoid_: Chamber
 **Exit Stairs**:
 The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins.
 
+**Pedestal**:
+A stone stand in some Rooms of a Floor holding a Spell to be found.
+_Avoid_: Altar, chest
+
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
