@@ -83,13 +83,16 @@ internal sealed class FloorView
 
     public void DrawCleared(Framebuffer target, int depth)
     {
-        UiDraw.Dim(target, 1);
+        UiDraw.Dim(target, 2);
         Span<char> text = stackalloc char[24];
         var middle = target.Width / 2;
+
+        // In the upper third, clear of the Wizard, whom the camera keeps near the middle.
+        var top = target.Height / 3;
         var line = UiDraw.Format(text, $"FLOOR {depth} CLEARED");
-        UiDraw.Text(target, line, middle - (TinyFont.Width(line, 3) / 2), (target.Height / 2) - 14, UiDraw.Gold, 3);
+        UiDraw.Text(target, line, middle - (TinyFont.Width(line, 3) / 2), top - 14, UiDraw.Gold, 3);
         line = UiDraw.Format(text, $"DOWN TO FLOOR {depth + 1}");
-        UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), (target.Height / 2) + 8, UiDraw.Ink);
+        UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
     }
 
     private static Box Scaled(Box box, int ox, int oy) =>
