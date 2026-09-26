@@ -1,0 +1,105 @@
+using Wandcrawl.Core.Audio;
+using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Raster;
+
+namespace Wandcrawl.Art.Synth;
+
+/// <summary>
+/// The Sound Script of every Sound Cue. Each sound is layered (a transient, a body, a tail) and has
+/// its own loudness, from footsteps at -32 dB to the loudest at -22, so the Mixer plays them at
+/// unity; the sounds heard dozens of times a second sit lowest above the footsteps. Every cue bakes several variations, each drawn from its own generator with its pitches and
+/// filters nudged. The palette is tuned around D: chimes and bells on the D minor pentatonic.
+/// </summary>
+public static class SoundScripts
+{
+    private const double D5 = 587.33;
+
+    /// <summary>How many variations of <paramref name="cue"/> are baked; the Mixer picks one per play.</summary>
+    public static int Variations(SoundCue cue) => CueMix.For(cue).Voices > 1 ? 4 : 2;
+
+    /// <summary>Variation <paramref name="variation"/> of the sound of <paramref name="cue"/>, synthesized.</summary>
+    public static float[] Render(SoundCue cue, int variation, ulong seed)
+    {
+        var rng = Rng.Stream(seed, $"sound.{SoundCues.FileName(cue)}.{variation}");
+        return Synthesizer.Render(For(cue, rng), rng);
+    }
+
+    /// <summary>The sound of <paramref name="cue"/>, its pitches and filters nudged by <paramref name="r"/>.</summary>
+    public static Sound For(SoundCue cue, Rng r) => cue switch
+    {
+        SoundCue.Steam => new(
+            -26,
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = Near(r, 2800, 0.15), Attack = 0.03, Hold = 0.12, Decay = 0.45, Gain = 0.6 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 6500, Resonance = 0.8, Attack = 0.02, Hold = 0.1, Decay = 0.35, Gain = 0.4 },
+            new Layer { Osc = Osc.Crackle, Pitch = 90, Filter = FilterMode.BandPass, Cutoff = 1500, Decay = 0.4, Gain = 0.3 }),
+        SoundCue.Ignite => new(
+            -22,
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 400, 0.1), CutoffEnd = 3000, Sweep = 0.07, Resonance = 0.7, Attack = 0.03, Decay = 0.55, Drive = 0.8, Gain = 0.9 },
+            new Layer { Osc = Osc.Crackle, Pitch = 240, Filter = FilterMode.BandPass, Cutoff = 3000, Attack = 0.02, Decay = 0.6, Gain = 0.7 },
+            new Layer { Pitch = 90, Decay = 0.2, Gain = 0.25 })
+        {
+            Reverb = new(0.15, 0.45),
+        },
+        SoundCue.Shatter => new(
+            -22,
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 3000, Decay = 0.03, Gain = 0.8 },
+            new Layer { Pitch = Near(r, 2100, 0.1), Decay = 0.12, Gain = 0.3 },
+            new Layer { Pitch = Near(r, 3300, 0.1), Decay = 0.09, Gain = 0.25 },
+            new Layer { Pitch = Near(r, 4700, 0.1), Decay = 0.07, Gain = 0.2 },
+            new Layer { Pitch = Near(r, 5900, 0.1), Decay = 0.05, Gain = 0.15 },
+            new Layer { Osc = Osc.Crackle, Pitch = 700, Filter = FilterMode.BandPass, Cutoff = 5000, Decay = 0.3, Gain = 0.5 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = 600, Decay = 0.3, Gain = 0.5 })
+        {
+            Reverb = new(0.18, 0.45, 0.4),
+        },
+        SoundCue.Glaze => new(
+            -26,
+            new Layer { Osc = Osc.Crackle, Pitch = 900, Filter = FilterMode.BandPass, Cutoff = Near(r, 4200, 0.1), Decay = 0.35, Gain = 0.7 },
+            Bell(0, Near(r, 1568, 0.03), 0.3, 0.3, 4.1, 1),
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = 5000, Decay = 0.2, Gain = 0.25 })
+        {
+            Reverb = new(0.18, 0.45, 0.35),
+        },
+        SoundCue.FootstepSoft => new(
+            -32,
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 700, 0.2), Resonance = 0.7, Decay = 0.07, Gain = 0.7 },
+            new Layer { Osc = Osc.Crackle, Pitch = 500, Filter = FilterMode.BandPass, Cutoff = Near(r, 2200, 0.2), Decay = 0.06, Gain = 0.4 }),
+        SoundCue.FootstepHard => new(
+            -32,
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 1800, 0.15), Resonance = 1.5, Decay = 0.03, Gain = 0.7 },
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 320, 0.1), PitchEnd = 220, Glide = 0.01, Decay = 0.035, Gain = 0.4 })
+        {
+            Reverb = new(0.1, 0.25),
+        },
+        SoundCue.FootstepWet => new(
+            -31,
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 1200, 0.15), CutoffEnd = 3000, Sweep = 0.04, Resonance = 1.2, Attack = 0.003, Decay = 0.12, Gain = 0.7 },
+            new Layer { Pitch = Near(r, 420, 0.1), PitchEnd = 820, Glide = 0.03, Decay = 0.05, Gain = 0.3 },
+            new Layer { Osc = Osc.Crackle, Pitch = 400, Filter = FilterMode.BandPass, Cutoff = 3500, Decay = 0.1, Gain = 0.3 }),
+        SoundCue.Click => new(
+            -28,
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = 4500, Decay = 0.004, Gain = 0.6 },
+            new Layer { Pitch = Near(r, 2200, 0.03), Decay = 0.025, Gain = 0.5 },
+            new Layer { Osc = Osc.Triangle, Pitch = 900, Decay = 0.018, Gain = 0.3 }),
+        SoundCue.MenuOpen => new(
+            -24,
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = 400, CutoffEnd = 1800, Sweep = 0.1, Attack = 0.05, Decay = 0.22, Gain = 0.5 },
+            Bell(0.03, D5, 0.6, 0.3, 2, 1),
+            new Layer { Pitch = 147, Attack = 0.02, Decay = 0.3, Gain = 0.3 })
+        {
+            Reverb = new(0.25, 0.6),
+        },
+        SoundCue.MenuMove => new(
+            -32,
+            new Layer { Pitch = Near(r, 1600, 0.02), Decay = 0.03, Gain = 0.6 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = 5000, Decay = 0.003, Gain = 0.3 }),
+        _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
+    };
+
+    /// <summary>A struck bell: a sine frequency-modulated at <paramref name="ratio"/>, its brightness falling away faster than its ring.</summary>
+    internal static Layer Bell(double start, double pitch, double decay, double gain, double ratio, double index) =>
+        new() { Start = start, Pitch = pitch, FmRatio = ratio, FmIndex = index, FmDecay = decay * 0.25, Attack = 0.001, Decay = decay, Gain = gain };
+
+    /// <summary><paramref name="x"/> nudged by up to <paramref name="spread"/> of itself either way.</summary>
+    private static double Near(Rng r, double x, double spread) => x * (1 + (spread * ((r.NextFloat() * 2) - 1)));
+}

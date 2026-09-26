@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release
+
+      - name: Upload snapshot failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-failures
+          path: artifacts/snapshots/
+          if-no-files-found: ignore
+
+      - name: Vocabulary check (warning only, ADR 0004)
+        continue-on-error: true
+        run: dotnet run --project src/Wandcrawl.Tools --no-build --configuration Release -- vocab-check
+
+      - name: Bench (informational, runner speed varies)
+        continue-on-error: true
+        run: dotnet run --project src/Wandcrawl.Tools --no-build --configuration Release -- bench
+
+  # ADR 0002: every machine must compute the same ticks. The Windows goldens must pass
+  # unchanged on Linux.
+  determinism-linux:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build tests/Wandcrawl.Tests --configuration Release
+
+      - name: Golden State Hashes
+        run: dotnet test --project tests/Wandcrawl.Tests --no-build --configuration Release --filter-method "Wandcrawl.Tests.Core.GoldenTests.State_hash_matches_golden"
+
+      - name: Replays
+        run: dotnet test --project tests/Wandcrawl.Tests --no-build --configuration Release --filter-class "Wandcrawl.Tests.Core.ReplayTests"
