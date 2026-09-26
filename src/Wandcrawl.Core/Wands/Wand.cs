@@ -111,6 +111,45 @@ public sealed class Wand : IStateHashed
         return new CastResult(projectiles, castDelay, recharge, wait);
     }
 
+    /// <summary>Whether every place holds a Spell.</summary>
+    public bool IsFull => Array.IndexOf(_places, null) < 0;
+
+    /// <summary>Puts <paramref name="spell"/> into the first empty place and returns it, or -1 when the Wand is full.</summary>
+    public int Put(SpellId spell)
+    {
+        var place = Array.IndexOf(_places, null);
+        if (place >= 0)
+        {
+            _places[place] = spell;
+            Refill();
+        }
+
+        return place;
+    }
+
+    /// <summary>Swaps the Spells of places <paramref name="a"/> and <paramref name="b"/>, either of which may be empty.</summary>
+    public void Swap(int a, int b)
+    {
+        if (_places[a] != _places[b])
+        {
+            (_places[a], _places[b]) = (_places[b], _places[a]);
+            Refill();
+        }
+    }
+
+    /// <summary>Empties place <paramref name="place"/> and returns the Spell it held, or null when it was empty.</summary>
+    public SpellId? Take(int place)
+    {
+        var spell = _places[place];
+        if (spell is not null)
+        {
+            _places[place] = null;
+            Refill();
+        }
+
+        return spell;
+    }
+
     public void AddTo(StateHasher hasher)
     {
         Stats.AddTo(hasher);
@@ -224,7 +263,7 @@ public sealed class Wand : IStateHashed
         return released;
     }
 
-    /// <summary>Every Spell back into the Deck in Wand order, shuffled on a Shuffle Wand.</summary>
+    /// <summary>Every Spell back into the Deck in Wand order, shuffled on a Shuffle Wand. Edits call it too: they come between casts, when the Hand is empty.</summary>
     private void Refill()
     {
         _deck.Clear();
