@@ -4,6 +4,7 @@
     <PackageReference Include="Arch" />
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)../../BannedSymbols.txt" />
+    <InternalsVisibleTo Include="Wandcrawl.Tests" />
   </ItemGroup>
 
 </Project>

@@ -20,10 +20,10 @@ internal static class UiScripts
         yield return new Sprite(SpriteNames.BarWell, Well(), 0, 0);
         yield return new Sprite(SpriteNames.Cursor, Cursor(), 0, 0);
         yield return new Sprite(SpriteNames.MapStairs, Mark(["hhh..", "LLhhh", "MLLLh", "MMMLL"], Palette.Frost), 3, 3);
-        yield return new Sprite(SpriteNames.MapSpell, Mark([".h.", "hLh", ".M."], Palette.Gold), 2, 2);
+        yield return new Sprite(SpriteNames.MapSpell, Mark([".h.", "hLh", ".M."], Palette.Arcane), 2, 2);
         yield return new Sprite(SpriteNames.MapFoe, Mark([".hhh.", "hMhMh", ".hhh.", ".L.L."], Palette.Blood), 3, 3);
         yield return new Sprite(SpriteNames.ManaGem, ManaGem(), 3, 3);
-        yield return new Sprite(SpriteNames.MapWizard, Mark(["..h..", ".hLh.", "hLMLh", ".hLh.", "..h.."], Palette.Gold), 3, 3);
+        yield return new Sprite(SpriteNames.MapWizard, Mark(["..h..", ".hLh.", "hLMLh", ".hLh.", "..h.."], Palette.Bone), 3, 3);
     }
 
     /// <summary>A cut blue gem, lit from the top left, a glint on its crown.</summary>

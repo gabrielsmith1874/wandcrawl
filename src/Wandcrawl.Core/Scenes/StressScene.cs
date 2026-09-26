@@ -163,7 +163,7 @@ public sealed class StressScene : IScene, IDisposable
             if (shifted / ExplosionLife != (shifted - Motion.Full) / ExplosionLife)
             {
                 var (x, y, _) = Explosion(i, now, wizard);
-                _room.Effects.Blast(EffectLook.Fire, x, y, BlastRadius / 3, BlastRadius, lit: false);
+                _room.Effects.Blast(EffectLook.Fire, x, y, BlastRadius / 3, BlastRadius, peak: 0);
             }
         }
     }

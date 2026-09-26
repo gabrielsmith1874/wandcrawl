@@ -71,7 +71,7 @@ public static class BaseSpells
             Spread = WandStats.Degrees(-1),
             Projectile = spark,
             Look = SpriteNames.TriggerLook,
-            Effect = new(EffectLook.Crystal) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 6, Blast = 10 },
+            Effect = new(EffectLook.Crystal) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 12, HitRadius = 8 },
         });
         Add(new(builder.Id(DamagePlus), SpellKind.Modifier)
         {

@@ -34,7 +34,7 @@ internal sealed class StructureView
 
         // A torch's flame is on the wall's face; its light is cast from the foot of the wall, where the wall's own Cells cannot shade it.
         _looks[(int)PropKind.Torch] = new(Frames(SpriteNames.Torch, SpriteNames.FlameFrames), -1, SpriteLayer.Scenery, 0, none, new(46, LightColors.Dimmed(LightColors.Fire, 170), 190, 2, 12));
-        _looks[(int)PropKind.Candles] = new(Frames(SpriteNames.Candles, SpriteNames.FlameFrames), -1, SpriteLayer.Standing, 0, none, new(26, LightColors.Dimmed(LightColors.Candle, 170), 170, -2, 7));
+        _looks[(int)PropKind.Candles] = new(Frames(SpriteNames.Candles, SpriteNames.FlameFrames), -1, SpriteLayer.Standing, 0, none, new(26, LightColors.Dimmed(LightColors.Candle, 170), 170, -2, 0));
         _looks[(int)PropKind.Urn] = new(One(SpriteNames.Urn), -1, SpriteLayer.Standing, 3, Shade.Low, default);
         _looks[(int)PropKind.Coffin] = new(One(SpriteNames.Coffin), -1, SpriteLayer.Standing, 6, Shade.Low, default);
         _looks[(int)PropKind.Barrel] = new(One(SpriteNames.Barrel), -1, SpriteLayer.Standing, 4, Shade.Low, default);

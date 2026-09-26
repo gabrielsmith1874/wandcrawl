@@ -6,8 +6,8 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// How the Floor's Doors look: an iron gate over every shut Door's slab, across its doorway or along it,
-/// and on a locked one the red sigil that seals it, glowing and pulsing. An open Door shows only its
-/// doorway. Presentation only.
+/// and on a locked one the red sigil that seals it, lit by the Door's glow baked into the Light Field. An
+/// open Door shows only its doorway. Presentation only.
 /// </summary>
 internal sealed class DoorView(SpriteAtlas atlas)
 {
@@ -15,14 +15,12 @@ internal sealed class DoorView(SpriteAtlas atlas)
     private const int Reach = 64;
     private const int GateDeep = 12;
 
-    private static readonly Rgba32 SealLight = new(230, 60, 60);
-
     private readonly int _across = atlas.IndexOf(SpriteNames.DoorAcross);
     private readonly int _along = atlas.IndexOf(SpriteNames.DoorAlong);
     private readonly int _seal = atlas.IndexOf(SpriteNames.DoorSeal);
 
     /// <summary>Queues the gates and seals of <paramref name="floor"/>'s shut Doors near the view of <paramref name="camera"/>.</summary>
-    public void Queue(WorldRenderer renderer, Floor floor, Camera camera, int width, int height, long tick)
+    public void Queue(WorldRenderer renderer, Floor floor, Camera camera, int width, int height)
     {
         var plan = floor.Plan;
         for (var i = 0; i < plan.Doors.Count; i++)
@@ -41,7 +39,6 @@ internal sealed class DoorView(SpriteAtlas atlas)
             if (state == DoorState.Locked)
             {
                 renderer.Sprites.Add(_seal, cx, cy, SpriteLayer.Scenery);
-                renderer.Lights.Add(cx, cy, 18, SealLight, 130 + (4 * Math.Abs((int)(tick % 40) - 20)));
             }
         }
     }

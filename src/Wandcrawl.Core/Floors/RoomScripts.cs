@@ -96,14 +96,14 @@ public sealed class OilStoreScript : RoomScript
         AddCornerBraziers(12);
         foreach (var y in (int[])[Inside.Top + 12, Inside.Bottom - 12])
         {
-            if (!IsClear(Inside.Center.X, y))
+            if (!IsClear(Inside.Center.X, y) && Dry(Inside.Center.X, y, 3))
             {
                 Props.Add(new Prop(PropKind.Brazier, Inside.Center.X, y));
             }
         }
 
-        Scatter(PropKind.Crates, 43, 30, 45, 7, (x, y) => NearWall(x, y, 36));
-        Scatter(PropKind.Barrel, 40, 14, 50, 4, (x, y) => NearWall(x, y, 30) && Field(41, x, y, 5) > 150);
+        Scatter(PropKind.Crates, 43, 30, 45, 7, (x, y) => NearWall(x, y, 16));
+        Scatter(PropKind.Barrel, 40, 14, 50, 4, (x, y) => NearWall(x, y, 14) && Field(41, x, y, 5) > 150);
         Scatter(PropKind.Crack, 46, 46, 25, 4);
         Scatter(PropKind.Pebbles, 49, 34, 25, 2);
     }
@@ -155,9 +155,13 @@ public sealed class PillaredCryptScript : RoomScript
                     continue;
                 }
 
+                // A statue stands in for a pillar now and then, where the floor under it is dry.
                 if (Roll(8, x, y) < 20)
                 {
-                    Props.Add(new Prop(PropKind.Statue, x, y + PillarHalf));
+                    if (Dry(x, y + PillarHalf, 3))
+                    {
+                        Props.Add(new Prop(PropKind.Statue, x, y + PillarHalf));
+                    }
                 }
                 else
                 {
@@ -167,7 +171,7 @@ public sealed class PillaredCryptScript : RoomScript
         }
 
         AddCornerBraziers(16);
-        Scatter(PropKind.Coffin, 50, 46, 45, 7);
+        Scatter(PropKind.Coffin, 50, 46, 45, 7, (x, y) => NearWall(x, y, 22));
         Scatter(PropKind.Candles, 53, 40, 35, 2);
         Scatter(PropKind.Urn, 56, 34, 25, 3);
         Scatter(PropKind.Bones, 59, 40, 25, 3);
@@ -197,7 +201,7 @@ public sealed class CaveScript : RoomScript
         : base(shape)
     {
         AddCornerBraziers(30);
-        Scatter(PropKind.Stalagmite, 60, 30, 40, 3);
+        Scatter(PropKind.Stalagmite, 60, 30, 40, 3, (x, y) => NearWall(x, y, 40));
         Scatter(PropKind.Mushrooms, 63, 36, 30, 2);
         Scatter(PropKind.Pebbles, 66, 24, 40, 2);
         Scatter(PropKind.Bones, 69, 60, 20, 3);
