@@ -48,7 +48,7 @@ dotnet run --project src/Wandcrawl.Tools -- bake [--out artifacts/bake] [--seed 
 dotnet run --project src/Wandcrawl.Tools -- sheet [--out artifacts/bake/contact-sheet.png] [--seed 1]   # Contact Sheet: every Sprite at 4x and 1x
 dotnet run --project src/Wandcrawl.Tools -- replay --log artifacts/replays/latest.log --out artifacts/render/replay.png [--tick <n>] [--scale 3] [--dump -]
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench [--seed 1] [--warmup 120] [--ticks 600] [--workers 4] [--out artifacts/bench/stress.png] [--scene stress|stress-heavy|room|floor] [--lighting high|low|off]   # budget check, exit 1 when over
-dotnet run --project src/Wandcrawl.Tools -- floor --seed 1 --out artifacts/render/floor.png [--depth 1] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>]] [--scale 3]   # Floor overview, or a walk (or a fight) to Room i (and the Wand Editing Screen)
+dotnet run --project src/Wandcrawl.Tools -- floor --seed 1 --out artifacts/render/floor.png [--depth 1] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>]] [--scale 3]   # Floor overview, or a walk (or a fight) to Room i of Floor --depth (and the Wand Editing Screen)
 ```
 
 Scenes are registered in `Content.Scenes` in Core: `test-pattern`, `materials`, `room`, `crypt`, `floor` (the scene the game plays) and `effects` (every VFX side by side, for review). An unknown `--scene` prints the known ones. The interface (the Pause Menu) is drawn by Core, so `render --menu` shows it headless; the shell's GPU post shows only in a smoke `--screenshot`. For scripted input, write an Input Log by hand (format in the Tools README) and render it with `replay`. The game writes `artifacts/replays/latest.log` on exit.
