@@ -11,7 +11,9 @@ namespace Wandcrawl.Game;
 /// against the previous frame; the shell carries them over frames that run no tick. The pointer follows the
 /// mouse, or a pad cursor moved by the right stick once that is used, until the mouse moves again.
 /// In play the Aim runs from the Wizard toward the pointer; the right stick aims by its own tilt and
-/// puts the pointer, and so the Reticle, that way from the Wizard.
+/// puts the pointer, and so the Reticle, that way from the Wizard. DesktopGL reports mouse buttons
+/// wherever the pointer is, so they count only while the window has focus, and not until both are up
+/// again after it gains it: the click that focuses the window neither casts nor rolls.
 /// </summary>
 public sealed class DeviceInput
 {
@@ -31,6 +33,7 @@ public sealed class DeviceInput
     private bool _padCursor;
     private Vector2 _cursor = new(Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
     private bool _held;
+    private bool _mouseBlocked = true;
     private short _aim;
 
     /// <param name="world">Where the world framebuffer is drawn in the window, for pointer mapping.</param>
@@ -38,10 +41,17 @@ public sealed class DeviceInput
     /// <param name="menu">Whether the Pause Menu is open, where the pad's B goes back as Pause does.</param>
     /// <param name="editing">Whether the Wand Editing Screen is open, where the right stick moves the pad cursor and the pad's B closes it.</param>
     /// <param name="origin">Where the Wizard's Projectiles leave from on the last frame, in framebuffer cells: what the Aim is measured from.</param>
-    public TickInput Sample(Rectangle world, double seconds, bool menu, bool editing, (int X, int Y) origin)
+    /// <param name="active">Whether the window has focus.</param>
+    public TickInput Sample(Rectangle world, double seconds, bool menu, bool editing, (int X, int Y) origin, bool active)
     {
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
+        _mouseBlocked = !active || (_mouseBlocked && (mouse.LeftButton == ButtonState.Pressed || mouse.RightButton == ButtonState.Pressed));
+        if (_mouseBlocked)
+        {
+            mouse = new MouseState(mouse.X, mouse.Y, mouse.ScrollWheelValue, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
+        }
+
         var pad = GamePad.GetState(PlayerIndex.One);
 
         var (moveX, moveY) = Move(keys, pad);

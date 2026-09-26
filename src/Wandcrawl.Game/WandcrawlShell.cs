@@ -177,7 +177,7 @@ public sealed class WandcrawlShell : Microsoft.Xna.Framework.Game
         }
         else
         {
-            _latest = _input.Sample(WorldRectangle(), _pacer.FrameSeconds, _session.Menu.IsOpen, _session.Scene.Editing, _session.Scene.AimOrigin);
+            _latest = _input.Sample(WorldRectangle(), _pacer.FrameSeconds, _session.Menu.IsOpen, _session.Scene.Editing, _session.Scene.AimOrigin, IsActive);
             _pendingEdges |= _latest.Actions & TickInput.Edges;
             for (var slot = 0; slot < due; slot++)
             {
