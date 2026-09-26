@@ -29,6 +29,7 @@ dotnet run -c Release --project src/Wandcrawl.Tools -- bench --scene stress-heav
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench --scene floor --ticks 5000
 dotnet run --project src/Wandcrawl.Tools -- floor --seed 1 --out artifacts/render/floor.png
 dotnet run -c Release --project src/Wandcrawl.Tools -- floor --seed 1 --room 4 --every 120 --out artifacts/render/walk.png
+dotnet run -c Release --project src/Wandcrawl.Tools -- floor --seed 1 --room 4 --mode fight --every 30 --out artifacts/render/fight.png
 ```
 
 Bad arguments print the usage and the known scenes, and exit with code 2.
@@ -45,7 +46,7 @@ Scenes for checking by eye, and their Golden Snapshots (all at seed 1):
 | `materials` | A pen per Material and a bench per Reaction, kept stocked so all of them show at any tick, and a strip of every Sprite. | State Hash and render at t600 |
 | `room` | The Wizard in the hand-built test Room: braziers, statues, water, burning oil, sand, ice, moss and rubble, lit. | State Hash at t600, render at t120; a walk round the Room (`room-walk`): State Hash at t600, render at t150; the Pause Menu main page and its Settings over the Room at t120 (`menu-main-...`, `menu-settings-...`) |
 | `crypt` | The example Structure Script, the Flooded Crypt, at night, from the middle of its first Vault. | State Hash at t600, render at t120 |
-| `floor` | The game: the Wizard in the start Room of a generated Floor, with the minimap. | State Hash at t600, render at t120 |
+| `floor` | The game: the Wizard in the start Room of a generated Floor, with its Hearts, the Wand's corner and the minimap. | State Hash at t600, render at t120 |
 
 Tick Input pans the view in `materials` and `crypt` and walks the Wizard in `room` and `floor`.
 
@@ -84,7 +85,7 @@ Each line is a count of ticks followed by one Tick Input. `moveX`/`moveY` are in
 - `stress` (default): `StressScene` from Core, the test Room with water, sand, oil and fire scattered over it every tick, so the Material Layer keeps simulating everywhere, 12 explosions flaring and fading and 150 lights drifting round the Wizard, who walks a square by itself.
 - `stress-heavy`: the same with 40 explosions and 400 lights, the lighting's worst case. It is past the budget by design, so its timings are information only.
 - `room`: the `room` scene as the shell plays it, the Wizard walking a square and casting its starting Wand all the while as the Aim sweeps round, frames drawn as the shell presents them.
-- `floor`: the `floor` scene as the shell plays it, the Wizard walking by `FloorRoute` from the start Room to the exit stairs, Floor after Floor, so chunk generation as the Active Chunks move, Door slabs, Light Field bakes of new Rooms and the change of Floor are all timed. A walk to the first exit takes about 4000 ticks.
+- `floor`: the `floor` scene as the shell plays it, the Wizard fighting its way by a `FloorPilot` from the start Room to the exit stairs, Floor after Floor, so chunk generation as the Active Chunks move, Door slabs, Light Field bakes of new Rooms, the fights (enemies, Projectiles, Shots, fire) and the change of Floor are all timed. It also reports the most enemies, Projectiles and Shots at once. A run to the first exit takes about 4000 ticks.
 
 After `--warmup` untimed ticks (default 120, when the scattered Materials have spread) it times `--ticks` ticks (default 600), each one tick of simulation, one world render of the new tick, then one of a display frame between ticks (reusing the shaded Cells). It prints the load (lights queued, awake chunks), the mean, p95, p99 and max milliseconds of each, and what one tick costs at 144 Hz: the p95 simulation, one p95 render of the new tick and 1.4 p95 renders between ticks (2.4 frames per tick), and a slow tick, the same with the p99 simulation, which catches a stall that recurs in 1% of ticks or more. It exits 0 within budget and 1 over it: either tick above 16.67 ms, or the p95 render of a new tick above 2.5 ms. `--workers` sets the chunk worker threads, which also draw the world in bands (default `MaterialLayerOptions.PlayWorkers`, 4, as the game plays); `--out` writes the last frame; `--lighting` sets the lighting quality, so the lighting's share of a render is the difference against `off`. CI runs it as information only, since runner speed varies. Enemy and Projectile loads join the bench with the MVP.
 
@@ -92,7 +93,7 @@ After `--warmup` untimed ticks (default 120, when the scattered Materials have s
 
 ### floor
 
-`floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--guard <i>]] [--scale <k>]` looks at a Floor. Without `--room` it writes the overview of Floor `--depth` (default 1) of the seed's run: one pixel per Cell as generated, props as dots, each Room labeled with its index and kind, the start and the exit marked. With `--room i` it plays the `floor` scene, walks the Wizard by the Doors from the start Room to Room i of the first Floor (on down the stairs to the Floor Cleared screen when i is the exit) and writes the lit frame half a second after arrival, drawn each tick meanwhile as the game draws it; `--every n` also writes a frame every n ticks of the walk, named `<out>-<tick>.png`; `--guard g` marks Room g as holding enemies, so its Doors lock (and glow red) once the Wizard is inside. `render --scene floor --dump -` lists each Room's index, kind and Doors.
+`floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight]] [--scale <k>]` looks at a Floor. Without `--room` it writes the overview of Floor `--depth` (default 1) of the seed's run: one pixel per Cell as generated, props as dots, each Room labeled with its index and kind, the start and the exit marked. With `--room i` it plays the `floor` scene, walks the Wizard by the Doors from the start Room to Room i of the first Floor (on down the stairs to the Floor Cleared screen when i is the exit) and writes the lit frame half a second after arrival, drawn each tick meanwhile as the game draws it; `--every n` also writes a frame every n ticks of the walk, named `<out>-<tick>.png`. The walk (`--mode walk`, the default) does not fight, so the first guarded Room it enters locks it in until its enemies slay it, and the frame written is the Game Over screen; `--mode fight` fights through with a `FloorPilot`. `render --scene floor --dump -` lists each Room's index, kind, Encounter and Doors.
 
 ### vocab-check
 

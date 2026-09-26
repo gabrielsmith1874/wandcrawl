@@ -127,9 +127,9 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 - Decided for Wandcrawl: a Projectile flies at the height of the held focus, 12 Cells over its point on the ground, and meets walls, Training Dummies and Materials at that ground point. It moves a Cell at a time, so it never passes through a wall.
 - Decided for Wandcrawl: a wall stops a Projectile unless it has bounces left (Bouncing Burst), when it turns back off the side it met. A wall is a hit, so a Trigger releases its Payload there, from the last open Cell, along the way the Trigger was flying.
 - Decided for Wandcrawl: a Projectile past its lifetime is gone without a hit, so a Trigger releases nothing then. One launched inside a wall, as from a Wizard pressed against it, hits that wall at once.
-- Decided for Wandcrawl: a Payload released where a Trigger hit a Training Dummy (or, later, an enemy) can hit it again at once, as in Noita.
+- Decided for Wandcrawl: a Payload released where a Trigger hit a Training Dummy or an enemy can hit it again at once, as in Noita.
 - Decided for Wandcrawl: the fire-trail Modifier is Fire Trail (10 Mana, no Cast Delay). Its Projectile sets fire to each Cell it passes that is not water or ice, so it lights oil and grass and glazes sand, and leaves ice to melt by the Reactions; crossing water puts its trail out for good, with a hiss of steam.
-- Decided for Wandcrawl: until enemies come, Projectiles hit Training Dummies, which count the damage and show it rising over them.
+- Decided for Wandcrawl: in the test Room Projectiles hit Training Dummies, which count the damage and show it rising over them; on a Floor they hit enemies (see Combat).
 - Decided for Wandcrawl: while the cast input is held the Wizard faces the Aim.
 - Decided for Wandcrawl: the starting Wand holds Mana 120, Mana Charge Speed 40, Cast Delay 8 ticks, Recharge Time 24 ticks, Spells per Cast 1, no Shuffle, Capacity 10 and Spread 5 degrees (so a Spark Bolt strays up to 4 degrees and a Double Spell fans), with the Deck Spark Bolt, Bouncing Burst, Fire Trail, Spark Bolt, Double Spell, Damage Plus, Spark Bolt With Trigger, Bouncing Burst: one round casts a plain bolt, a bounce, a burning bolt, then a Trigger and a bolt with Damage Plus that wraps and recharges. Two places are left free for Spells found.
 - Decided for Wandcrawl: the interface shows, in the bottom-left corner, the name of the Spell the next cast starts from, the Mana bar, the Deck strip (every place in Wand order, framed by kind, the next Spell ringed in gold, Spells already cast dimmed) and one wait bar, gold for Cast Delay and red for Recharge. In play the Reticle is drawn at the pointer, and the right stick puts the pointer along its tilt; a headless render, which has no pointer, draws it 56 Cells along the Aim.
@@ -202,25 +202,37 @@ Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay
 - Decided for Wandcrawl: Floor n is laid out from its own seed, drawn from the run seed and n, and lies in its own stretch of the world east of Floor n - 1, so one Material Layer holds the whole run and a Floor left behind is pruned.
 - Decided for Wandcrawl: the camera centers on the Wizard in a Passage and settles inside the Room it enters over its first 48 Cells: a Room narrower than the view is centered, a larger one keeps the view within its walls. A minimap in the top right corner shows the Rooms discovered (entered) so far, the Passages leading from them, the exit once found and locked Doors.
 
+## Combat
+
+- Decided for Wandcrawl: the Wizard has 10 Health, shown as five Hearts in the top left corner. A touch of an enemy or a Shot takes 1 (half a Heart) and knocks the Wizard away; a hit is followed by 60 ticks of Grace, in which no hit lands and the Wizard flickers. Health refills at the start of every Floor, and clearing a Room gives 1 back.
+- Decided for Wandcrawl: the MVP Enemy Kinds are three, a Registry on `Content` like the Spells. The chaser (18 Health, 0.4 Cells a tick) walks straight at the Wizard. The runner (12 Health) circles 50 to 90 Cells off, then crouches for 40 ticks, its Telegraph, tracking the Wizard until the last 14, and dashes along that line at 2.25 Cells a tick for up to 28 ticks, then rests 50. The spitter (14 Health) keeps 70 to 140 Cells off, then swells for 34 ticks, tracking the Wizard until the last 8, and fires a Shot along that line at 1.25 Cells a tick. A Telegraph shows as a squat, a tremble, a glow and a dotted line on the ground along the strike. Enemies push apart but never block each other; a blocked walker steps aside for half a second. Enemy Health grows by a quarter every Floor down.
+- Decided for Wandcrawl: every Room but the start and exit Rooms holds an Encounter, rolled when its Floor begins: 3 enemies, one more for every 50 000 Cells of floor and every Floor down, at most 8, the kinds picked by weight (chaser 5, runner 3, spitter 3, at most 2 runners and 2 spitters a Room). Its enemies spawn once its Doors lock, at dry open Cells a walker can reach from the Room's middle, at least 80 Cells from the Wizard where the Room allows, 40 from its Doors and 20 apart, each behind a 60-tick spawn Telegraph (a ring of sigils on the ground, the enemy rising from it) in which it neither moves nor can be hit. When the last is slain the Room is cleared: its Doors open and it stays cleared.
+- Decided for Wandcrawl: a Projectile hits an enemy whose body it passes within 2 Cells of, knocks it 2 Cells a tick along its way (dying away by a quarter a tick), and a burning trail sets it Burning. Projectiles never hurt the Wizard, and enemies never hurt each other.
+- Decided for Wandcrawl: fire under a body sets it Burning: an enemy for 140 ticks, losing 2 Health every 20; the Wizard for 70 ticks, losing 1 every 35 (Grace still holds). Standing in fire keeps it alight. Water under it puts it out at once with a hiss. A burning body sets alight whatever burns under its feet (oil, grass, moss), so a burning enemy running through an oil slick lights it.
+- Decided for Wandcrawl: steam is cover: a Shot that meets a Cell of steam dissolves. Walls stop Shots.
+- Decided for Wandcrawl: when the Wizard's Health runs out the world holds still under the Game Over screen, which names the Floor reached and the enemies slain; after 60 ticks a confirm or a pointer press starts the next run on the next seed, as the Pause Menu's Restart does.
+- Decided for Wandcrawl: the performance budget holds with a Room's Encounter at its most, 8 enemies. `bench --scene floor` fights its way to the exit with a `FloorPilot`, which aims at the nearest enemy, casts and holds the Room's clear middle, and reports the most enemies, Projectiles and Shots at once; the same pilot proves in the tests that a fresh run on seeds 1 to 3 reaches the exit of Floor 1.
+
 ## Materials
 
 The Material Layer, its Cells and its Reactions come from the engine unchanged: fire spreads over what burns, water puts fire out into steam, oil burns and floats on water. A Room's Materials are part of the fight: a Spell's fire lights an oil pool, and water between the Wizard and a fire holds it back.
 
 ## MVP scope
 
-In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and exit stairs; the starting Wand casts at Training Dummies in the hand-built test Room, not yet on a Floor. Enemies, health and the Wand editing screen are still to come.
+In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and exit stairs; the Wizard casts its starting Wand and fights through the guarded Rooms, and dies to a Game Over. The Wand editing screen is still to come.
 
 | Item | MVP |
 |---|---|
 | Floors | 1 (for now the next Floor is generated after it, without end) |
 | Rooms | About a dozen, connected at random through Doors, from a small set of Room kinds |
 | Characters | 1: the Wizard, in the Emberwright look |
+| Enemy Kinds | 3: the chaser, the runner and the spitter |
 | Wands | 1 starting Wand |
 | Spells | A couple of Projectiles, Modifiers, one Multicast and one Trigger |
 | Materials | Fire, water, oil and steam, with their Reactions |
 
 - Decided for Wandcrawl: the MVP Spells are Spark Bolt, Bouncing Burst and Spark Bolt With Trigger (Projectiles), Damage Plus and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
-- Decided for Wandcrawl: the MVP has a few enemy kinds; their number and design are set by the MVP plan.
+- Decided for Wandcrawl: the MVP has three Enemy Kinds (see Combat).
 - Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies. The editing screen is set by the MVP plan.
 - Out of scope for the MVP: further characters, bosses, more Floor designs (Floors past the first repeat the same generator), found Wands with rolled stats, shops and passive items, Always Casts, limited-use Spells, timer and expiry Triggers, meta-progression between runs, co-op.
 
