@@ -496,7 +496,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var pixels = MemoryMarshal.Cast<Rgba32, uint>(target.Pixels);
         var marks = _renderer.Drawn;
         var hud = _view.Hud;
-        var hearts = new Box(0, 0, HealthHud.Margin + (5 * WizardHealth), HealthHud.Margin + 12);
+        var hearts = HealthHud.Covers(WizardHealth);
         for (var y = 0; y < target.Height; y++)
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
