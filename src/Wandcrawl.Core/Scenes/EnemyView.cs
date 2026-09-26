@@ -48,7 +48,7 @@ internal sealed class EnemyView
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly Rgba32 SigilLight = new(170, 120, 255);
 
-    // The hot pink light of everything an enemy fires, Palette.Threat in the Art Scripts, and the ring
+    // The hot pink light of everything an enemy fires (Palette.Threat in the Art Scripts) and of the ring
     // where a Lob will land: a hue no Spell uses, so enemy fire never reads as the Wizard's.
     private static readonly Rgba32 Threat = new(255, 60, 120);
     private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
