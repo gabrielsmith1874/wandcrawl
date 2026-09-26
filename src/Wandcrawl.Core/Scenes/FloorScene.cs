@@ -66,12 +66,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly Entity _wizard;
     private readonly WorldRenderer _renderer;
     private readonly StructureView _props;
+    private readonly DoorView _doors;
     private readonly FloorView _view;
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
     private readonly int[] _wizardHitSprites;
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
+
+    // Presentation only: where Spells still wait on Pedestals, gathered for the minimap each frame.
+    private readonly List<(int X, int Y)> _waiting = [];
     private readonly WandSystem _wand;
     private readonly ProjectileSystem _projectiles;
     private readonly WandView _wandView;
@@ -142,7 +146,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        _view = new FloorView();
+        _doors = new DoorView(atlas);
         var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
             Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
                 .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
@@ -150,6 +154,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
+        _view = new FloorView(_ui);
         _wandView = new WandView(atlas, content.Spells, _effects);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
@@ -468,6 +473,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
+        _doors.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
 
         var input = _run.Input;
@@ -504,7 +510,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
-        _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
+        _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
         _hearts.Draw(target, Health);
         if (_cleared > 0)
         {
@@ -531,6 +537,26 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         _editorView.Draw(target, _editor, Wand, pointerX, pointerY);
+    }
+
+    /// <summary>Where Spells still wait on Pedestals, in a list kept between frames.</summary>
+    private List<(int X, int Y)> Waiting()
+    {
+        _waiting.Clear();
+        foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
+        {
+            var spells = chunk.GetSpan<LooseSpell>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (spells[i].OnPedestal)
+                {
+                    _waiting.Add((positions[i].CellX, positions[i].CellY));
+                }
+            }
+        }
+
+        return _waiting;
     }
 
     /// <summary>The glow over the exit stairs and a red glow at every locked Door, lights that stand still, so the Light Field bakes them.</summary>

@@ -6,10 +6,11 @@ using Wandcrawl.Core.Wands;
 namespace Wandcrawl.Core.Ui;
 
 /// <summary>
-/// The Wand's corner of the screen: the name of the Spell the next cast starts from, the Mana bar,
-/// the Deck strip (every place of the Wand in Wand order, framed by its Spell's kind, the next Spell
-/// ringed in gold and the Spells already cast dimmed) and the wait bar, gold for the Cast Delay and
-/// ember red for the Recharge Time. Drawn from the Wand's state alone.
+/// The Wand's corner of the screen: the name of the Spell the next cast starts from, the Mana bar
+/// behind its gem (dulled to violet while the next Spell costs more than the Wand holds), the Deck
+/// strip (every place of the Wand in Wand order, in a bevel of its Spell's kind, the next Spell ringed
+/// in gold and the Spells already cast dimmed) and the wait bar, gold for the Cast Delay and ember red
+/// for the Recharge Time. Drawn from the Wand's state alone.
 /// </summary>
 public sealed class WandHud
 {
@@ -20,18 +21,21 @@ public sealed class WandHud
     private const int Height = 40;
 
     private static readonly Rgba32 ManaBlue = Rgba32.FromRgb(0x3e8ee0);
+    private static readonly Rgba32 ManaShort = Rgba32.FromRgb(0x6a4a9a);
     private static readonly Rgba32 DelayGold = Rgba32.FromRgb(0xf0c860);
     private static readonly Rgba32 RechargeRed = Rgba32.FromRgb(0xe0603a);
 
     private readonly UiArt _art;
     private readonly Registry<SpellId, SpellDef> _spells;
     private readonly int[] _icons;
+    private readonly int _gem;
 
     public WandHud(UiArt art, Registry<SpellId, SpellDef> spells)
     {
         _art = art;
         _spells = spells;
         _icons = [.. spells.All.Select(s => art.Atlas.Contains(s.Icon) ? art.Atlas.IndexOf(s.Icon) : -1)];
+        _gem = art.Atlas.IndexOf(SpriteNames.ManaGem);
     }
 
     /// <summary>The frame color of a Spell of <paramref name="kind"/> in the Deck strip.</summary>
@@ -53,10 +57,12 @@ public sealed class WandHud
         var inner = width - (2 * Pad);
         Span<char> text = stackalloc char[16];
         var mana = UiDraw.Format(text, $"{wand.Mana / Wand.ManaUnit}");
-        _art.Bar(target, left + Pad, top + Pad, inner - 14, 4, wand.Mana, wand.MaxMana, ManaBlue);
+        var next = wand.Deck.Count > 0 ? wand.Deck[0] : -1;
+        var starved = next >= 0 && wand.Places[next] is { } due && _spells[due].Mana * Wand.ManaUnit > wand.Mana;
+        _art.Bar(target, left + Pad + 8, top + Pad, inner - 22, 4, wand.Mana, wand.MaxMana, starved ? ManaShort : ManaBlue);
+        _art.DrawAt(target, _gem, left + Pad + 2, top + Pad + 2);
         UiDraw.TextRight(target, mana, left + width - Pad, top + Pad, UiDraw.Ink);
 
-        var next = wand.Deck.Count > 0 ? wand.Deck[0] : -1;
         var y = top + Pad + 8;
         for (var i = 0; i < places; i++)
         {
@@ -87,8 +93,17 @@ public sealed class WandHud
         }
 
         var spell = _spells[id];
+        var kind = KindColor(spell.Kind);
         target.FillRect(x + 1, y + 1, Size - 2, Size - 2, UiDraw.Fill);
-        UiDraw.Frame(target, x, y, Size, Size, KindColor(spell.Kind));
+
+        // A bevel lit from the top left, as the panels are.
+        var (lit, shade) = (Rgba32.Lerp(kind, Rgba32.White, 80), Rgba32.Lerp(kind, Rgba32.Black, 100));
+        target.FillRect(x, y, Size, 1, lit);
+        target.FillRect(x, y, 1, Size, lit);
+        target.FillRect(x, y + Size - 1, Size, 1, shade);
+        target.FillRect(x + Size - 1, y + 1, 1, Size - 1, shade);
+        target.FillRect(x + 1, y + 1, Size - 2, 1, kind);
+        target.FillRect(x + 1, y + 1, 1, Size - 2, kind);
         if (_icons[id.Index] is var icon and >= 0)
         {
             _art.DrawAt(target, icon, x + 5, y + 5);
