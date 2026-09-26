@@ -1,4 +1,5 @@
 using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Core.Mods;
 
@@ -27,6 +28,8 @@ public sealed class Content
 
     public Registry<SceneId, SceneDef> Scenes { get; } = new("Scene");
 
+    public Registry<SpellId, SpellDef> Spells { get; } = new("Spell");
+
     /// <summary>Every Registry, in a fixed order.</summary>
-    public IReadOnlyList<IRegistry> Registries => [Scenes];
+    public IReadOnlyList<IRegistry> Registries => [Scenes, Spells];
 }

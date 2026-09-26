@@ -37,6 +37,23 @@ public static class SpriteNames
     public const string BarWell = "ui-bar";
     public const string Cursor = "cursor";
 
+    /// <summary>Where the Wizard aims, drawn over the world.</summary>
+    public const string Reticle = "reticle";
+
+    /// <summary>The training dummy Projectiles are tried on, and its hit flash.</summary>
+    public const string Dummy = "dummy";
+
+    public const string DummyHit = "dummy-hit";
+
+    /// <summary>The looks of the base Projectiles, each drawn facing <see cref="ProjectileDirections"/> ways.</summary>
+    public const string SparkLook = "spark-bolt";
+
+    public const string BurstLook = "bouncing-burst";
+
+    public const string TriggerLook = "spark-trigger";
+
+    public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, TriggerLook];
+
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
     public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner"];
 
@@ -55,6 +72,12 @@ public static class SpriteNames
 
     /// <summary>The white flash of an enemy Sprite, shown on the tick it is hit.</summary>
     public static string EnemyHit(string sprite) => sprite + "-hit";
+
+    /// <summary>Projectile <paramref name="look"/> facing <paramref name="direction"/>, one of <see cref="ProjectileDirections"/> (see <see cref="Direction"/>).</summary>
+    public static string Projectile(string look, int direction) => string.Create(CultureInfo.InvariantCulture, $"{look}-{direction}");
+
+    /// <summary>The interface icon of the Spell named <paramref name="spell"/>.</summary>
+    public static string SpellIcon(string spell) => "spell-" + spell;
 
     public static string BrazierLit(int frame) => string.Create(CultureInfo.InvariantCulture, $"brazier-lit-{frame}");
 
@@ -137,6 +160,16 @@ public static class SpriteNames
         }
 
         names.AddRange([Panel, PanelGold, BarWell, Cursor]);
+        foreach (var look in ProjectileLooks)
+        {
+            for (var d = 0; d < ProjectileDirections; d++)
+            {
+                names.Add(Projectile(look, d));
+            }
+        }
+
+        names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
+        names.AddRange([Reticle, Dummy, DummyHit]);
         return names;
     }
 }
