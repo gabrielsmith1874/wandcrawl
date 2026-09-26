@@ -43,7 +43,7 @@ Scenes for checking by eye, and their Golden Snapshots (all at seed 1):
 |---|---|---|
 | `test-pattern` | Seeded markers bouncing over a grid. | State Hash at t600, render at t120 |
 | `materials` | A pen per Material and a bench per Reaction, kept stocked so all of them show at any tick, and a strip of every Sprite. | State Hash and render at t600 |
-| `room` | The Wizard in the hand-built test Room: braziers, statues, water, burning oil, sand, ice, moss and rubble, lit. The scene the game plays. | State Hash at t600, render at t120; a walk round the Room (`room-walk`): State Hash at t600, render at t150; the Pause Menu main page and its Settings over the Room at t120 (`menu-main-...`, `menu-settings-...`) |
+| `room` | The Wizard in the hand-built test Room: braziers, statues, water, burning oil, sand, ice, moss and rubble, lit. | State Hash at t600, render at t120; a walk round the Room (`room-walk`): State Hash at t600, render at t150; the Pause Menu main page and its Settings over the Room at t120 (`menu-main-...`, `menu-settings-...`) |
 | `crypt` | The example Structure Script, the Flooded Crypt, at night, from the middle of its first Vault. | State Hash at t600, render at t120 |
 | `floor` | The game: the Wizard in the start Room of a generated Floor, with the minimap. | State Hash at t600, render at t120 |
 
@@ -78,14 +78,14 @@ Each line is a count of ticks followed by one Tick Input. `moveX`/`moveY` are in
 
 ### bench
 
-`bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room] [--lighting high|low|off]` times a scene against the performance budget (ADR 0007). Always run it in Release; a Debug build says so in the report.
+`bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room|floor] [--lighting high|low|off]` times a scene against the performance budget (ADR 0007). Always run it in Release; a Debug build says so in the report.
 
 - `stress` (default): `StressScene` from Core, the test Room with water, sand, oil and fire scattered over it every tick, so the Material Layer keeps simulating everywhere, 12 explosions flaring and fading and 150 lights drifting round the Wizard, who walks a square by itself.
 - `stress-heavy`: the same with 40 explosions and 400 lights, the lighting's worst case. It is past the budget by design, so its timings are information only.
 - `room`: the `room` scene as the shell plays it, the Wizard walking a square, frames drawn as the shell presents them.
 - `floor`: the `floor` scene as the shell plays it, the Wizard walking by `FloorRoute` from the start Room to the exit stairs, Floor after Floor, so chunk generation as the Active Chunks move, Door slabs, Light Field bakes of new Rooms and the change of Floor are all timed. A walk to the first exit takes about 4000 ticks.
 
-After `--warmup` untimed ticks (default 120, when the scattered Materials have spread) it times `--ticks` ticks (default 600), each one tick of simulation, one world render of the new tick, then one of a display frame between ticks (reusing the shaded Cells). It prints the load (lights queued, awake chunks), the mean, p95 and max milliseconds of each, and what one tick costs at 144 Hz: the p95 simulation, one p95 render of the new tick and 1.4 p95 renders between ticks (2.4 frames per tick). It exits 0 within budget and 1 over it: that tick above 16.67 ms, or the p95 render of a new tick above 2.5 ms. `--workers` sets the chunk worker threads, which also draw the world in bands (default `MaterialLayerOptions.PlayWorkers`, 4, as the game plays); `--out` writes the last frame; `--lighting` sets the lighting quality, so the lighting's share of a render is the difference against `off`. CI runs it as information only, since runner speed varies. Enemy and Projectile loads join the bench with the MVP.
+After `--warmup` untimed ticks (default 120, when the scattered Materials have spread) it times `--ticks` ticks (default 600), each one tick of simulation, one world render of the new tick, then one of a display frame between ticks (reusing the shaded Cells). It prints the load (lights queued, awake chunks), the mean, p95, p99 and max milliseconds of each, and what one tick costs at 144 Hz: the p95 simulation, one p95 render of the new tick and 1.4 p95 renders between ticks (2.4 frames per tick), and a slow tick, the same with the p99 simulation, which catches a stall that recurs in 1% of ticks or more. It exits 0 within budget and 1 over it: either tick above 16.67 ms, or the p95 render of a new tick above 2.5 ms. `--workers` sets the chunk worker threads, which also draw the world in bands (default `MaterialLayerOptions.PlayWorkers`, 4, as the game plays); `--out` writes the last frame; `--lighting` sets the lighting quality, so the lighting's share of a render is the difference against `off`. CI runs it as information only, since runner speed varies. Enemy and Projectile loads join the bench with the MVP.
 
 `StressScene` is not registered in `Content.Scenes`: it is too heavy for the per-scene determinism theories, and `StressSceneTests` checks it instead.
 

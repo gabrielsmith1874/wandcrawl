@@ -208,7 +208,7 @@ Built later, not now. The repo ships only a minimal playable scene: the Wizard w
 - Decided for Wandcrawl: the MVP Spells are Spark Bolt, Bouncing Burst and Spark Bolt With Trigger (Projectiles), Damage Plus and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
 - Decided for Wandcrawl: the MVP has a few enemy kinds; their number and design are set by the MVP plan.
 - Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies. The editing screen is set by the MVP plan.
-- Out of scope for the MVP: further characters, bosses, more Floors, found Wands with rolled stats, shops and passive items, Always Casts, limited-use Spells, timer and expiry Triggers, meta-progression between runs, co-op.
+- Out of scope for the MVP: further characters, bosses, more Floor designs (Floors past the first repeat the same generator), found Wands with rolled stats, shops and passive items, Always Casts, limited-use Spells, timer and expiry Triggers, meta-progression between runs, co-op.
 
 ### Balance
 

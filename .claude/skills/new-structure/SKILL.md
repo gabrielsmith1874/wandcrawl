@@ -7,7 +7,7 @@ description: Add a kind of Structure to Wandcrawl the standard way, with its Str
 
 A Structure is a Structure Script (Core README, Structures): a `StructureScript` subclass whose constructor lays the Structure out once from its `StructureSite` seed, and whose `CellAt(x, y, land)` answers Cell by Cell as a pure function of that layout and the land, never outside the footprint, so a Structure spanning many chunks comes out whole whichever chunk is generated first. A `StructureLayout` stamps Structures over generated land as a scene's `IChunkSource`. Walls and the Ground inside them are Cells of Materials (masonry, flagstone, rubble, moss), never Sprites; only props are Sprites. There is no Structure catalog or Registry yet; a scene lists its Structures in its `StructureLayout`.
 
-The examples: `FloodedCryptScript` (generated from its seed with a `RoomGraph`) and `TestRoomScript` (hand-built, the same at every seed). Rooms and Doors of a Floor are MVP work (vision.md, Rooms and Floors); a new Room kind is likely built this way.
+The examples: `FloodedCryptScript` (generated from its seed with a `VaultGraph`) and `TestRoomScript` (hand-built, the same at every seed). A new Room kind of a Floor is a `RoomScript` (`src/Wandcrawl.Core/Floors/`, beside the base kinds in `RoomScripts.cs`) that fills the Inside and keeps its lanes and middle dry and passable, registered as a `RoomKind` in `Content.RoomKinds`; the Floor places it, so it needs no scene of its own.
 
 ## 1. Decide
 
@@ -17,7 +17,7 @@ The examples: `FloodedCryptScript` (generated from its seed with a `RoomGraph`) 
 
 ## 2. Script (Core)
 
-1. Write `src/Wandcrawl.Core/Generation/<Name>Script.cs`, a `public sealed class <Name>Script : StructureScript`. In the constructor: an Rng from `RngFor(site, "<name>")`, a `RoomGraph` for rooms and corridors if it has any, per-room choices, `Props` and `Entrances` (open Cells, in a fixed order). In `CellAt`: `Blend` the edge band back to the land, then walls (`WallTop`), Ground at the Structure's Height (`Base`) and hollows (`Sunk`); decay from `Field` and `Roll` only. No state after construction.
+1. Write `src/Wandcrawl.Core/Generation/<Name>Script.cs`, a `public sealed class <Name>Script : StructureScript`. In the constructor: an Rng from `RngFor(site, "<name>")`, a `VaultGraph` for Vaults and corridors if it has any, per-Vault choices, `Props` and `Entrances` (open Cells, in a fixed order). In `CellAt`: `Blend` the edge band back to the land, then walls (`WallTop`), Ground at the Structure's Height (`Base`) and hollows (`Sunk`); decay from `Field` and `Roll` only. No state after construction.
 2. A liquid laid by the script must sit lower than every bare Cell beside it, or it runs off; `Generated_pools_and_puddles_lie_still` shows the check.
 3. A new Material it needs is the new-material skill first.
 
