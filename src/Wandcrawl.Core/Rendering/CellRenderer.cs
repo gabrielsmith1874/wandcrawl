@@ -11,9 +11,10 @@ namespace Wandcrawl.Core.Rendering;
 /// Draws the Cells of a Material Layer on the CPU (ADR 0003). Each Material picks from its own
 /// shade ramp: ground by Height and its slope toward the light, with clustered texture, tufts and
 /// cliffs where Height drops steeply or rises onto impassable high ground (a streaked face below
-/// the higher ground, darkening downward, and a lit lip above it), raised Materials in flat value
-/// clusters with a lit rim, patches of cracks and a dark foot, and smouldering specks (the shadows
-/// they cast are the moonlight of the <see cref="LightField"/>); laid Materials block by block with
+/// the higher ground, darkening downward, and a lit lip above it), raised Materials that block walkers
+/// in flat value clusters with a lit rim, patches of cracks and a dark foot, outlined dark on the
+/// walkable ground round them and under their face, raised ones walkers cross low with loose stones,
+/// and smouldering specks (the shadows they cast are the moonlight of the <see cref="LightField"/>); laid floors block by block with
 /// mortar seams and a dark crevice along each block's lower and right edges, their wall faces in
 /// courses; liquids in calm clusters by depth, with a foam row on the shores facing the light, lighter
 /// shallows and sparse drifting ripple dashes, and on a sheened liquid (oil) a drifting film of dithered bands; gases in puffs over the Ground below; fire flickering
