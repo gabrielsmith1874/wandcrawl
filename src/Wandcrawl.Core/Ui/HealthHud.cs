@@ -1,4 +1,5 @@
 using Wandcrawl.Core.Enemies;
+using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 
@@ -10,6 +11,9 @@ public sealed class HealthHud(UiArt art)
     public const int Margin = 6;
 
     private const int Step = 10;
+
+    /// <summary>The screen rectangle the Hearts of <paramref name="max"/> Health cover.</summary>
+    public static Box Covers(int max) => new(0, 0, (2 * Margin) + (((max + 1) / 2) * Step), (2 * Margin) + 8);
 
     private readonly int[] _hearts = [art.Atlas.IndexOf(SpriteNames.HeartEmpty), art.Atlas.IndexOf(SpriteNames.HeartHalf), art.Atlas.IndexOf(SpriteNames.HeartFull)];
 

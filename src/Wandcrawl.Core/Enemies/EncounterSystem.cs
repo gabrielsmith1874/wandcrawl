@@ -165,11 +165,11 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
         var wizardAt = world.Get<Position>(wizard);
         var taken = new List<(int X, int Y)>();
         var open = Reachable(shape, _rosters[room].Max(id => content.Enemies[id].Radius));
+        var far = open.Where(p => !Near(p, (wizardAt.CellX, wizardAt.CellY), Clearance)).ToList();
+        var pool = far.Count > 0 ? far : open;
         foreach (var id in _rosters[room])
         {
             var kind = content.Enemies[id];
-            var far = open.Where(p => !Near(p, (wizardAt.CellX, wizardAt.CellY), Clearance)).ToList();
-            var pool = far.Count > 0 ? far : open;
             var (x, y) = shape.Center;
             for (var attempt = 0; attempt < 16 && pool.Count > 0; attempt++)
             {
@@ -190,7 +190,8 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
     /// <summary>
     /// Every open, dry Cell of the grid over the Room where a body of <paramref name="radius"/> fits and
     /// that a walker can reach from the middle, away from the Doors, in the order a flood from the middle
-    /// finds them. The Room's Cells are read once, so the flood never looks a Cell up in the Material Layer.
+    /// finds them. The Room's Cells are read once into a reused scratch buffer (never hashed), so the flood
+    /// never looks a Cell up in the Material Layer.
     /// </summary>
     private List<(int X, int Y)> Reachable(RoomShape shape, int radius)
     {
