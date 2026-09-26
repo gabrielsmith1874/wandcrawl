@@ -26,8 +26,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
 {
     public const string Name = "room";
 
-    private const int WalkTicks = 7;
-    private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
     private const int ChunkMargin = 2 * ChunkCoord.Size;
 
@@ -138,19 +136,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _layer.Step();
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
-        _feel.Step(_ticks, input, true);
-        if (_run.World.Get<Wizard>(_wizard).Roll == WizardSystem.RollTicks - 1)
-        {
-            _feel.Rolled(WizardPosition.CellX, WizardPosition.CellY);
-            Cues.Raise(SoundCue.Roll);
-        }
-
-        if (_wand.LastCast is { Projectiles: [var first, ..] })
-        {
-            _feel.Cast(input.Aim, _wandView.Glow(first.Spell, first.Stats.Trail));
-        }
-
-        _feel.Hit(_projectiles.Impacts);
+        _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         RaiseCues(before);
     }
 
@@ -261,29 +247,10 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, TestRoomScript.Fixtures, lit: true, _ticks);
 
-        var input = _run.Input;
-        var walking = input.MoveX != 0 || input.MoveY != 0;
-        var facing = input.Has(InputActions.Cast) ? Facing(input.Aim)
-            : !walking ? WizardFacing.Down
-            : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
-            : WizardFacing.Side;
-        var frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
-        var frame = walking
-            ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
-            : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
-        var body = world.Get<Wizard>(_wizard);
-        var facingLeft = body.FacingLeft;
-        var flip = facing == WizardFacing.Side && facingLeft;
-        var lift = 0;
-        if (body.Rolling)
-        {
-            (facing, flip, lift) = FeelView.Tumble(body);
-            flip &= facing == WizardFacing.Side;
-            frame = SpriteNames.WizardIdleFrames;
-        }
-
+        var facingLeft = world.Get<Wizard>(_wizard).FacingLeft;
+        var (sprite, flip, lift) = FeelView.Pose(_run.Input, world.Get<Wizard>(_wizard), _ticks, still: false);
         var (rx, ry) = _feel.Recoil();
-        _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
+        _renderer.Sprites.AddWizard(_wizardSprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
         _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
@@ -300,15 +267,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, world, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
-    }
-
-    /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
-    internal static WizardFacing Facing(int aim)
-    {
-        var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
-        return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up
-            : a >= Turns.Whole * 3 / 8 && a <= Turns.Whole * 5 / 8 ? WizardFacing.Down
-            : WizardFacing.Side;
     }
 
     /// <summary>The damage shown over the Training Dummies, the Reticle at the pointer and the Wand's corner, over the drawn world.</summary>
