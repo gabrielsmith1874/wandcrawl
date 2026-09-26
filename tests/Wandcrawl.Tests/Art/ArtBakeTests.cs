@@ -174,15 +174,10 @@ public class ArtBakeTests
         Assert.True((long)sheet.Width * sheet.Height > enlarged);
     }
 
-    // Every Sprite with a hit flash, and its flash: each enemy, and every Wizard frame.
+    // Every Sprite with a hit flash, and its flash: each enemy, and every Wizard pose.
     private static IEnumerable<(string Name, string Hit)> HitFlashes() =>
         SpriteNames.Enemies.Select(s => (SpriteNames.Enemy(s, 0), SpriteNames.EnemyHit(s)))
-            .Concat(
-                from facing in Enum.GetValues<WizardFacing>()
-                from f in Enumerable.Range(0, SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames)
-                let walking = f >= SpriteNames.WizardIdleFrames
-                let frame = walking ? f - SpriteNames.WizardIdleFrames : f
-                select (SpriteNames.Wizard(facing, walking, frame), SpriteNames.WizardHit(facing, walking, frame)));
+            .Concat(SpriteNames.WizardPoses().Select(pose => (pose, pose + "-hit")));
 
     private static Framebuffer Crop(SpriteAtlas atlas, string name)
     {

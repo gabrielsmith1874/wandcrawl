@@ -156,9 +156,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
         _view = new FloorView();
-        var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
-            Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
-                .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
+        var frames = SpriteNames.WizardPoses().ToList();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
