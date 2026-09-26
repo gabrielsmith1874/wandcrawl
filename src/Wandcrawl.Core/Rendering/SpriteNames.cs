@@ -82,6 +82,9 @@ public static class SpriteNames
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
 
+    /// <summary>Frames of a Door's iron gate, from shut to its two leaves nearly slid into the walls.</summary>
+    public const int GateFrames = 6;
+
     /// <summary>A cloth banner hanging on a Room's north wall.</summary>
     public const string Banner = "banner";
 
@@ -118,12 +121,6 @@ public static class SpriteNames
 
     /// <summary>A cobweb spun across a Room's top-left corner; the top-right one is it mirrored.</summary>
     public const string Cobweb = "cobweb";
-
-    /// <summary>A shut Door's iron gate seen from above, across a doorway in a north or south wall.</summary>
-    public const string DoorAcross = "door-across";
-
-    /// <summary>A shut Door's iron gate seen from above, along a doorway in an east or west wall.</summary>
-    public const string DoorAlong = "door-along";
 
     /// <summary>The red sigil that seals a locked Door.</summary>
     public const string DoorSeal = "door-seal";
@@ -182,6 +179,12 @@ public static class SpriteNames
 
     /// <summary>Frame <paramref name="frame"/> of a cluster of candles burning on the floor.</summary>
     public static string Candles(int frame) => string.Create(CultureInfo.InvariantCulture, $"candles-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of a Door's iron gate seen from above, across a doorway in a north or south wall; frame 0 is shut.</summary>
+    public static string DoorAcross(int frame) => string.Create(CultureInfo.InvariantCulture, $"door-across-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of a Door's iron gate seen from above, along a doorway in an east or west wall; frame 0 is shut.</summary>
+    public static string DoorAlong(int frame) => string.Create(CultureInfo.InvariantCulture, $"door-along-{frame}");
 
     /// <summary>
     /// The nearest of the <see cref="ProjectileDirections"/> to a velocity: 0 is east, 2 south, 4 west, 6
@@ -287,7 +290,13 @@ public static class SpriteNames
         }
 
         names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, Bones, Crack, Rug, Pebbles, Cobweb]);
-        names.AddRange([DoorAcross, DoorAlong, DoorSeal]);
+        for (var f = 0; f < GateFrames; f++)
+        {
+            names.Add(DoorAcross(f));
+            names.Add(DoorAlong(f));
+        }
+
+        names.Add(DoorSeal);
         names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
         return names;
     }

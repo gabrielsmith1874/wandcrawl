@@ -36,25 +36,35 @@ internal static class DressingScripts
         yield return new Sprite(SpriteNames.Rug, Rug(rng), 13, 20);
         yield return new Sprite(SpriteNames.Pebbles, Pebbles(), 4, 3);
         yield return new Sprite(SpriteNames.Cobweb, Cobweb(), 0, 0);
-        yield return new Sprite(SpriteNames.DoorAcross, Gate(across: true), 0, 0);
-        yield return new Sprite(SpriteNames.DoorAlong, Gate(across: false), 0, 0);
+        for (var f = 0; f < SpriteNames.GateFrames; f++)
+        {
+            yield return new Sprite(SpriteNames.DoorAcross(f), Gate(across: true, f), 0, 0);
+            yield return new Sprite(SpriteNames.DoorAlong(f), Gate(across: false, f), 0, 0);
+        }
+
         yield return new Sprite(SpriteNames.DoorSeal, Seal(), 6, 6);
     }
 
     /// <summary>
     /// An iron gate seen from above, as wide as a doorway: bars over the dark of the Passage beyond,
     /// held by two rails riveted in gold. <paramref name="across"/> spans a north or south wall; else it runs along an east or west one.
+    /// It opens as two leaves sliding apart into the walls: frame <paramref name="frame"/> has each slid
+    /// that many sixths of its length, the part inside the wall cut off.
     /// </summary>
-    private static Canvas Gate(bool across)
+    private static Canvas Gate(bool across, int frame)
     {
         const int Long = FloorPlan.DoorWidth;
+        const int Half = Long / 2;
         const int Deep = 12;
+        var slide = frame * Half / SpriteNames.GateFrames;
         var c = across ? new Canvas(Long, Deep) : new Canvas(Deep, Long);
-        for (var along = 0; along < Long; along++)
+        for (var at = 0; at < Long; at++)
         {
-            for (var depth = 0; depth < Deep; depth++)
+            // Where on the shut gate this pixel of a slid leaf comes from; in the gap between the leaves, nothing.
+            var along = at < Half - slide ? at + slide : at >= Half + slide ? at - slide : -1;
+            for (var depth = 0; along >= 0 && depth < Deep; depth++)
             {
-                var (x, y) = across ? (along, depth) : (depth, along);
+                var (x, y) = across ? (at, depth) : (depth, at);
                 var rail = depth is 2 or 3 or 8 or 9;
                 var bar = along % 5 is 1 or 2;
                 if (rail)
