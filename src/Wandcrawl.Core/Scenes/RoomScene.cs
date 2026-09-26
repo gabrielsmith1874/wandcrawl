@@ -26,8 +26,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
 {
     public const string Name = "room";
 
-    private const int WalkTicks = 7;
-    private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
     private const int ChunkMargin = 2 * ChunkCoord.Size;
 
@@ -50,6 +48,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
     private readonly WandSystem _wand;
     private readonly ProjectileSystem _projectiles;
     private readonly WandView _wandView;
+    private readonly FeelView _feel;
     private readonly WandHud _hud;
     private readonly UiArt _ui;
     private long _ticks;
@@ -95,13 +94,12 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
-            Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
-                .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
+        var frames = SpriteNames.WizardPoses();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
         _wandView = new WandView(atlas, content.Spells);
+        _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
     }
 
@@ -136,6 +134,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _layer.Step();
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
+        _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         RaiseCues(before);
     }
 
@@ -239,28 +238,21 @@ public sealed class RoomScene : IPlayScene, IDisposable
         var bounds = TestRoomScript.Bounds;
         var camera = Camera.CenteredOn(wizard, target.Width, target.Height);
         var (left, top) = (Keep(camera.Left, bounds.Left, bounds.Right, target.Width), Keep(camera.Top, bounds.Top, bounds.Bottom, target.Height));
-        camera = new Camera(left, top, left == camera.Left ? camera.SubX : 0, top == camera.Top ? camera.SubY : 0);
+        var leaned = _feel.Lean(new Camera(left, top, left == camera.Left ? camera.SubX : 0, top == camera.Top ? camera.SubY : 0), blend);
+        camera = _feel.Shaken(leaned, blend, Settings.ShakePercent);
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, TestRoomScript.Fixtures, lit: true, _ticks);
 
-        var input = _run.Input;
-        var walking = input.MoveX != 0 || input.MoveY != 0;
-        var facing = input.Has(InputActions.Cast) ? Facing(input.Aim)
-            : !walking ? WizardFacing.Down
-            : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
-            : WizardFacing.Side;
-        var frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
-        var frame = walking
-            ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
-            : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
         var facingLeft = world.Get<Wizard>(_wizard).FacingLeft;
-        var flip = facing == WizardFacing.Side && facingLeft;
-        _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var (sprite, flip, lift) = FeelView.Pose(_run.Input, world.Get<Wizard>(_wizard), _ticks, still: false);
+        var (rx, ry) = _feel.Recoil();
+        _renderer.Sprites.AddWizard(_wizardSprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
-        AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
-        _wandView.Queue(_renderer, world, _motion, blend, _ticks);
+        AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
+        _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
+        _wandView.Queue(_renderer, world, _motion, blend, _ticks, Settings.Flashes);
 
         // The lantern is cast from the Wizard's feet, so what stands round it throws shadows, seen from where the latest tick stood it.
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
@@ -272,15 +264,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
-    }
-
-    /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
-    internal static WizardFacing Facing(int aim)
-    {
-        var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
-        return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up
-            : a >= Turns.Whole * 3 / 8 && a <= Turns.Whole * 5 / 8 ? WizardFacing.Down
-            : WizardFacing.Side;
+        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, world, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
     }
 
     /// <summary>The damage shown over the Training Dummies, the Reticle at the pointer and the Wand's corner, over the drawn world.</summary>
@@ -288,6 +272,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
     {
         WandView.DrawDamage(target, View with { SubX = 0, SubY = 0 }, _run.World);
         _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+        _feel.DrawReticle(target, pointerX, pointerY, Wand);
         _hud.Draw(target, Wand);
     }
 

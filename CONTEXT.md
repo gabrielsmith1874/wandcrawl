@@ -67,6 +67,9 @@ _Avoid_: Actor, object
 The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
 _Avoid_: Hero, player (when meaning the Entity), avatar
 
+**Dodge Roll**:
+The Wizard's quick tumble along the way it moves, or along the Aim when standing, in which it cannot cast. For its first part it is in the air, where no touch or Shot hurts it.
+
 **Footing**:
 How a Cell treats whoever walks on it: open, slowing (water, oil, ice) or impassable (stone, walls, cliffs).
 _Avoid_: Walkability, terrain type
@@ -252,6 +255,10 @@ _Avoid_: Time dilation, game speed
 **Standstill**:
 A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited on the Wand Editing Screen. The Pause Menu runs no ticks at all.
 _Avoid_: Slowdown, world pause
+
+**Hitstop**:
+A Standstill of a few ticks when a blow lands, such as an enemy slain or the Wizard knocked, so the blow is felt.
+_Avoid_: Freeze frame, hit pause
 
 **Pause Menu**:
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.

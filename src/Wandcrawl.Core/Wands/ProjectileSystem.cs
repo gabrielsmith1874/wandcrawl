@@ -18,8 +18,8 @@ public enum ImpactKind : byte
     Enemy,
 }
 
-/// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells. Output for sound and light, never read back.</summary>
-public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y);
+/// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells, and the damage it dealt there. Output for sound and sight, never read back.</summary>
+public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y, int Damage = 0);
 
 /// <summary>
 /// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
@@ -211,7 +211,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
     /// <summary>Records the hit and a Trigger's Payload to release where it hit, around the way it was flying.</summary>
     private void Hit(ImpactKind kind, in Projectile p, Position at)
     {
-        _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY));
+        _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY, kind is ImpactKind.Enemy or ImpactKind.Dummy ? p.Stats.Damage : 0));
         var heading = IntMath.Angle(p.Vx, p.Vy);
         foreach (var released in p.Payload ?? [])
         {

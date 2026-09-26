@@ -45,8 +45,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Cells the Wizard goes into a Room while the camera settles inside it.</summary>
     public const int Settle = 48;
 
-    private const int WalkTicks = 7;
-    private const int IdleTicks = 36;
+    /// <summary>Ticks of Hitstop when an enemy is slain, and when a blow knocks the Wizard.</summary>
+    public const int KillHitstop = 3;
+
+    public const int HurtHitstop = 6;
+
+    /// <summary>Ticks of slow motion when a Room is cleared, the Time Scale climbing back to full from <see cref="ClearSlowPercent"/>.</summary>
+    public const int ClearSlowTicks = 30;
+
+    public const int ClearSlowPercent = 30;
+
     private const int FootstepTicks = 14;
 
     // The music surges with the Wizard down to this many Hearts.
@@ -89,6 +97,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly WandSystem _wand;
     private readonly ProjectileSystem _projectiles;
     private readonly WandView _wandView;
+    private readonly FeelView _feel;
     private readonly WandHud _hud;
     private readonly UiArt _ui;
     private readonly LooseSpellSystem _loose;
@@ -104,6 +113,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _cleared;
     private int _over;
     private int _slain;
+    private int _hitstop;
+
+    // A dodge pressed during a Hitstop, kept for the first tick that moves the world again, so no press is lost (ADR 0006).
+    private InputActions _dodge;
+    private int _slow;
 
     // Presentation only: whether the last tick moved the world, and the last Tick Input, for a render without a pointer.
     private bool _advanced;
@@ -160,14 +174,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
         _view = new FloorView();
-        var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
-            Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
-                .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
+        var frames = SpriteNames.WizardPoses().ToList();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
         _wandView = new WandView(atlas, content.Spells);
+        _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
@@ -182,6 +195,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Drips = Floor.Current >= 0 ? _run.Content.RoomKinds[Floor.Plan.Rooms[Floor.Current].Kind].Drips : PassageDrips,
         Crackle = _crackle,
     };
+
+    // A Hitstop runs at full speed, so the last kill of a Room holds as long as any other before the slow motion starts.
+    public TimeScale TimeScale => _slow > 0 && _hitstop == 0
+        ? new(ClearSlowPercent + ((TimeScale.FullPercent - ClearSlowPercent) * (ClearSlowTicks - _slow) / ClearSlowTicks))
+        : TimeScale.Normal;
 
     public Camera View { get; private set; }
 
@@ -241,14 +259,26 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _advanced = false;
             _over = Math.Min(_over + 1, GameOverTicks);
-            RestartRequested = _over >= GameOverTicks && (input.Has(InputActions.Confirm) || input.Has(InputActions.PointerPressed));
+            // A confirm that comes with a dodge is Space, mashed to roll in the fight just lost: only Enter, pad A or a click restarts.
+            RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
             _ticks++;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
         if (_cleared == 0 && Edit(input))
         {
             _advanced = false;
+            _feel.Step(_ticks, input, false);
+            return;
+        }
+
+        // A Hitstop holds the world as the editing screen does, but keeps drawing between ticks, so the view does not snap.
+        if (_hitstop > 0)
+        {
+            _hitstop--;
+            _dodge |= input.Actions & InputActions.Dodge;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
@@ -262,13 +292,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
 
             _ticks++;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
+        var stepped = input with { Actions = input.Actions | _dodge };
+        _dodge = InputActions.None;
         var before = WizardPosition;
         var health = Health.Points;
         KeepDoors();
-        _run.Step(_ticks++, input);
+        _run.Step(_ticks++, stepped);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
         _layer.Step();
@@ -276,7 +309,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
         _enemyView.Record(_health.Events, _shots.Ends, _ticks);
-        _slain += _health.Events.Count(e => e.What == BodyEvent.Slain);
+        var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
+        _slain += slain;
+        var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
+        _hitstop = knocked ? HurtHitstop : slain > 0 ? KillHitstop : 0;
+        _slow = _encounters.Cleared >= 0 ? ClearSlowTicks : Math.Max(0, _slow - 1);
+        Feel(stepped, health);
         RaiseCues(before, health);
         if (_ticks % CrackleTicks == 0)
         {
@@ -321,6 +359,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         hasher.Add(_cleared);
         hasher.Add(_over);
         hasher.Add(_slain);
+        hasher.Add(_hitstop);
+        hasher.Add((int)_dodge);
+        hasher.Add(_slow);
         Floor.AddTo(hasher);
         _encounters.AddTo(hasher);
         _run.HashState(hasher);
@@ -334,7 +375,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
@@ -372,6 +413,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
+        _dodge = InputActions.None;
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
@@ -414,6 +456,24 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         return open || _editor.IsOpen;
+    }
+
+    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, the enemies slain and a hurt.</summary>
+    private void Feel(in TickInput input, int health)
+    {
+        _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
+        foreach (var (what, _, _, _) in _health.Events)
+        {
+            if (what == BodyEvent.Slain)
+            {
+                _feel.Slain();
+            }
+        }
+
+        if (Health.Points < health)
+        {
+            _feel.Hurt();
+        }
     }
 
     private void RaiseCues(Position before, int health)
@@ -540,34 +600,26 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         var now = WizardPosition;
         var wizard = _motion.At(_wizard, now, blend);
-        var camera = CameraOn(wizard, target.Width, target.Height);
+        var leaned = _feel.Lean(CameraOn(wizard, target.Width, target.Height), blend);
+        var camera = _feel.Shaken(leaned, blend, Settings.ShakePercent);
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks);
         QueueFloorLights(_renderer.Lights);
 
-        var input = _run.Input;
-        var still = _cleared > 0 || _over > 0;
-        var walking = !still && (input.MoveX != 0 || input.MoveY != 0);
-        var facing = !still && input.Has(InputActions.Cast) ? RoomScene.Facing(input.Aim)
-            : !walking ? WizardFacing.Down
-            : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
-            : WizardFacing.Side;
-        var frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
-        var frame = walking
-            ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
-            : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
         var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
-        var flip = facing == WizardFacing.Side && facingLeft;
+        var (sprite, flip, lift) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
         var grace = Health.Grace;
         var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
-        _renderer.Sprites.AddWizard(sprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var (rx, ry) = _feel.Recoil();
+        _renderer.Sprites.AddWizard(sprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
-        AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
-        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks);
+        AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
+        _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
+        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks, Settings.Flashes);
         _looseView.Queue(_renderer, _run.World, _ticks);
-        _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard);
+        _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
 
@@ -579,6 +631,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
+        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
         _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
         _hearts.Draw(target, Health);
         if (_cleared > 0)
@@ -602,6 +655,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (!_editor.IsOpen)
         {
             _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+            _feel.DrawReticle(target, pointerX, pointerY, Wand);
             _hud.Draw(target, Wand);
         }
 

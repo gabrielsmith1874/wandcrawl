@@ -30,6 +30,7 @@ public sealed class InputLog
         (InputActions.Confirm, "confirm"),
         (InputActions.Cast, "cast"),
         (InputActions.Edit, "edit"),
+        (InputActions.Dodge, "dodge"),
     ];
 
     public InputLog(string scene, ulong seed, IEnumerable<TickInput> inputs)

@@ -30,6 +30,7 @@ Adding a dependency is an architecture change (ADR 0004).
 | Move | WASD or arrows | Left stick or D-pad |
 | Aim | Mouse (from the Wizard toward the pointer) | Right stick |
 | Cast (hold) | Left mouse button | Right trigger |
+| Dodge Roll | Space or right mouse button | Left trigger or left shoulder |
 | Confirm (take a menu entry) | Enter or Space | A |
 | Pause (open the Pause Menu, or back one level in it) | Escape | Start, or B in the menu |
 | Edit the Wand (open or close the Wand Editing Screen) | Tab | Back, or B on the screen |

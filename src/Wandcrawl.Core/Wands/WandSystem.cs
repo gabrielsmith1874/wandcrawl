@@ -28,8 +28,10 @@ public sealed class WandSystem(Entity wizard, Wand wand) : ISystem
     public void Update(Run run)
     {
         var input = run.Input;
-        var held = input.Has(InputActions.Cast);
         ref var body = ref run.World.Get<Wizard>(wizard);
+
+        // A Dodge Roll holds the Wand, which still charges.
+        var held = input.Has(InputActions.Cast) && !body.Rolling;
         var aim = ((input.Aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
         if (held && aim % (Turns.Whole / 2) != 0)
         {

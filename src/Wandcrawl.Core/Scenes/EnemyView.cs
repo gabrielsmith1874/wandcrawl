@@ -62,8 +62,12 @@ internal sealed class EnemyView
         }
     }
 
-    /// <summary>Queues the enemies, the Shots and their light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>, the Wizard at <paramref name="wizard"/>.</summary>
-    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend, long tick, Position wizard)
+    /// <summary>
+    /// Queues the enemies, the Shots and their light for a frame <paramref name="blend"/> of the way to tick
+    /// <paramref name="tick"/>, the Wizard at <paramref name="wizard"/>. A hit enemy squashes, and with
+    /// <paramref name="flashes"/> it flashes white and a slain one flares.
+    /// </summary>
+    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend, long tick, Position wizard, bool flashes = true)
     {
         var (sprites, lights) = (renderer.Sprites, renderer.Lights);
         foreach (ref var chunk in world.Query(Enemies))
@@ -93,7 +97,7 @@ internal sealed class EnemyView
                     continue;
                 }
 
-                var frame = look[health.Flash > 0 ? 2 : (int)(((tick / 10) + entity.Id) % 2)];
+                var frame = look[health.Flash > 0 && flashes ? 2 : (int)(((tick / 10) + entity.Id) % 2)];
                 var windup = kind.Brain.Telegraph(enemy);
                 if (windup >= 0)
                 {
@@ -108,7 +112,8 @@ internal sealed class EnemyView
                 }
                 else
                 {
-                    sprites.Add(frame, x, y, flip);
+                    // A hit squashes the body wide and low, springing back as the flash fades.
+                    sprites.Add(frame, x, y, flip, SpriteBatch.FullScale + (health.Flash * 8), SpriteBatch.FullScale - (health.Flash * 6));
                 }
 
                 if (health.Burning > 0)
@@ -135,10 +140,13 @@ internal sealed class EnemyView
             if (age < RiseTicks)
             {
                 var scale = (int)((RiseTicks - age) * SpriteBatch.FullScale / RiseTicks);
-                sprites.Add(_looks[kind.Index][2], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
+                sprites.Add(_looks[kind.Index][flashes ? 2 : 0], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
             }
 
-            lights.Add(x, y - 6, 30, LightFlash.Color(age, DeathTicks, _kinds[kind].Telegraph), LightFlash.Strength(age, DeathTicks, 240));
+            if (flashes)
+            {
+                lights.Add(x, y - 6, 30, LightFlash.Color(age, DeathTicks, _kinds[kind].Telegraph), LightFlash.Strength(age, DeathTicks, 240));
+            }
         }
 
         foreach (var (x, y, at) in _splashes)
