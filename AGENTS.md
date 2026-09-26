@@ -22,7 +22,7 @@ The repo holds the engine and the playable `floor` scene: the Wizard crossing a 
 - `TickInput` carries the Aim as an integer angle (1/4096 of a turn, 0 straight up, clockwise) and the held cast action; the Input Log is version 2 and still reads version 1.
 - Combat lives in the Core folder `Enemies` (simulation code, under the float ban): `Health` (the Wizard's and each enemy's, with Grace, the hit flash, Knockback and Burning), the `Content.Enemies` Registry of Enemy Kinds, each fighting by its `EnemyBrain` (chase, dash, keep distance and shoot), `EnemySystem`, `ShotSystem`, `HealthSystem` (Materials underfoot: fire sets Burning, water puts it out) and `EncounterSystem` (rolls each Room's enemies, spawns them once its Doors lock, clears it when the last is slain). `FloorPilot` fights through a Floor for the bench, the tools and tests.
 - Still to build: the Wand editing screen and Spells found.
-- Every new term (Wand, Deck, Room, Enemy Kind and the rest are already in CONTEXT.md) goes into [CONTEXT.md](CONTEXT.md) in the same change. The budget holds with a Room's Encounter at its most (8 enemies); `bench --scene floor` fights through and reports the most enemies, Projectiles and Shots at once.
+- Every new term (Wand, Deck, Room, Enemy Kind and the rest are already in CONTEXT.md) goes into [CONTEXT.md](CONTEXT.md) in the same change. An Encounter holds at most 8 enemies, the count the budget is set for; `bench --scene floor` fights through and reports the most enemies, Projectiles and Shots at once.
 
 ## Dev loop
 
