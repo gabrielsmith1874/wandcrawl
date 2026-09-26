@@ -191,6 +191,42 @@ The stairs down in the exit Room of a Floor. Going down them clears the Floor: t
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
+### Combat
+
+**Enemy**:
+An Entity that fights the Wizard in a Room, of one Enemy Kind. It spawns when its Room's Doors lock and is slain when its Health runs out.
+
+**Enemy Kind**:
+One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots.
+_Avoid_: Enemy type, monster class
+
+**Encounter**:
+The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
+
+**Health**:
+What the Wizard and each enemy have left before they die. Hits, touching an enemy and Burning take it. The Wizard's shows as Hearts, two points each.
+_Avoid_: HP, hit points
+
+**Grace**:
+The moment after the Wizard is hit in which no other hit lands.
+_Avoid_: I-frames, invincibility
+
+**Knockback**:
+The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
+
+**Telegraph**:
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along.
+
+**Shot**:
+What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
+_Avoid_: Bullet, enemy projectile
+
+**Burning**:
+Said of the Wizard or an enemy that fire has set alight: it loses Health now and then and sets alight what burns under its feet, until it burns out or water puts it out.
+
+**Game Over**:
+The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
+
 ### Play
 
 **Tick**:

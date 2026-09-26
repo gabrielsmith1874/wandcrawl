@@ -28,6 +28,9 @@ public static class Palette
     /// <summary>Spell light: the violet of a Spark Bolt, burning to a white core.</summary>
     public static readonly Ramp Arcane = Ramp.Of(0x24123e, 0x3e2070, 0x6236a8, 0x8e5ad6, 0xbc92f4, 0xe6d6ff);
 
+    /// <summary>Bile: the sickly green of the spitter's hide and the glob it fires.</summary>
+    public static readonly Ramp Bile = Ramp.Of(0x16200e, 0x2a3a14, 0x46601c, 0x6c8a26, 0x9cb838, 0xd2e070);
+
     public static readonly Ramp Panel = Ramp.Of(0x0c0a14, 0x14101e, 0x1c1628, 0x282036, 0x3a3048, 0x564866);
 
     /// <summary>The two colors of a hit flash, shade then light: tinted near-whites, so pure white stays for tiny sparks.</summary>
@@ -37,7 +40,7 @@ public static class Palette
     public static IReadOnlyList<Rgba32> Colors { get; } =
     [
         Outline,
-        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Arcane, Panel, Flash }
+        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Arcane, Panel, Flash, Bile }
             .SelectMany(r => Enumerable.Range(0, r.Count).Select(i => r[i])),
     ];
 }

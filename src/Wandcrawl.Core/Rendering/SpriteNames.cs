@@ -45,6 +45,19 @@ public static class SpriteNames
 
     public const string DummyHit = "dummy-hit";
 
+    /// <summary>The glob a spitter fires, a Shot.</summary>
+    public const string Spit = "spit";
+
+    /// <summary>The ring of sigils on the ground where an enemy is about to spawn, its Telegraph.</summary>
+    public const string SpawnSigil = "spawn-sigil";
+
+    /// <summary>The Wizard's Health in the interface: a Heart full, half full or empty.</summary>
+    public const string HeartFull = "heart-full";
+
+    public const string HeartHalf = "heart-half";
+
+    public const string HeartEmpty = "heart-empty";
+
     /// <summary>The looks of the base Projectiles, each drawn facing <see cref="ProjectileDirections"/> ways.</summary>
     public const string SparkLook = "spark-bolt";
 
@@ -55,7 +68,7 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, TriggerLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter"];
 
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
     public static IReadOnlyList<string> All { get; } = BuildAll();
@@ -170,6 +183,7 @@ public static class SpriteNames
 
         names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
         names.AddRange([Reticle, Dummy, DummyHit]);
+        names.AddRange([Spit, SpawnSigil, HeartFull, HeartHalf, HeartEmpty]);
         return names;
     }
 }

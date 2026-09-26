@@ -6,14 +6,15 @@ namespace Wandcrawl.Art.Scripts;
 /// <summary>
 /// The enemies, all facing right (the view mirrors them toward the Wizard), each with two walk
 /// frames and a pale hit flash: the chaser, a hooded crimson wretch with ember eyes and bone claws;
-/// the runner, a low rust-furred hound with a spiked back.
+/// the runner, a low rust-furred hound with a spiked back; the spitter, a swollen bile-green toad
+/// with a gaping mouth and blistered hide.
 /// </summary>
 internal static class EnemyScripts
 {
     public static IEnumerable<Sprite> Draw(ulong seed)
     {
         var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", Chaser, 6, 12), ("runner", Runner, 7, 9)];
+        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", Chaser, 6, 12), ("runner", Runner, 7, 9), ("spitter", Spitter, 7, 11)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
@@ -60,6 +61,36 @@ internal static class EnemyScripts
         if (rng.NextBool())
         {
             c.Put(4, 2 + bob, Palette.Blood, 0.2);
+        }
+
+        return c;
+    }
+
+    private static Canvas Spitter(int frame, Rng rng)
+    {
+        var c = new Canvas(15, 12);
+        var swell = frame == 1 ? 0.5 : 0;
+
+        // Stubby legs splayed under a swollen body, the back hunched high.
+        c.Line(3, 9, 2, 11, Palette.Bile[1]);
+        c.Line(9, 9, 10, 11, Palette.Bile[1]);
+        c.Ball(6.5, 6.6, 5.4 + swell, 4.4 + (swell / 2), Palette.Bile, ambient: 0.08, bias: -0.12);
+
+        // Blisters on the back.
+        c.Put(4, 3, Palette.Bile, 1);
+        c.Put(7, 3, Palette.Bile, 0.9);
+        c.Put(2, 6, Palette.Bile, 0.8);
+        c.Put(5, 5, Palette.Bile, 0.85);
+
+        // The gaping mouth to the front, raw inside, and a pale eye with a slit over it.
+        c.Ball(11.8, 7.2, 2.2, 1.4 + (frame * 0.4), Palette.Blood, ambient: 0.1, bias: -0.25);
+        c.Set(13, 7, Palette.Night[0]);
+        c.Set(12, 7 + frame, Palette.Night[1]);
+        c.Set(10, 4, Palette.Bone[4]);
+        c.Set(11, 4, Palette.Night[0]);
+        if (rng.NextBool())
+        {
+            c.Put(4, 8, Palette.Bile, 0.3);
         }
 
         return c;
