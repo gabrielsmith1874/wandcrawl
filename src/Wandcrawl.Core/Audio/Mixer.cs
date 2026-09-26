@@ -9,8 +9,8 @@ namespace Wandcrawl.Core.Audio;
 /// Each <see cref="CueEvent"/> becomes a Voice by its <see cref="CueMix"/>: a random variation, a
 /// small random pitch and level, panned and softened by where it happened, merged into the last Voice
 /// of its cue within the cooldown, limited per cue, stealing from lower priorities when every Voice is
-/// taken, and ducking the rest under Wardens, the Guardian and the new Rank. The Stems loop in step and fade by the
-/// <see cref="MusicMood"/>, and a limiter keeps the master under the ceiling. Time is counted in mixed
+/// taken, and ducking the rest under the biggest moments. The Stems loop in step and fade by the
+/// <see cref="MusicMood"/>, the Ambience on the sound effects' volume, and a limiter keeps the master under the ceiling. Time is counted in mixed
 /// frames and its randomness is its own generator, so it never touches the simulation (ADR 0007).
 /// </summary>
 public sealed class Mixer
@@ -23,7 +23,6 @@ public sealed class Mixer
 
     // Voices fading out after a steal take spare slots, so a steal never cuts a sound off with a click.
     private const int Slots = MaxVoices + 8;
-    private const float MergeStepDb = 1.5f;
     private const float MaxMergeDb = 4.5f;
     private const float GainSpreadDb = 0.75f;
     private const float Silent = 1e-4f;
@@ -44,6 +43,7 @@ public sealed class Mixer
     private readonly Voice[] _voices = new Voice[Slots];
     private readonly long[] _lastStart = new long[Enum.GetValues<SoundCue>().Length];
     private readonly int[] _lastTake = new int[Enum.GetValues<SoundCue>().Length];
+    private readonly int[] _started = new int[Enum.GetValues<SoundCue>().Length];
     private readonly Stem[] _stems = new Stem[Enum.GetValues<MusicStem>().Length];
     private readonly float[] _bus = [1, 1, 1, 1];
     private float[] _left = [];
@@ -96,6 +96,9 @@ public sealed class Mixer
         return count;
     }
 
+    /// <summary>Voices of <paramref name="cue"/> started so far, not counting raises merged into one.</summary>
+    public int Started(SoundCue cue) => _started[(int)cue];
+
     /// <summary>The current gain of a Stem, before the bus volumes.</summary>
     public float StemGain(MusicStem stem) => _stems[(int)stem].Gain;
 
@@ -116,8 +119,14 @@ public sealed class Mixer
         }
 
         _stems[(int)MusicStem.Drone].Target = 1;
-        var combat = Math.Clamp((mood.Combat - 0.1f) / 0.7f, 0, 1);
-        _stems[(int)MusicStem.Pulse].Target = mood.Still ? 0 : combat * combat * (3 - (2 * combat));
+        if (!mood.Still)
+        {
+            _stems[(int)MusicStem.Pulse].Target = Smooth(mood.Combat, 10, 50);
+            _stems[(int)MusicStem.Surge].Target = Smooth(mood.Combat, 55, 90);
+        }
+
+        _stems[(int)MusicStem.Drips].Target = Math.Clamp(mood.Drips, 0, 100) / 100f;
+        _stems[(int)MusicStem.Crackle].Target = Math.Clamp(mood.Crackle, 0, 100) / 100f;
         if (mood.Paused)
         {
             foreach (ref var stem in _stems.AsSpan())
@@ -138,14 +147,14 @@ public sealed class Mixer
 
         var mix = _mixes(e.Cue);
         var cue = (int)e.Cue;
-        var burst = Math.Min(MaxMergeDb, MergeStepDb * MathF.Log2(Math.Max(1, e.Count)));
+        var burst = Math.Min(MaxMergeDb, mix.MergeDb * MathF.Log2(Math.Max(1, e.Count)));
         if (_now - _lastStart[cue] < (long)mix.CooldownMs * SampleRate / 1000)
         {
             var newest = Newest(e.Cue);
             if (newest >= 0)
             {
                 ref var merged = ref _voices[newest];
-                merged.Merged = Math.Min(MaxMergeDb, merged.Merged + MergeStepDb + burst);
+                merged.Merged = Math.Min(MaxMergeDb, merged.Merged + mix.MergeDb + burst);
                 merged.Target = merged.Base * Db(merged.Merged);
             }
 
@@ -190,6 +199,7 @@ public sealed class Mixer
             Ducked = mix.DuckDb == 0 && mix.Bus == Bus.Sfx,
         };
         (_lastStart[cue], _lastTake[cue]) = (_now, take);
+        _started[cue]++;
         if (mix.DuckDb > 0)
         {
             var duck = Db(-mix.DuckDb);
@@ -278,7 +288,7 @@ public sealed class Mixer
             return;
         }
 
-        var bus = _bus[(int)Bus.Music];
+        var bus = _bus[(int)(SoundBank.IsAmbience((MusicStem)index) ? Bus.Sfx : Bus.Music)];
         for (var i = 0; i < left.Length; i++)
         {
             var current = takes[Math.Min(stem.Current, takes.Count - 1)];
@@ -409,6 +419,13 @@ public sealed class Mixer
     }
 
     private static float Db(float db) => MathF.Pow(10, db / 20);
+
+    /// <summary>0 at or below <paramref name="from"/>, 1 at or above <paramref name="to"/>, eased between.</summary>
+    private static float Smooth(int level, int from, int to)
+    {
+        var t = Math.Clamp((float)(level - from) / (to - from), 0, 1);
+        return t * t * (3 - (2 * t));
+    }
 
     private static float Coefficient(float seconds) => 1 - MathF.Exp(-1 / (seconds * SampleRate));
 

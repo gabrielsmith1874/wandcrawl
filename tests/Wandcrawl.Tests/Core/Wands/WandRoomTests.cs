@@ -102,6 +102,7 @@ public class WandRoomTests
 
         Assert.True(DamageDealt(room) >= 3);
         Assert.Contains(heard, e => e.Cue == SoundCue.Impact);
+        Assert.Contains(heard, e => e.Cue == SoundCue.Hit);
     }
 
     [Fact]

@@ -49,6 +49,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
 
+    // The Ambience: how loud water drips in a Passage; how often the fire near the Wizard is counted,
+    // over what box round it, reading every how many rows; how near a brazier is heard.
+    private const int PassageDrips = 15;
+    private const int CrackleTicks = 15;
+    private const int HearWidth = 320;
+    private const int HearHeight = 200;
+    private const int HearRowStep = 4;
+    private const int BrazierReach = 120;
+
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
 
@@ -59,6 +68,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
+    private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
 
     private readonly Run _run;
@@ -95,6 +105,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     // Presentation only: whether the last tick moved the world, and the last Tick Input, for a render without a pointer.
     private bool _advanced;
     private TickInput _input;
+
+    // Presentation only: every Door's state before the latest tick, for its sound, and how loud fire crackles near the Wizard.
+    private DoorState[] _doors = [];
+    private int _crackle;
+    private readonly Cell[] _heard = new Cell[HearWidth];
 
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
     /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
@@ -159,7 +174,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public SoundCues Cues { get; } = new();
 
-    public MusicMood Mood => new(Fighting ? 1 : 0, !_advanced);
+    public MusicMood Mood => new(Intensity, !_advanced)
+    {
+        Drips = Floor.Current >= 0 ? _run.Content.RoomKinds[Floor.Plan.Rooms[Floor.Current].Kind].Drips : PassageDrips,
+        Crackle = _crackle,
+    };
 
     public Camera View { get; private set; }
 
@@ -207,6 +226,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
 
+    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts.</summary>
+    private int Intensity => !Fighting ? 0
+        : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= 4 ? 25 : 0));
+
     public void Step(long tick, in TickInput input)
     {
         _input = input;
@@ -241,6 +264,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         var before = WizardPosition;
         var health = Health.Points;
+        KeepDoors();
         _run.Step(_ticks++, input);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
@@ -251,6 +275,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _enemyView.Record(_health.Events, _shots.Ends, _ticks);
         _slain += _health.Events.Count(e => e.What == BodyEvent.Slain);
         RaiseCues(before, health);
+        if (_ticks % CrackleTicks == 0)
+        {
+            _crackle = Crackle();
+        }
+
         if (Health.Dead)
         {
             _over = 1;
@@ -410,7 +439,18 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         foreach (var (end, x, y) in _shots.Ends)
         {
-            Cues.Raise(end == ShotEnd.Steam ? SoundCue.Steam : SoundCue.Impact, x - wizard.CellX, y - wizard.CellY);
+            Cues.Raise(end == ShotEnd.Steam ? SoundCue.Steam : SoundCue.Splat, x - wizard.CellX, y - wizard.CellY);
+        }
+
+        // A Door between closed and locked moves no slab, so makes no sound.
+        for (var i = 0; i < _doors.Length; i++)
+        {
+            var now = Floor.DoorAt(i);
+            if (now != _doors[i] && (now == DoorState.Open || _doors[i] == DoorState.Open))
+            {
+                var (x, y) = Floor.Plan.Doors[i].Center;
+                Cues.Raise(now == DoorState.Open ? SoundCue.DoorOpen : SoundCue.DoorShut, x - wizard.CellX, y - wizard.CellY);
+            }
         }
 
         foreach (ref var chunk in _run.World.Query(Shots))
@@ -441,7 +481,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         foreach (var impact in _projectiles.Impacts)
         {
-            Cues.Raise(impact.Kind == ImpactKind.Quench ? SoundCue.Steam : SoundCue.Impact, impact.X - wizard.CellX, impact.Y - wizard.CellY);
+            Cues.Raise(impact, _run.Content.Spells[impact.Spell], wizard.CellX, wizard.CellY);
         }
 
         if (_loose.Taken.Count > 0)
@@ -453,6 +493,43 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             Cues.Raise(SoundCues.Footstep(underfoot.Material));
         }
+    }
+
+    /// <summary>Keeps every Door's state before the tick, to hear which change.</summary>
+    private void KeepDoors()
+    {
+        if (_doors.Length != Floor.Plan.Doors.Count)
+        {
+            _doors = new DoorState[Floor.Plan.Doors.Count];
+        }
+
+        for (var i = 0; i < _doors.Length; i++)
+        {
+            _doors[i] = Floor.DoorAt(i);
+        }
+    }
+
+    /// <summary>How loud fire crackles near the Wizard, 0 to 100: the burning Cells round it, read a few rows apart, and the braziers in reach.</summary>
+    private int Crackle()
+    {
+        var at = WizardPosition;
+        var fire = 0;
+        for (var y = at.CellY - (HearHeight / 2); y < at.CellY + (HearHeight / 2); y += HearRowStep)
+        {
+            _layer.CopyCells(at.CellX - (HearWidth / 2), y, HearWidth, 1, _heard);
+            foreach (var cell in _heard)
+            {
+                fire += cell.Material == MaterialId.Fire ? 1 : 0;
+            }
+        }
+
+        var braziers = 0;
+        foreach (var prop in _floorProps)
+        {
+            braziers += prop.Kind == PropKind.Brazier && Math.Max(Math.Abs(prop.X - at.CellX), Math.Abs(prop.Y - at.CellY)) <= BrazierReach ? 1 : 0;
+        }
+
+        return Math.Min(100, (fire * HearRowStep / 8) + (25 * braziers));
     }
 
     /// <summary>Draws the world <paramref name="blend"/>/<see cref="Motion.Full"/> of the way from the tick before the latest to it, with the minimap and the Floor Cleared screen over it.</summary>
