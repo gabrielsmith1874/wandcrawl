@@ -52,6 +52,9 @@ _Avoid_: POI, building, prefab
 Code that deterministically generates one kind of Structure from a seed.
 _Avoid_: Prefab, template
 
+**Vault**:
+One walled space inside a Structure, such as a drowned hall of the Flooded Crypt, joined to the others by corridors. A Vault is part of one Structure; a Room is part of a Floor.
+
 **Prop**:
 A Sprite that stands in a Structure as part of it, such as a brazier or a statue. It may give light and stop it.
 _Avoid_: Decoration

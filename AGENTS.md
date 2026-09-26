@@ -20,7 +20,7 @@ The repo holds the engine and one playable scene: the Wizard walking a hand-buil
 - Build the MVP on the branch `feat/mvp`, to the MVP scope in [vision.md](docs/design/vision.md) (MVP scope, Wands, Rooms and Floors). The weapon model is [ADR 0009](docs/adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md).
 - Wand evaluation goes in a new Core folder `Wands` (`Wandcrawl.Core.Wands`). It is simulation code: integer math only (`IntMath`, angles in `Turns.Whole` units), and each Wand draws Shuffle and Spread from its own seeded Rng stream (`run.Stream(...)`). Spells are a Registry on `Content`; the four Spell kinds are a closed enum. Add `Wands` to `SimulationFolders` in `tests/Wandcrawl.Tests/Architecture/ArchitectureTests.cs` so the float ban covers it.
 - `TickInput` needs aim and cast: the aim as an integer angle (1/4096 of a turn, decided in vision.md) and a held cast action. Extend the Input Log format and `DeviceInput` with them (the right stick drives the pad cursor today).
-- Still to build: enemies (the `chaser` and `runner` Sprites exist, no enemy system does), Projectiles, health, Rooms and Doors of a Floor, and the Wand editing screen. `RoomGraph` and `StructureScript` are the starting point for Floor layout.
+- Still to build: enemies (the `chaser` and `runner` Sprites exist, no enemy system does), Projectiles, health, Rooms and Doors of a Floor, and the Wand editing screen. `VaultGraph` and `StructureScript` are the starting point for Floor layout.
 - Every new term (Wand, Deck, Room and the rest are already in CONTEXT.md) goes into [CONTEXT.md](CONTEXT.md) in the same change. The MVP sets the enemy and Projectile counts of the performance budget, and `bench` checks them from then on.
 
 ## Dev loop

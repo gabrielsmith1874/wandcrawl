@@ -20,22 +20,22 @@ public readonly record struct Box(int Left, int Top, int Right, int Bottom)
         new(Math.Min(x0, x1) - half, Math.Min(y0, y1) - half, Math.Max(x0, x1) + half, Math.Max(y0, y1) + half);
 }
 
-/// <summary>What a Cell of a <see cref="RoomGraph"/> is.</summary>
-public enum RoomPart : byte
+/// <summary>What a Cell of a <see cref="VaultGraph"/> is.</summary>
+public enum VaultPart : byte
 {
     Outside,
     Wall,
 
-    /// <summary>The open floor of a room or corridor.</summary>
+    /// <summary>The open floor of a vault or corridor.</summary>
     Inside,
 }
 
 /// <summary>
-/// A seeded room graph laid out in Cells: one room in each bay of a grid over an area, joined by
+/// A seeded vault graph laid out in Cells: one vault in each bay of a grid over an area, joined by
 /// corridors along a random spanning tree plus a few loops, optionally with a corridor out through
 /// each side, and walls around every floor. Built once from an Rng, then asked Cell by Cell.
 /// </summary>
-public sealed class RoomGraph
+public sealed class VaultGraph
 {
     private const int BinShift = 5;
 
@@ -45,19 +45,19 @@ public sealed class RoomGraph
     private readonly int _wall;
     private readonly int _binsWide;
 
-    /// <param name="bay">Target side of a bay in Cells; rooms take up part of their bay.</param>
+    /// <param name="bay">Target side of a bay in Cells; vaults take up part of their bay.</param>
     /// <param name="wall">Thickness of the walls around every floor.</param>
     /// <param name="hall">Width of the corridors.</param>
-    /// <param name="loopPercent">Chance that two neighboring rooms outside the spanning tree are joined anyway.</param>
+    /// <param name="loopPercent">Chance that two neighboring vaults outside the spanning tree are joined anyway.</param>
     /// <param name="exits">Whether a corridor leads out of the area through each of its four sides.</param>
-    public RoomGraph(Rng rng, Box area, int bay, int wall, int hall, int loopPercent, bool exits)
+    public VaultGraph(Rng rng, Box area, int bay, int wall, int hall, int loopPercent, bool exits)
     {
         _wall = wall;
         Area = area;
         var cols = Math.Max(1, area.Width / bay);
         var rows = Math.Max(1, area.Height / bay);
         var (bayW, bayH) = (area.Width / cols, area.Height / rows);
-        var rooms = new List<Box>();
+        var vaults = new List<Box>();
         for (var r = 0; r < rows; r++)
         {
             for (var c = 0; c < cols; c++)
@@ -66,15 +66,15 @@ public sealed class RoomGraph
                 var h = rng.NextInt(bayH * 50 / 100, (bayH * 78 / 100) + 1);
                 var left = area.Left + (c * bayW) + rng.NextInt(wall + 1, Math.Max(wall + 2, bayW - w - wall));
                 var top = area.Top + (r * bayH) + rng.NextInt(wall + 1, Math.Max(wall + 2, bayH - h - wall));
-                rooms.Add(new Box(left, top, left + w - 1, top + h - 1));
+                vaults.Add(new Box(left, top, left + w - 1, top + h - 1));
             }
         }
 
-        _spaces.AddRange(rooms);
-        Rooms = rooms;
+        _spaces.AddRange(vaults);
+        Vaults = vaults;
         foreach (var (a, b) in Links(rng, cols, rows, loopPercent))
         {
-            Join(rng, rooms[a], rooms[b], hall);
+            Join(rng, vaults[a], vaults[b], hall);
         }
 
         // Exits run past the walled bounds, so no wall caps their outer end.
@@ -82,10 +82,10 @@ public sealed class RoomGraph
         if (exits)
         {
             var reach = 3 * wall;
-            Exit(rooms[rng.NextInt(cols)], hall, false, area.Top - reach);
-            Exit(rooms[((rows - 1) * cols) + rng.NextInt(cols)], hall, false, area.Bottom + reach);
-            Exit(rooms[rng.NextInt(rows) * cols], hall, true, area.Left - reach);
-            Exit(rooms[(rng.NextInt(rows) * cols) + cols - 1], hall, true, area.Right + reach);
+            Exit(vaults[rng.NextInt(cols)], hall, false, area.Top - reach);
+            Exit(vaults[((rows - 1) * cols) + rng.NextInt(cols)], hall, false, area.Bottom + reach);
+            Exit(vaults[rng.NextInt(rows) * cols], hall, true, area.Left - reach);
+            Exit(vaults[(rng.NextInt(rows) * cols) + cols - 1], hall, true, area.Right + reach);
         }
 
         _binsWide = (_bounds.Width >> BinShift) + 1;
@@ -110,41 +110,41 @@ public sealed class RoomGraph
 
     public Box Area { get; }
 
-    /// <summary>The rooms, row by row of bays.</summary>
-    public IReadOnlyList<Box> Rooms { get; }
+    /// <summary>The vaults, row by row of bays.</summary>
+    public IReadOnlyList<Box> Vaults { get; }
 
     /// <summary>The middle of the outer end of each exit corridor, on the edge of the walled bounds: top, bottom, left, right.</summary>
     public List<(int X, int Y)> Exits { get; } = [];
 
-    /// <summary>The room whose center lies nearest (x, y); the first of those on a tie.</summary>
-    public Box NearestRoom(int x, int y) =>
-        Rooms.MinBy(r => ((long)(r.Center.X - x) * (r.Center.X - x)) + ((long)(r.Center.Y - y) * (r.Center.Y - y)));
+    /// <summary>The vault whose center lies nearest (x, y); the first of those on a tie.</summary>
+    public Box NearestVault(int x, int y) =>
+        Vaults.MinBy(r => ((long)(r.Center.X - x) * (r.Center.X - x)) + ((long)(r.Center.Y - y) * (r.Center.Y - y)));
 
-    /// <summary>What world Cell (x, y) is, and the index of the room holding it, or -1 in a corridor or outside.</summary>
-    public RoomPart Classify(int x, int y, out int room)
+    /// <summary>What world Cell (x, y) is, and the index of the vault holding it, or -1 in a corridor or outside.</summary>
+    public VaultPart Classify(int x, int y, out int vault)
     {
-        room = -1;
+        vault = -1;
         if (!_bounds.Contains(x, y))
         {
-            return RoomPart.Outside;
+            return VaultPart.Outside;
         }
 
         var wall = false;
 
-        // Rooms come first in each bin, so a Cell in both a room and a corridor belongs to the room.
+        // Vaults come first in each bin, so a Cell in both a vault and a corridor belongs to the vault.
         foreach (var i in _bins[(((y - _bounds.Top) >> BinShift) * _binsWide) + ((x - _bounds.Left) >> BinShift)])
         {
             var floor = _spaces[i];
             if (floor.Contains(x, y))
             {
-                room = i < Rooms.Count ? i : -1;
-                return RoomPart.Inside;
+                vault = i < Vaults.Count ? i : -1;
+                return VaultPart.Inside;
             }
 
             wall |= floor.Inset(-_wall).Contains(x, y);
         }
 
-        return wall ? RoomPart.Wall : RoomPart.Outside;
+        return wall ? VaultPart.Wall : VaultPart.Outside;
     }
 
     private static int Bin(int v, int origin, int count) => Math.Clamp((v - origin) >> BinShift, 0, count - 1);
@@ -227,10 +227,10 @@ public sealed class RoomGraph
         }
     }
 
-    /// <summary>A straight corridor from a room's center out to x = <paramref name="to"/> when <paramref name="across"/>, else to y = <paramref name="to"/>.</summary>
-    private void Exit(Box room, int hall, bool across, int to)
+    /// <summary>A straight corridor from a vault's center out to x = <paramref name="to"/> when <paramref name="across"/>, else to y = <paramref name="to"/>.</summary>
+    private void Exit(Box vault, int hall, bool across, int to)
     {
-        var (cx, cy) = room.Center;
+        var (cx, cy) = vault.Center;
         _spaces.Add(across ? Box.Around(cx, cy, to, cy, hall / 2) : Box.Around(cx, cy, cx, to, hall / 2));
         Exits.Add(across ? (Math.Clamp(to, _bounds.Left, _bounds.Right), cy) : (cx, Math.Clamp(to, _bounds.Top, _bounds.Bottom)));
     }
