@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Wandcrawl.Art/Wandcrawl.Art.csproj" />
+    <Project Path="src/Wandcrawl.Core/Wandcrawl.Core.csproj" />
+    <Project Path="src/Wandcrawl.Game/Wandcrawl.Game.csproj" />
+    <Project Path="src/Wandcrawl.Tools/Wandcrawl.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wandcrawl.Tests/Wandcrawl.Tests.csproj" />
+  </Folder>
+</Solution>

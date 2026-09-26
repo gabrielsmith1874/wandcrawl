@@ -1,0 +1,33 @@
+# Vocabulary check allow-list (ADR 0004: the check only warns while this list settles).
+# One entry per line, each with a reason comment above it:
+#   Identifier               allowed anywhere; also matches identifiers that contain its words
+#   path/prefix/ Identifier  allowed only in files under that path
+# Prefer renaming. Add an entry only when the word means something other than the avoided term.
+
+# Framebuffer and PNG pixels are raster pixels. The Cell rule only bans "pixel" for a world unit.
+pixel
+
+# Third-party names.
+StbImageSharp
+StbImageWriteSharp
+ImageWriter
+ImageResult
+
+# GPU textures in the shell are GPU resources, not Sprites.
+src/Wandcrawl.Game/ Texture
+
+# MonoGame's gamepad slot enum. It names a controller, not the Wizard.
+src/Wandcrawl.Game/ PlayerIndex
+
+# BCL exception type; "object" there is a .NET object, not an Entity.
+ObjectDisposedException
+
+# System.Text.Json types for JSON objects in the Settings file and the Claude config tests, not Entities.
+JsonObject
+tests/Wandcrawl.Tests/Tools/ EnumerateObject
+
+# One particle is a kind of VFX. The VFX rule bans "particles" only as the name of the whole category.
+particles
+
+# The xUnit v3 Sdk namespace, not the Mod API.
+Sdk

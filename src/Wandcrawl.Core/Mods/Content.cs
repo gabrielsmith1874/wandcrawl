@@ -1,0 +1,32 @@
+using Wandcrawl.Core.Scenes;
+
+namespace Wandcrawl.Core.Mods;
+
+/// <summary>
+/// Every Registry of one Mod Set, frozen: what a Run, a scene and every system read content from
+/// (ADR 0008). Built by a <see cref="ContentBuilder"/>; several may live side by side in one process.
+/// </summary>
+public sealed class Content
+{
+    private static readonly Lazy<Content> BaseContent = new(() => new ContentBuilder().Build());
+
+    internal Content()
+    {
+    }
+
+    /// <summary>
+    /// The base game alone, built on first use, for the tools, the shell and tests. Simulation code
+    /// never reads it; it is handed the <see cref="Content"/> its scene was made with.
+    /// </summary>
+    public static Content Base => BaseContent.Value;
+
+    /// <summary>The Mods that registered, in Load Order: <see cref="NamespacedId.Base"/> first.</summary>
+    public IReadOnlyList<string> Mods => ModList;
+
+    internal List<string> ModList { get; } = [];
+
+    public Registry<SceneId, SceneDef> Scenes { get; } = new("Scene");
+
+    /// <summary>Every Registry, in a fixed order.</summary>
+    public IReadOnlyList<IRegistry> Registries => [Scenes];
+}

@@ -1,0 +1,33 @@
+using Wandcrawl.Core.Audio;
+using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Rendering;
+using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Ui;
+
+namespace Wandcrawl.Core.Scenes;
+
+/// <summary>A scene the shell plays. It raises sound, sets the music and is drawn between its last two ticks.</summary>
+public interface IPlayScene : IScene
+{
+    /// <summary>Sound cues raised by the ticks since the shell last took them.</summary>
+    SoundCues Cues { get; }
+
+    /// <summary>The play state the Mixer's music follows. Presentation only.</summary>
+    MusicMood Mood { get; }
+
+    /// <summary>The camera of the last frame drawn; its sub-Cell offset is how far the shell shifts the upscaled world.</summary>
+    Camera View { get; }
+
+    /// <summary>The Settings the game feel is drawn by. Presentation only.</summary>
+    Settings Settings { get; set; }
+
+    /// <summary>Draws the latest tick with the pointer at framebuffer (<paramref name="pointerX"/>, <paramref name="pointerY"/>).</summary>
+    void Render(Framebuffer target, int pointerX, int pointerY);
+
+    /// <summary>
+    /// Draws the scene as the shell shows it, <paramref name="blend"/>/<see cref="Motion.Full"/> of the way
+    /// from the tick before the latest to it (ADR 0007), marking in each pixel's alpha whether it stays
+    /// still (255) or shifts with the world by <see cref="View"/>'s sub-Cell offset (0).
+    /// </summary>
+    void Present(Framebuffer target, int pointerX, int pointerY, int blend);
+}

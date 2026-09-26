@@ -1,0 +1,38 @@
+# .NET build output
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.rsuser
+.vs/
+.vscode/
+.idea/
+*.DotSettings.user
+TestResults/
+*.trx
+*.coverage
+coverage*.xml
+
+# NuGet
+*.nupkg
+packages/
+
+# MonoGame content pipeline
+.mgcb/
+mgcb-editor*
+
+# Baked and tool output (ADR 0001: never committed)
+artifacts/
+out/
+**/Baked/
+
+# Snapshot test failure output; the golden images themselves are committed
+*.received.*
+*.diff.png
+
+# Personal Claude settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

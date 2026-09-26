@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Wandcrawl.Core/Wandcrawl.Core.csproj" />
+    <ProjectReference Include="../Wandcrawl.Art/Wandcrawl.Art.csproj" />
+  </ItemGroup>
+
+</Project>

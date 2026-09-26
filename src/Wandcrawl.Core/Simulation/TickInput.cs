@@ -1,0 +1,38 @@
+namespace Wandcrawl.Core.Simulation;
+
+/// <summary>Discrete actions in one Tick Input. Edges fire once; <see cref="PointerHeld"/> holds while the button is down.</summary>
+[Flags]
+public enum InputActions : byte
+{
+    None = 0,
+    PointerPressed = 1 << 0,
+    PointerReleased = 1 << 1,
+    PointerHeld = 1 << 2,
+
+    /// <summary>Accepts what is on screen, such as the highlighted entry of a menu.</summary>
+    Confirm = 1 << 3,
+
+    /// <summary>Opens the Pause Menu, or goes back one level in it. The menu takes it; no tick ever sees it (ADR 0006).</summary>
+    Pause = 1 << 4,
+}
+
+/// <summary>
+/// The abstract player intent for one tick. The simulation sees only this, never devices, so every
+/// run can be recorded as an Input Log and replayed exactly.
+/// </summary>
+/// <param name="MoveX">Horizontal move intent in [-<see cref="MoveMax"/>, <see cref="MoveMax"/>]; positive is right.</param>
+/// <param name="MoveY">Vertical move intent in [-<see cref="MoveMax"/>, <see cref="MoveMax"/>]; positive is down.</param>
+/// <param name="PointerX">Pointer column in the 480x270 world framebuffer.</param>
+/// <param name="PointerY">Pointer row in the 480x270 world framebuffer.</param>
+/// <param name="Actions">Edges and held state; a drag is <see cref="InputActions.PointerHeld"/> across ticks while the pointer moves.</param>
+public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX, short PointerY, InputActions Actions)
+{
+    public const int MoveMax = 127;
+
+    /// <summary>Actions that fire once and must not repeat when one input covers several ticks.</summary>
+    public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause;
+
+    public bool Has(InputActions action) => (Actions & action) == action;
+
+    public TickInput WithoutEdges() => this with { Actions = Actions & ~Edges };
+}
