@@ -50,19 +50,20 @@ Tick Input pans the view in `materials` and `crypt` and walks the Wizard in `roo
 `replay --log <input log> --out <png> [--tick <n>] [--scale <k>] [--dump <txt|->]` reads an Input Log, re-simulates it from its scene and seed for `--tick` ticks (default: the whole log) and writes the world framebuffer and optional State Dump like `render`. The game writes `artifacts/replays/latest.log` on exit. Logs are plain text and run-length encoded, so scripted input can be written by hand:
 
 ```text
-input-log 1
+input-log 2
 scene room
 seed 1
-# ticks moveX moveY pointerX pointerY actions
-120 127 0 0 0 -
-60 0 127 0 0 -
-1 0 0 240 135 press+held
-30 0 0 240 135 held
-1 0 0 240 135 release
-1 0 0 0 0 confirm
+# ticks moveX moveY pointerX pointerY actions aim
+120 127 0 0 0 - 0
+60 0 127 0 0 - 0
+1 0 0 240 135 press+held 0
+30 0 0 240 135 held 0
+1 0 0 240 135 release 0
+1 0 0 0 0 confirm 0
+90 0 0 330 120 cast 1024
 ```
 
-Each line is a count of ticks followed by one Tick Input. `moveX`/`moveY` are in [-127, 127] (positive is right and down), the pointer is in world framebuffer cells, and actions are `-` or any of `press`, `release`, `held`, `confirm` joined by `+`. Pause never reaches a tick, so it has no action name. A bad log, an unknown scene or a `--tick` past its end exits with code 2.
+Each line is a count of ticks followed by one Tick Input. `moveX`/`moveY` are in [-127, 127] (positive is right and down), the pointer is in world framebuffer cells, actions are `-` or any of `press`, `release`, `held`, `confirm`, `cast` joined by `+`, and `aim` is the Aim in [0, 4095], 1/4096 of a turn from straight up, clockwise (1024 is east). `cast` is held, not an edge: the Wand casts on every tick it is ready. `render` and `replay` draw the Reticle 56 Cells along the Aim; the pointer columns matter only to the interface, such as the Pause Menu. Version 1 logs (`input-log 1`, no aim column) still read, aiming straight up. Pause never reaches a tick, so it has no action name. A bad log, an unknown scene or a `--tick` past its end exits with code 2.
 
 `render` and `replay` draw Sprites from the atlas built in memory from the Art Scripts (the same pixels `bake` writes), so they never depend on a stale bake.
 
@@ -78,7 +79,7 @@ Each line is a count of ticks followed by one Tick Input. `moveX`/`moveY` are in
 
 - `stress` (default): `StressScene` from Core, the test Room with water, sand, oil and fire scattered over it every tick, so the Material Layer keeps simulating everywhere, 12 explosions flaring and fading and 150 lights drifting round the Wizard, who walks a square by itself.
 - `stress-heavy`: the same with 40 explosions and 400 lights, the lighting's worst case. It is past the budget by design, so its timings are information only.
-- `room`: the `room` scene as the shell plays it, the Wizard walking a square, frames drawn as the shell presents them.
+- `room`: the `room` scene as the shell plays it, the Wizard walking a square and casting its starting Wand all the while as the Aim sweeps round, frames drawn as the shell presents them.
 
 After `--warmup` untimed ticks (default 120, when the scattered Materials have spread) it times `--ticks` ticks (default 600), each one tick of simulation, one world render of the new tick, then one of a display frame between ticks (reusing the shaded Cells). It prints the load (lights queued, awake chunks), the mean, p95 and max milliseconds of each, and what one tick costs at 144 Hz: the p95 simulation, one p95 render of the new tick and 1.4 p95 renders between ticks (2.4 frames per tick). It exits 0 within budget and 1 over it: that tick above 16.67 ms, or the p95 render of a new tick above 2.5 ms. `--workers` sets the chunk worker threads, which also draw the world in bands (default `MaterialLayerOptions.PlayWorkers`, 4, as the game plays); `--out` writes the last frame; `--lighting` sets the lighting quality, so the lighting's share of a render is the difference against `off`. CI runs it as information only, since runner speed varies. Enemy and Projectile loads join the bench with the MVP.
 
