@@ -24,6 +24,9 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
 
     public int DuckMs { get; init; }
 
+    /// <summary>The cooldown counts from the last raise, not the last start: a cue raised on and on plays once, until it stops for the cooldown.</summary>
+    public bool Sustained { get; init; }
+
     /// <summary>The random pitch spread of each play, in cents either way.</summary>
     public int PitchCents { get; init; } = 35;
 
@@ -44,8 +47,8 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
         SoundCue.MenuMove => new(Bus.Ui, 3, 2, 30) { PitchCents = 15 },
         SoundCue.Steam or SoundCue.Shatter or SoundCue.Glaze => new(Bus.Sfx, 1, 2, 120) { Positional = true },
 
-        // Fire spreading raises it nearly every tick; the Crackle Ambience carries a fire that goes on.
-        SoundCue.Ignite => new(Bus.Sfx, 1, 2, 400) { Positional = true, MergeDb = 0.5f },
+        // Fire spreading raises it nearly every tick: it marks a fire catching, and the Crackle Ambience carries a fire that goes on.
+        SoundCue.Ignite => new(Bus.Sfx, 1, 2, 400) { Positional = true, MergeDb = 0.5f, Sustained = true },
         SoundCue.FootstepSoft or SoundCue.FootstepHard or SoundCue.FootstepWet => new(Bus.Sfx, 0, 2, 100) { PitchCents = 60 },
         SoundCue.SpellFound => new(Bus.Sfx, 3, 1, 120) { DuckDb = 3, DuckMs = 300, PitchCents = 0 },
         SoundCue.Refused => new(Bus.Ui, 3, 1, 150) { PitchCents = 10 },

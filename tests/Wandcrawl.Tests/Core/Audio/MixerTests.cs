@@ -41,6 +41,23 @@ public class MixerTests
     }
 
     [Fact]
+    public void Fire_spreading_on_and_on_ignites_once_until_it_stops_for_the_cooldown()
+    {
+        // Long takes, so a new start would still overlap the first and be counted.
+        var mixer = new Mixer(Bank(seconds: 4), 1);
+        for (var tick = 0; tick < 180; tick++)
+        {
+            mixer.Play(new CueEvent(SoundCue.Ignite, 0, 0, 1));
+            Mix(mixer, 1 / 60.0);
+        }
+
+        Assert.Equal(1, mixer.Started(SoundCue.Ignite));
+        Mix(mixer, CueMix.For(SoundCue.Ignite).CooldownMs / 1000.0);
+        mixer.Play(new CueEvent(SoundCue.Ignite, 0, 0, 1));
+        Assert.Equal(2, mixer.Started(SoundCue.Ignite));
+    }
+
+    [Fact]
     public void A_burst_raised_many_times_plays_louder_than_one_raise()
     {
         var once = new Mixer(Bank(), 1);
