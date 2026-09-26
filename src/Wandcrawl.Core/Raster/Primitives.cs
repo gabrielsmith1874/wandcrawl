@@ -49,26 +49,6 @@ public static class Primitives
         }
     }
 
-    /// <summary>
-    /// The pixels from <paramref name="inner"/> to <paramref name="outer"/> Cells from (<paramref name="cx"/>,
-    /// <paramref name="cy"/>), both included, blended in with <paramref name="alpha"/> (256 replaces).
-    /// </summary>
-    public static void Ring(this Framebuffer target, int cx, int cy, int inner, int outer, Rgba32 color, int alpha = 256)
-    {
-        var (near, far) = (inner <= 0 ? -1 : (inner * inner) - inner, (outer * outer) + outer);
-        for (var dy = -outer; dy <= outer; dy++)
-        {
-            for (var dx = -outer; dx <= outer; dx++)
-            {
-                var d = (dx * dx) + (dy * dy);
-                if (d > near && d <= far)
-                {
-                    target.Blend(cx + dx, cy + dy, color, alpha);
-                }
-            }
-        }
-    }
-
     /// <summary>Whether offset (<paramref name="dx"/>, <paramref name="dy"/>) from the center lies inside a <see cref="Disc"/> of <paramref name="radius"/>.</summary>
     public static bool InDisc(int dx, int dy, int radius) => Math.Abs(dy) <= radius && Math.Abs(dx) <= HalfWidth(radius, dy);
 
@@ -113,33 +93,6 @@ public static class Primitives
         {
             ref var pixel = ref target[x, y];
             pixel = AddScaled(pixel, color, amount);
-        }
-    }
-
-    /// <summary>
-    /// Adds a glow centered on (<paramref name="cx"/>, <paramref name="cy"/>): each pixel gains
-    /// <paramref name="color"/> times its mask step, scaled by <paramref name="strength"/>/256.
-    /// </summary>
-    public static void AddGlow(this Framebuffer target, GlowMask mask, int cx, int cy, Rgba32 color, int strength = 256)
-    {
-        var left = cx - mask.RadiusX;
-        var top = cy - mask.RadiusY;
-        var x0 = Math.Max(0, -left);
-        var y0 = Math.Max(0, -top);
-        var x1 = Math.Min(mask.Width, target.Width - left);
-        var y1 = Math.Min(mask.Height, target.Height - top);
-        for (var my = y0; my < y1; my++)
-        {
-            var row = target.Row(top + my);
-            for (var mx = x0; mx < x1; mx++)
-            {
-                var step = mask[mx, my];
-                if (step > 0)
-                {
-                    ref var pixel = ref row[left + mx];
-                    pixel = AddScaled(pixel, color, step * strength / GlowMask.Steps);
-                }
-            }
         }
     }
 
