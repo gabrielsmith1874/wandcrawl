@@ -237,7 +237,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _advanced = false;
             _over = Math.Min(_over + 1, GameOverTicks);
-            RestartRequested = _over >= GameOverTicks && (input.Has(InputActions.Confirm) || input.Has(InputActions.PointerPressed));
+            // A confirm that comes with a dodge is Space, mashed to roll in the fight just lost: only Enter, pad A or a click restarts.
+            RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
             _ticks++;
             _feel.Step(_ticks, input, false);
             return;

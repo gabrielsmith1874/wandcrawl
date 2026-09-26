@@ -129,6 +129,23 @@ public class EncounterTests
     }
 
     [Fact]
+    public void Space_mashed_to_dodge_does_not_restart_from_the_game_over_screen_but_enter_does()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        host.Step();
+        scene.World.Get<Health>(Wizard(scene.World)).Points = 0;
+        host.Step();
+        host.Run(FloorScene.GameOverTicks);
+
+        // Space sends both a confirm and a dodge.
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm | InputActions.Dodge));
+        Assert.False(scene.RestartRequested);
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
+        Assert.True(scene.RestartRequested);
+    }
+
+    [Fact]
     public void The_session_starts_the_next_run_on_a_new_seed_when_the_scene_asks()
     {
         using var session = new PlaySession(new MemorySettingsStore(), new Settings(), FloorScene.Name, 7, Content.Base);
