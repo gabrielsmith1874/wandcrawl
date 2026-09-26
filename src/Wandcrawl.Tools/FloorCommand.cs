@@ -22,10 +22,11 @@ namespace Wandcrawl.Tools;
 /// <c>--edit</c> presses the edit input on arrival and steps the highlight to that place.
 /// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
 /// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
+/// <c>--log</c> writes the Input Log of the whole run, for <c>replay</c>.
 /// </summary>
-public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, IReadOnlyList<string>? Deck = null, int Edit = -1, bool Fight = false)
+public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, IReadOnlyList<string>? Deck = null, int Edit = -1, bool Fight = false, string? Log = null)
 {
-    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>]] [--scale <k>]";
+    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>] [--log <file>]] [--scale <k>]";
 
     // Ticks the Wand Editing Screen shows before the frame is written.
     private const int EditTicks = 10;
@@ -37,7 +38,17 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
     public static FloorCommand Parse(IReadOnlyList<string> args)
     {
-        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "mode", "deck", "edit");
+        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "mode", "deck", "edit", "log");
+        if (cli.Optional("log") is not null && cli.Optional("deck") is not null)
+        {
+            throw new UsageException("'--log' cannot be used with '--deck': an Input Log replays the starting Deck.");
+        }
+
+        if (cli.Optional("log") is not null && cli.Optional("room") is null)
+        {
+            throw new UsageException("'--log' needs '--room': the Floor overview plays nothing to log.");
+        }
+
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
@@ -52,7 +63,8 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
                 "walk" => false,
                 "fight" => true,
                 var mode => throw new UsageException($"Unknown mode '{mode}'. Known modes: walk, fight."),
-            });
+            },
+            cli.Optional("log"));
     }
 
     public void Run(TextWriter log)
@@ -136,6 +148,13 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         Write(frame, Out, log);
+        if (Log is not null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(Log))!);
+            using var writer = new StreamWriter(Log);
+            new InputLog(FloorScene.Name, Seed, host.Inputs).Write(writer);
+            log.WriteLine($"wrote {Log}");
+        }
     }
 
     /// <summary>Whether the Wizard stands in a Room whose Doors are locked, which a walk that does not fight never leaves.</summary>

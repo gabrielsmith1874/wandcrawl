@@ -55,7 +55,7 @@ public sealed class Floor : IStateHashed
     /// <summary>The Room the Wizard stands in, walls and Door gaps included; -1 in a Passage.</summary>
     public int Current { get; private set; } = -1;
 
-    /// <summary>Whether the Wizard has gone down the exit stairs.</summary>
+    /// <summary>Whether the Wizard has gone down the exit stairs, which work only once the exit Room is not guarded.</summary>
     public bool Reached { get; private set; }
 
     public DoorState DoorAt(int door) => _doors[door];
@@ -96,7 +96,8 @@ public sealed class Floor : IStateHashed
                 }
             }
 
-            Reached |= Current == Plan.Exit && Plan.ShapeOf(Current).Landing.Contains(x, y);
+            // The stairs of a guarded exit, a Boss Room, lead nowhere until its Boss is slain.
+            Reached |= Current == Plan.Exit && !_guarded[Current] && Plan.ShapeOf(Current).Landing.Contains(x, y);
         }
 
         for (var i = 0; i < _doors.Length; i++)

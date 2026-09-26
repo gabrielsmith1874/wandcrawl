@@ -200,7 +200,10 @@ One level of the dungeon: a set of Rooms joined by Passages, laid out from a see
 _Avoid_: Chamber
 
 **Exit Stairs**:
-The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins.
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins. In a Boss Room they lead nowhere until the Boss has fallen.
+
+**Boss Room**:
+The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -222,6 +225,17 @@ An Entity that fights the Wizard in a Room, of one Enemy Kind. It spawns when it
 One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots.
 _Avoid_: Enemy type, monster class
 
+**Boss**:
+An Enemy Kind that guards the exit Room of one Floor alone, far stronger than the enemies of the Encounters, with its name and Health shown at the top of the screen while it fights. It is never rolled into an Encounter.
+_Avoid_: Miniboss, elite
+
+**Brood Mother**:
+The Boss of Floor 1: a bloated brood-spider that takes turns at bursting rings of Shots, summoning its Adds and lobbing oil.
+
+**Add**:
+An enemy a Boss summons during its fight, rising behind the spawn Telegraph. A Boss's Adds die with it.
+_Avoid_: Minion
+
 **Encounter**:
 The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
 
@@ -237,11 +251,14 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, a Boss rearing with the spokes of the ring of Shots it will burst, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
 _Avoid_: Bullet, enemy projectile
+
+**Lob**:
+A glob of a Material an enemy throws in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
 
 **Burning**:
 Said of the Wizard or an enemy that fire has set alight: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
@@ -326,7 +343,7 @@ The background sound of where the Wizard stands, such as water dripping in a dam
 _Avoid_: Room tone, ambient track
 
 **Intensity**:
-How thick a fight is, 0 to 100: higher with every enemy left and with the Wizard low on Hearts. It fades the combat pulse and the surge in, and is 0 outside a fight.
+How thick a fight is, 0 to 100: higher with every enemy left and with the Wizard low on Hearts, and full against a Boss. It fades the combat pulse and the surge in, and is 0 outside a fight.
 _Avoid_: Threat level, combat level
 
 **Voice**:
