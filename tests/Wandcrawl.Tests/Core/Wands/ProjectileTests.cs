@@ -134,7 +134,7 @@ public class ProjectileTests
     }
 
     [Fact]
-    public void A_projectile_hits_a_training_dummy_for_its_damage()
+    public void A_projectile_hits_a_training_dummy_for_its_damage_and_its_impact_says_so()
     {
         using var range = new Range();
         var dummy = range.Dummy(20, 2);
@@ -146,7 +146,8 @@ public class ProjectileTests
         var d = range.World.Get<Dummy>(dummy);
         Assert.Equal(13, d.Taken);
         Assert.Equal(13, d.Shown);
-        Assert.Equal(ImpactKind.Dummy, Assert.Single(range.Impacts).Kind);
+        var impact = Assert.Single(range.Impacts);
+        Assert.Equal((ImpactKind.Dummy, 13), (impact.Kind, impact.Damage));
     }
 
     [Fact]

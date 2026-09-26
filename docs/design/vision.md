@@ -216,6 +216,18 @@ Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay
 - Decided for Wandcrawl: when the Wizard's Health runs out the world holds still under the Game Over screen, which names the Floor reached and the enemies slain; after 60 ticks a confirm or a pointer press starts the next run on the next seed, as the Pause Menu's Restart does.
 - Decided for Wandcrawl: an Encounter holds at most 8 enemies, the enemy count the performance budget is set for. `bench --scene floor` fights its way to the exit with a `FloorPilot`, which aims at the nearest enemy, casts and holds the Room's clear middle, and reports the most enemies, Projectiles and Shots at once; the same pilot proves in the tests that a fresh run on seeds 1 to 3 reaches the exit of Floor 1.
 
+## Feel
+
+Pillar 2 in practice. Everything here but the Hitstop and the slow motion is presentation: never hashed, never read by a system (ADR 0007).
+
+- Decided for Wandcrawl: a Hitstop (ADR 0006) of 3 ticks when an enemy is slain and 6 when a blow knocks the Wizard; Burning's hurts hold nothing. Clearing a Room slows time to 30% and climbs back to full over 30 ticks.
+- Decided for Wandcrawl: while the cast input is held the view leans up to 14 Cells along the Aim, easing in and out, over the camera of Rooms and Floors; without it the camera settles exactly as decided there.
+- Decided for Wandcrawl: the screen shakes by trauma (the Settings' shake scales it; 0 turns it off): a little on a hit of an enemy or a Training Dummy, more on a kill, most when the Wizard is hurt; every cast kicks the view a Cell against the Aim. The shake never moves the point the mouse's Aim is measured from.
+- Decided for Wandcrawl: a cast throws the Wizard back a Cell from the Aim for 3 ticks and flares its held focus with a star and a Light Flash; Projectiles trail light over about three ticks of their flight; a hit throws sparks, more off a body than a wall.
+- Decided for Wandcrawl: a hit squashes an enemy wide and low as it flashes white. Each hit on an enemy shows its damage rising from it, merged with hits within 10 Cells and 12 ticks, gold at 10 or more.
+- Decided for Wandcrawl: the Reticle answers the Wand: its four ticks jump out at each cast, are gold while the Cast Delay holds and red while the Wand recharges, with a red ring filling as it recharges; a cross marks a hit, red on a kill. A hurt reddens the edge of the view.
+- Decided for Wandcrawl: with Flashes off in the Settings there is no muzzle flash, no Light Flash of hits or slain enemies, no white hit flash and no red edge; hits still squash.
+
 ## Materials
 
 The Material Layer, its Cells and its Reactions come from the engine unchanged: fire spreads over what burns, water puts fire out into steam, oil burns and floats on water. A Room's Materials are part of the fight: a Spell's fire lights an oil pool, and water between the Wizard and a fire holds it back.
