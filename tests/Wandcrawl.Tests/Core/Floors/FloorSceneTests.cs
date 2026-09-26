@@ -23,10 +23,13 @@ public class FloorSceneTests
         Assert.True(plan.ShapeOf(plan.Start).Inside.Contains(at.CellX, at.CellY));
     }
 
-    [Fact]
-    public void Walking_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room()
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    public void Walking_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room(ulong seed)
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(seed, Content.Base));
         var scene = (FloorScene)host.Scene;
         var first = scene.Floor.Plan;
         var route = FloorRoute.Between(first, first.Start, first.Exit);
