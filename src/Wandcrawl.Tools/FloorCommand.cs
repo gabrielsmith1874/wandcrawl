@@ -14,7 +14,7 @@ namespace Wandcrawl.Tools;
 /// Looks at a Floor. Without <c>--room</c> it writes the overview of Floor <c>--depth</c> of the seed's
 /// run, every Cell as generated. With <c>--room</c> it plays the <c>floor</c> scene, walking the Wizard
 /// from the start Room by the Doors to that Room of the first Floor (down the stairs, for the exit Room,
-/// to the Floor Cleared screen), and writes the lit frame on arrival;
+/// to the Floor Cleared screen), and writes the lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
 /// <c>--guard</c> marks a Room as holding enemies, so its Doors lock once the Wizard is inside.
 /// </summary>
@@ -24,6 +24,8 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
     // A walk that has not arrived by then is stuck.
     private const int MostTicks = 60 * 60 * 10;
+
+    private const int ArrivalTicks = 30;
 
     public static FloorCommand Parse(IReadOnlyList<string> args)
     {
@@ -77,13 +79,14 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             }
         }
 
-        // Down the exit stairs: show the Floor Cleared screen a moment in.
-        if (scene.Cleared > 0)
+        // Stand a moment, drawing each tick as the game does, so the Light Field rebakes what changed
+        // since the last frame (a few Chunks a tick); down the exit stairs, the Floor Cleared screen shows.
+        for (var i = 0; i < ArrivalTicks; i++)
         {
-            host.Run(30);
+            host.Step();
+            host.Render(frame);
         }
 
-        host.Render(frame);
         Write(frame, Out, log);
     }
 
