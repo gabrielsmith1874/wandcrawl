@@ -53,7 +53,7 @@ public sealed record RoomShape(int Index, Box Bounds, Box Inside, IReadOnlyList<
 /// open and cuts the exit stairs in the exit Room; a kind fills the Inside, keeping the lanes from the
 /// middle to every Door and the middle itself clear: dry, and free of anything a walker cannot cross.
 /// </summary>
-public abstract class RoomScript : StructureScript
+public abstract partial class RoomScript : StructureScript
 {
     private readonly Box[] _lanes;
 

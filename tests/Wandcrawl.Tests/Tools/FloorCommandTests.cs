@@ -1,3 +1,5 @@
+using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Mods;
 using Wandcrawl.Tools;
 
 namespace Wandcrawl.Tests.Tools;
@@ -29,5 +31,24 @@ public class FloorCommandTests
 
         var error = Assert.Throws<UsageException>(() => command.Run(TextWriter.Null));
         Assert.Contains("no-such-spell", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_walk_on_a_deeper_floor_fights_down_to_it_first()
+    {
+        var start = new FloorChunks(1, Content.Base).Plan(2).Start;
+        var png = Path.Combine(Path.GetTempPath(), $"wandcrawl-floor-depth-{Environment.ProcessId}.png");
+        var log = new StringWriter();
+        try
+        {
+            FloorCommand.Parse(["--seed", "1", "--out", png, "--depth", "2", "--room", $"{start}", "--mode", "fight"]).Run(log);
+
+            Assert.True(File.Exists(png));
+            Assert.Contains($"reached Room {start} of Floor 2", log.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(png);
+        }
     }
 }

@@ -51,6 +51,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
     private readonly FeelView _feel;
     private readonly WandHud _hud;
     private readonly UiArt _ui;
+    private readonly Effects _effects;
     private long _ticks;
 
     // Presentation only: whether the last tick moved the world.
@@ -98,7 +99,8 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
-        _wandView = new WandView(atlas, content.Spells);
+        _effects = new Effects(seed);
+        _wandView = new WandView(atlas, content.Spells, _effects);
         _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
     }
@@ -126,6 +128,9 @@ public sealed class RoomScene : IPlayScene, IDisposable
     /// <summary>Lights queued for the last frame drawn.</summary>
     public int Lights => _renderer.Lights.LastCount;
 
+    /// <summary>The VFX drawn over the Room.</summary>
+    internal Effects Effects => _effects;
+
     public void Step(long tick, in TickInput input)
     {
         _motion.Capture(_run.World);
@@ -133,7 +138,8 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _run.Step(_ticks++, input);
         _layer.Step();
         _advanced = true;
-        _wandView.Record(_projectiles.Impacts, _ticks);
+        _effects.Step();
+        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(WizardPosition, _run.World.Get<Wizard>(_wizard).FacingLeft), input.Aim, _ticks, Settings.Flashes);
         _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         RaiseCues(before);
     }
@@ -252,11 +258,16 @@ public sealed class RoomScene : IPlayScene, IDisposable
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
         _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
-        _wandView.Queue(_renderer, world, _motion, blend, _ticks, Settings.Flashes);
+        _wandView.Queue(_renderer, world, _motion, blend);
 
         // The lantern is cast from the Wizard's feet, so what stands round it throws shadows, seen from where the latest tick stood it.
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
+
+        if (Settings.Flashes)
+        {
+            _effects.QueueLights(_renderer.Lights, blend);
+        }
 
         lights?.Invoke(_renderer.Lights);
         _renderer.Weather = Motes;
@@ -264,7 +275,8 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
-        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, world, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
+        _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
+        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, world, _motion, blend, Settings.Flashes);
     }
 
     /// <summary>The damage shown over the Training Dummies, the Reticle at the pointer and the Wand's corner, over the drawn world.</summary>

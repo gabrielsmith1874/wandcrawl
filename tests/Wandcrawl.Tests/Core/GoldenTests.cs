@@ -37,6 +37,7 @@ public class GoldenTests
     [InlineData(RoomScene.Name, 1UL, 120)]
     [InlineData(CryptScene.Name, 1UL, 120)]
     [InlineData(FloorScene.Name, 1UL, 120)]
+    [InlineData(EffectsScene.Name, 1UL, 132)]
     public void World_render_matches_golden(string scene, ulong seed, int ticks)
     {
         using var host = new SimulationHost(Content.Base.CreateScene(scene, seed, TestArt.Atlas));

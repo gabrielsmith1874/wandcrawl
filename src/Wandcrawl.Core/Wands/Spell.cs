@@ -79,4 +79,7 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 
     /// <summary>The Sound Cue its Projectile raises where it bounces or meets something.</summary>
     public SoundCue Impact { get; init; } = SoundCue.Impact;
+
+    /// <summary>How its Projectile glows, trails and hits: presentation only.</summary>
+    public Rendering.SpellEffect Effect { get; init; } = Rendering.SpellEffect.Default;
 }

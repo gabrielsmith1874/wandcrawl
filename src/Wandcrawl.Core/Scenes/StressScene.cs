@@ -39,8 +39,9 @@ public sealed class StressScene : IScene, IDisposable
     private const int SideTicks = 150;
     private const int ScatterPerTick = 48;
 
-    // An explosion's life in ticks, its light's reach and peak (past full, so the tone curve shows its flare).
+    // An explosion's life in ticks, its light's reach and peak (past full, so the tone curve shows its flare), and the reach of its blast.
     private const int ExplosionTicks = 40;
+    private const int BlastRadius = 26;
     private const int ExplosionRadius = 56;
     private const int ExplosionPeak = 720;
     private const long ExplosionLife = ExplosionTicks * Motion.Full;
@@ -57,7 +58,6 @@ public sealed class StressScene : IScene, IDisposable
 
     private readonly RoomScene _room;
     private readonly Rng _scatter;
-    private readonly GlowMask[] _fireballs = [.. Enumerable.Range(1, 12).Select(r => new GlowMask(r, r))];
 
     // Where each explosion went off, and in which of its rounds, so it stays put for its life as the Wizard walks on.
     private readonly (int X, int Y, long Round)[] _blasts;
@@ -92,6 +92,7 @@ public sealed class StressScene : IScene, IDisposable
         var (mx, my) = Path[(int)(tick / SideTicks % Path.Length)];
         _room.Step(tick, new TickInput(mx, my, 0, 0, InputActions.None));
         Scatter();
+        Detonate();
     }
 
     public void Render(Framebuffer target) => Render(target, Motion.Full);
@@ -117,19 +118,6 @@ public sealed class StressScene : IScene, IDisposable
                 lights.AddShadowed(x, y, ExplosionRadius, LightFlash.Color(age, ExplosionLife, Fireball), LightFlash.Strength(age, ExplosionLife, ExplosionPeak));
             }
         });
-
-        var camera = _room.View;
-        for (var i = 0; i < Load.Explosions; i++)
-        {
-            // The fireball itself glows over the lit frame, shrinking as it cools, inside a fading ring of smoke and flame.
-            var (x, y, age) = Explosion(i, now, wizard);
-            var (sx, sy) = (camera.ScreenX(x), camera.ScreenY(y));
-            var fade = (int)(256 - (age * 256 / ExplosionLife));
-            var color = LightFlash.Color(age, ExplosionLife, Fireball);
-            target.AddGlow(_fireballs[(int)Math.Clamp(12 - (age * 10 / ExplosionLife), 1, _fireballs.Length) - 1], sx, sy, LightColors.Dimmed(color, 200), (fade / 2) + 60);
-            var reach = (int)(4 + (age * 26 / ExplosionLife));
-            target.Ring(sx, sy, reach - 2, reach, color, fade / 2);
-        }
     }
 
     public void HashState(StateHasher hasher)
@@ -162,6 +150,22 @@ public sealed class StressScene : IScene, IDisposable
         }
 
         return (blast.X, blast.Y, shifted % ExplosionLife);
+    }
+
+    /// <summary>Sets off each explosion whose new round began on the tick just stepped, as a blast of the Room's VFX; its light is queued with the rest in <see cref="Render(Framebuffer, int)"/>.</summary>
+    private void Detonate()
+    {
+        var now = _room.Layer.Tick * Motion.Full;
+        var wizard = _room.WizardPosition;
+        for (var i = 0; i < Load.Explosions; i++)
+        {
+            var shifted = now + (i * ExplosionLife / Load.Explosions);
+            if (shifted / ExplosionLife != (shifted - Motion.Full) / ExplosionLife)
+            {
+                var (x, y, _) = Explosion(i, now, wizard);
+                _room.Effects.Blast(EffectLook.Fire, x, y, BlastRadius / 3, BlastRadius, peak: 0);
+            }
+        }
     }
 
     /// <summary>Scatters Materials on random Cells of the Room's floor, waking every chunk under it.</summary>

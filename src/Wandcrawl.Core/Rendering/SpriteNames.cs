@@ -79,6 +79,67 @@ public static class SpriteNames
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
     public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter"];
 
+    /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
+    public const int FlameFrames = 2;
+
+    /// <summary>A cloth banner hanging on a Room's north wall.</summary>
+    public const string Banner = "banner";
+
+    public const string Urn = "urn";
+
+    /// <summary>A stone coffin lying in a crypt, seen from above.</summary>
+    public const string Coffin = "coffin";
+
+    public const string Barrel = "barrel";
+
+    /// <summary>Two crates stacked.</summary>
+    public const string Crates = "crates";
+
+    /// <summary>A spire of rock standing up from a cave's floor.</summary>
+    public const string Stalagmite = "stalagmite";
+
+    /// <summary>A cluster of pale mushrooms whose caps glow.</summary>
+    public const string Mushrooms = "mushrooms";
+
+    /// <summary>Reeds growing at the rim of a pool.</summary>
+    public const string Reeds = "reeds";
+
+    /// <summary>Flat on the ground: a skull and bones.</summary>
+    public const string Bones = "bones";
+
+    /// <summary>Flat on the ground: a crack running through the paving.</summary>
+    public const string Crack = "crack";
+
+    /// <summary>Flat on the ground: a worn rug.</summary>
+    public const string Rug = "rug";
+
+    /// <summary>Flat on the ground: loose pebbles.</summary>
+    public const string Pebbles = "pebbles";
+
+    /// <summary>A cobweb spun across a Room's top-left corner; the top-right one is it mirrored.</summary>
+    public const string Cobweb = "cobweb";
+
+    /// <summary>A shut Door's iron gate seen from above, across a doorway in a north or south wall.</summary>
+    public const string DoorAcross = "door-across";
+
+    /// <summary>A shut Door's iron gate seen from above, along a doorway in an east or west wall.</summary>
+    public const string DoorAlong = "door-along";
+
+    /// <summary>The red sigil that seals a locked Door.</summary>
+    public const string DoorSeal = "door-seal";
+
+    /// <summary>Minimap marks: the exit stairs, a Spell waiting on a Pedestal, a Room still guarded, and the Wizard.</summary>
+    public const string MapStairs = "map-stairs";
+
+    public const string MapSpell = "map-spell";
+
+    public const string MapFoe = "map-foe";
+
+    public const string MapWizard = "map-wizard";
+
+    /// <summary>The gem at the head of the Wand's Mana bar.</summary>
+    public const string ManaGem = "mana-gem";
+
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
     public static IReadOnlyList<string> All { get; } = BuildAll();
 
@@ -115,6 +176,12 @@ public static class SpriteNames
     public static string SpellIcon(string spell) => "spell-" + spell;
 
     public static string BrazierLit(int frame) => string.Create(CultureInfo.InvariantCulture, $"brazier-lit-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of a torch burning in its bracket on a Room's north wall.</summary>
+    public static string Torch(int frame) => string.Create(CultureInfo.InvariantCulture, $"torch-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of a cluster of candles burning on the floor.</summary>
+    public static string Candles(int frame) => string.Create(CultureInfo.InvariantCulture, $"candles-{frame}");
 
     /// <summary>
     /// The nearest of the <see cref="ProjectileDirections"/> to a velocity: 0 is east, 2 south, 4 west, 6
@@ -213,6 +280,15 @@ public static class SpriteNames
         names.AddRange([Reticle, Dummy, DummyHit]);
         names.Add(Pedestal);
         names.AddRange([Spit, SpawnSigil, HeartFull, HeartHalf, HeartEmpty]);
+        for (var f = 0; f < FlameFrames; f++)
+        {
+            names.Add(Torch(f));
+            names.Add(Candles(f));
+        }
+
+        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, Bones, Crack, Rug, Pebbles, Cobweb]);
+        names.AddRange([DoorAcross, DoorAlong, DoorSeal]);
+        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
         return names;
     }
 }

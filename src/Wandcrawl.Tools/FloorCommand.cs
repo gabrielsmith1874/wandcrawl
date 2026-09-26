@@ -14,8 +14,9 @@ namespace Wandcrawl.Tools;
 /// <summary>
 /// Looks at a Floor. Without <c>--room</c> it writes the overview of Floor <c>--depth</c> of the seed's
 /// run, every Cell as generated. With <c>--room</c> it plays the <c>floor</c> scene, walking the Wizard
-/// from the start Room by the Doors to that Room of the first Floor (down the stairs, for the exit Room,
-/// to the Floor Cleared screen), and writes the lit frame half a second after arrival;
+/// from the start Room by the Doors to that Room of Floor <c>--depth</c> (a <see cref="FloorPilot"/> first
+/// fights down to it; down the stairs, for the exit Room, to the Floor Cleared screen), and writes the
+/// lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
 /// <c>--deck</c> gives the Wand those Spells (keys, comma-separated) in place of the starting Deck;
 /// <c>--edit</c> presses the edit input on arrival and steps the highlight to that place.
@@ -75,6 +76,17 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
         using var host = new SimulationHost(made);
         var scene = (FloorScene)host.Scene;
+        var down = new FloorPilot();
+        while ((scene.Floor.Depth < Depth || scene.Cleared > 0) && !scene.Over)
+        {
+            if (host.Tick >= MostTicks * Depth)
+            {
+                throw new InvalidOperationException($"The fight down to Floor {Depth} stuck on Floor {scene.Floor.Depth} at {scene.WizardPosition}.");
+            }
+
+            host.Step(down.Next(scene.Floor, scene.World, scene.WizardPosition));
+        }
+
         var plan = scene.Floor.Plan;
         if (Room >= plan.Rooms.Count)
         {
@@ -86,7 +98,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         var frame = Framebuffer.CreateWorld();
         while ((Fight ? !pilot.Done : !route.Done || Locked(scene.Floor)) && scene.Cleared == 0 && !scene.Over)
         {
-            if (host.Tick >= MostTicks)
+            if (host.Tick >= MostTicks * Depth)
             {
                 throw new InvalidOperationException($"The walk to Room {Room} stuck at {scene.WizardPosition}.");
             }
@@ -98,6 +110,8 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
                 Write(frame, Path.ChangeExtension(Out, null) + string.Create(CultureInfo.InvariantCulture, $"-{host.Tick:D5}.png"), log);
             }
         }
+
+        log.WriteLine($"reached Room {Room} of Floor {scene.Floor.Depth}");
 
         // Stand a moment, drawing each tick as the game does, so the Light Field rebakes what changed
         // since the last frame (a few Chunks a tick); down the exit stairs, the Floor Cleared screen
