@@ -15,9 +15,11 @@ public static class Synthesizer
     /// <summary>The loudest sample of any baked sound, -1 dBFS.</summary>
     public const double Ceiling = 0.891;
 
+    /// <summary>Where a sound whose peak would pass <see cref="Ceiling"/> starts to bend softly under it.</summary>
+    public const double Knee = 0.6 * Ceiling;
+
     // Pitch, cutoff, modulation and wobbles are recomputed every this many samples.
     private const int ControlRate = 16;
-    private const double Knee = 0.6 * Ceiling;
     private const double FadeSeconds = 0.005;
 
     public static float[] Render(Sound sound, Rng rng)

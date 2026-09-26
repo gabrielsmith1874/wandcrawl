@@ -28,7 +28,7 @@ public class FightMixTests
     }
 
     [Fact]
-    public void A_scripted_fight_keeps_the_cast_sparse_and_every_cue_to_a_few_a_second()
+    public void A_scripted_fight_keeps_the_cast_sparse_and_every_cue_to_a_few_a_second_on_average()
     {
         var fight = Heard.Value;
         double Rate(SoundCue cue) => fight.FightStarts[(int)cue] / fight.FightSeconds;
@@ -42,6 +42,18 @@ public class FightMixTests
     }
 
     [Fact]
+    public void In_any_one_second_no_cue_starts_more_often_than_its_cooldown_allows_and_all_of_them_at_most_40_times()
+    {
+        var fight = Heard.Value;
+
+        // A second can hold one start more than its length over the cooldown, at each end.
+        Assert.All(Enum.GetValues<SoundCue>(), cue => Assert.True(
+            fight.PeakSecond[(int)cue] <= (1000 / CueMix.For(cue).CooldownMs) + 1,
+            $"{cue} started {fight.PeakSecond[(int)cue]} times in one second."));
+        Assert.True(fight.PeakSecondAll <= 40, $"{fight.PeakSecondAll} sounds started in one second.");
+    }
+
+    [Fact]
     public void The_music_rises_with_the_fight()
     {
         var fight = Heard.Value;
@@ -52,11 +64,15 @@ public class FightMixTests
 
     private sealed class Fight
     {
-        public int[] Raised { get; } = new int[Enum.GetValues<SoundCue>().Length];
 
         public int[] Started { get; } = new int[Enum.GetValues<SoundCue>().Length];
 
         public int[] FightStarts { get; } = new int[Enum.GetValues<SoundCue>().Length];
+
+        /// <summary>The most starts of each cue within any 60 ticks.</summary>
+        public int[] PeakSecond { get; } = new int[Enum.GetValues<SoundCue>().Length];
+
+        public int PeakSecondAll { get; set; }
 
         public int Casts { get; set; }
 
@@ -90,6 +106,8 @@ public class FightMixTests
             var (fightTicks, limited, total) = (0, 0, 0);
             var (fightSum, fightCount, calmSum, calmCount) = (0.0, 0L, 0.0, 0L);
             var startsInFight = 0;
+            var lastSecond = new Queue<int[]>();
+            var inSecond = new int[fight.Started.Length];
             for (var tick = 0; tick < Ticks && !scene.Over; tick++)
             {
                 var wait = scene.Wand.Wait;
@@ -100,7 +118,6 @@ public class FightMixTests
                 var before = Enum.GetValues<SoundCue>().Select(mixer.Started).ToArray();
                 foreach (var e in events)
                 {
-                    fight.Raised[(int)e.Cue]++;
                     mixer.Play(e);
                 }
 
@@ -109,12 +126,19 @@ public class FightMixTests
                 mixer.Mix(frames);
                 var fighting = mood.Combat > 0;
                 fightTicks += fighting ? 1 : 0;
-                foreach (var cue in Enum.GetValues<SoundCue>())
+                var tickStarts = Enum.GetValues<SoundCue>().Select(cue => mixer.Started(cue) - before[(int)cue]).ToArray();
+                lastSecond.Enqueue(tickStarts);
+                var leaving = lastSecond.Count > SimulationHost.TicksPerSecond ? lastSecond.Dequeue() : null;
+                for (var cue = 0; cue < tickStarts.Length; cue++)
                 {
-                    var started = fighting ? mixer.Started(cue) - before[(int)cue] : 0;
-                    fight.FightStarts[(int)cue] += started;
+                    inSecond[cue] += tickStarts[cue] - (leaving?[cue] ?? 0);
+                    fight.PeakSecond[cue] = Math.Max(fight.PeakSecond[cue], inSecond[cue]);
+                    var started = fighting ? tickStarts[cue] : 0;
+                    fight.FightStarts[cue] += started;
                     startsInFight += started;
                 }
+
+                fight.PeakSecondAll = Math.Max(fight.PeakSecondAll, inSecond.Sum());
                 fight.VoicesMax = Math.Max(fight.VoicesMax, mixer.Playing());
                 fight.PulseMax = Math.Max(fight.PulseMax, mixer.StemGain(MusicStem.Pulse));
                 fight.SurgeMax = Math.Max(fight.SurgeMax, mixer.StemGain(MusicStem.Surge));

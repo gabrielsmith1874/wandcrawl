@@ -35,7 +35,7 @@ public static class SoundScripts
             new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 6500, Resonance = 0.8, Attack = 0.02, Hold = 0.1, Decay = 0.35, Gain = 0.4 },
             new Layer { Osc = Osc.Crackle, Pitch = 90, Filter = FilterMode.BandPass, Cutoff = 1500, Decay = 0.4, Gain = 0.3 }),
         SoundCue.Ignite => new(
-            -22,
+            -26,
             new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 400, 0.1), CutoffEnd = 3000, Sweep = 0.07, Resonance = 0.7, Attack = 0.03, Decay = 0.55, Drive = 0.8, Gain = 0.9 },
             new Layer { Osc = Osc.Crackle, Pitch = 240, Filter = FilterMode.BandPass, Cutoff = 3000, Attack = 0.02, Decay = 0.6, Gain = 0.7 },
             new Layer { Pitch = 90, Decay = 0.2, Gain = 0.25 })
@@ -74,7 +74,7 @@ public static class SoundScripts
             Reverb = new(0.1, 0.25),
         },
         SoundCue.FootstepWet => new(
-            -31,
+            -32,
             new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 1200, 0.15), CutoffEnd = 3000, Sweep = 0.04, Resonance = 1.2, Attack = 0.003, Decay = 0.12, Gain = 0.7 },
             new Layer { Pitch = Near(r, 420, 0.1), PitchEnd = 820, Glide = 0.03, Decay = 0.05, Gain = 0.3 },
             new Layer { Osc = Osc.Crackle, Pitch = 400, Filter = FilterMode.BandPass, Cutoff = 3500, Decay = 0.1, Gain = 0.3 }),
@@ -157,7 +157,7 @@ public static class SoundScripts
         },
         // The Doors' own slams carry the stone; the lock is the trap springing, a low clash a semitone apart.
         SoundCue.Lock => new(
-            -24,
+            -23,
             new Layer { Osc = Osc.Saw, Pitch = 73.4, Unison = 3, Detune = 25, Filter = FilterMode.LowPass, Cutoff = 200, CutoffEnd = 1400, Sweep = 0.25, Attack = 0.02, Hold = 0.2, Decay = 0.9, Drive = 0.5, Gain = 0.5 },
             new Layer { Osc = Osc.Saw, Pitch = 77.8, Unison = 2, Detune = 20, Filter = FilterMode.LowPass, Cutoff = 300, CutoffEnd = 1100, Sweep = 0.3, Attack = 0.03, Hold = 0.2, Decay = 0.9, Gain = 0.35 },
             Bell(0, Near(r, D5 / 4 * 1.0595, 0.01), 1.4, 0.3, 1.41, 1.5))
@@ -165,7 +165,7 @@ public static class SoundScripts
             Reverb = new(0.3, 0.7),
         },
         SoundCue.Clear => new(
-            -24,
+            -23,
             Bell(0, D5, 0.9, 0.35, 2, 1),
             Bell(0.08, D5 * 4 / 3, 0.9, 0.3, 2, 1),
             Bell(0.16, D5 * 3 / 2, 1.2, 0.3, 2, 1),

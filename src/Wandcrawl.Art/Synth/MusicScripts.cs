@@ -115,14 +115,14 @@ public static class MusicScripts
             for (var sixteenth = 0; sixteenth < 16; sixteenth++)
             {
                 var at = (bar * Bar) + (sixteenth * Beat / 4);
-                var accent = sixteenth % 4 == 0 ? 0.55 : 0.35;
+                var accent = sixteenth % 4 == 0 ? 0.4 : 0.35;
                 loop.Note(new Layer { Start = at, Osc = Osc.Saw, Pitch = Midi(order[sixteenth % order.Length]), Filter = FilterMode.LowPass, Cutoff = 2400, CutoffEnd = 700, Sweep = 0.05, Resonance = 2, Decay = 0.13, Gain = accent, Pan = sixteenth % 2 == 0 ? -0.35 : 0.35 }, rng);
             }
 
             foreach (var beat in (ReadOnlySpan<int>)[1, 3])
             {
                 var at = (bar * Bar) + (beat * Beat);
-                loop.Note(new Layer { Start = at, Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 1900, Resonance = 0.9, Decay = 0.14, Gain = 0.45, Pan = 0.1 }, rng);
+                loop.Note(new Layer { Start = at, Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 1900, Resonance = 0.9, Decay = 0.14, Gain = 0.35, Pan = 0.1 }, rng);
                 loop.Note(new Layer { Start = at, Osc = Osc.Triangle, Pitch = 190, PitchEnd = 130, Glide = 0.03, Decay = 0.1, Gain = 0.3 }, rng);
             }
         }
@@ -130,7 +130,7 @@ public static class MusicScripts
         for (var sixteenth = 8; sixteenth < 16; sixteenth++)
         {
             var pitch = 180 - (sixteenth * 8);
-            loop.Note(new Layer { Start = (7 * Bar) + (sixteenth * Beat / 4), Pitch = pitch, PitchEnd = pitch * 0.6, Glide = 0.05, Decay = 0.18, Drive = 0.5, Gain = 0.5, Pan = (sixteenth - 12) / 6.0 }, rng);
+            loop.Note(new Layer { Start = (7 * Bar) + (sixteenth * Beat / 4), Pitch = pitch, PitchEnd = pitch * 0.6, Glide = 0.05, Decay = 0.18, Drive = 0.5, Gain = 0.3, Pan = (sixteenth - 12) / 6.0 }, rng);
         }
     }
 
