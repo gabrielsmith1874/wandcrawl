@@ -1,4 +1,5 @@
 using Arch.Core;
+using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Movement;
@@ -46,6 +47,10 @@ internal sealed class FeelView(WandView wand)
     private const int MergeCells = 10;
     private const int MergeTicks = 12;
     private const int DustTicks = 14;
+
+    // Ticks each walk and idle frame of the Wizard shows.
+    private const int WalkTicks = 7;
+    private const int IdleTicks = 36;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
@@ -95,30 +100,59 @@ internal sealed class FeelView(WandView wand)
     }
 
     /// <summary>
-    /// The Wizard's pose in a Dodge Roll: tumbling through its facings every few ticks, and how high it
-    /// hops, in Cells, while in the air.
+    /// Steps with world tick <paramref name="tick"/>, which moved the world: a Dodge Roll starting at
+    /// <paramref name="at"/> puffs dust and raises its sound, a <paramref name="cast"/> kicks the view and
+    /// flares the focus, and the Projectiles' <paramref name="impacts"/> spark and mark.
     /// </summary>
-    public static (WizardFacing Facing, bool Flip, int Lift) Tumble(in Wizard body)
+    public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
     {
-        var t = WizardSystem.RollTicks - body.Roll;
-        var turn = t / 3 % 4;
-        var facing = turn switch { 1 => WizardFacing.Down, 3 => WizardFacing.Up, _ => WizardFacing.Side };
-        var lift = t <= WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks + 1 - t) / 8 : 0;
-        return (facing, turn == 2 ? !body.FacingLeft : body.FacingLeft, lift);
+        Step(tick, input, true);
+        if (body.Roll == WizardSystem.RollTicks - 1)
+        {
+            _dust.Add((at.CellX, at.CellY, _tick));
+            cues.Raise(SoundCue.Roll);
+        }
+
+        if (cast is { Projectiles: [var first, ..] })
+        {
+            (_cast, _castAim, _castGlow) = (_tick, input.Aim, wand.Glow(first.Spell, first.Stats.Trail));
+            _kick = IntMath.Around(0, 0, Kick, input.Aim + (Turns.Whole / 2));
+        }
+
+        Hit(impacts);
     }
 
-    /// <summary>A Dodge Roll starting from ground Cell (<paramref name="x"/>, <paramref name="y"/>) on this tick: a puff of dust.</summary>
-    public void Rolled(int x, int y) => _dust.Add((x, y, _tick));
-
-    /// <summary>A cast along <paramref name="aim"/> on this tick, its focus flaring <paramref name="glow"/>.</summary>
-    public void Cast(int aim, Rgba32 glow)
+    /// <summary>
+    /// How the Wizard is drawn: its Sprite, as an index into its facings' idle then walk frames, whether
+    /// it mirrors, and how high a Dodge Roll hops it, in Cells. It faces the Aim while it casts, the way
+    /// it walks otherwise, and down in a <paramref name="still"/> world; in a Dodge Roll it tumbles
+    /// through its facings every few ticks.
+    /// </summary>
+    public static (int Sprite, bool Flip, int Lift) Pose(in TickInput input, in Wizard body, long ticks, bool still)
     {
-        (_cast, _castAim, _castGlow) = (_tick, aim, glow);
-        _kick = IntMath.Around(0, 0, Kick, aim + (Turns.Whole / 2));
+        const int Frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
+        if (body.Rolling && !still)
+        {
+            var t = WizardSystem.RollTicks - body.Roll;
+            var turn = t / 3 % 4;
+            var tumble = turn switch { 1 => WizardFacing.Down, 3 => WizardFacing.Up, _ => WizardFacing.Side };
+            var lift = t <= WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks + 1 - t) / 8 : 0;
+            return (((int)tumble * Frames) + SpriteNames.WizardIdleFrames, tumble == WizardFacing.Side && body.FacingLeft != (turn == 2), lift);
+        }
+
+        var walking = !still && (input.MoveX != 0 || input.MoveY != 0);
+        var facing = !still && input.Has(InputActions.Cast) ? Facing(input.Aim)
+            : !walking ? WizardFacing.Down
+            : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
+            : WizardFacing.Side;
+        var frame = walking
+            ? SpriteNames.WizardIdleFrames + (int)(ticks / WalkTicks % SpriteNames.WizardWalkFrames)
+            : (int)(ticks / IdleTicks % SpriteNames.WizardIdleFrames);
+        return (((int)facing * Frames) + frame, facing == WizardFacing.Side && body.FacingLeft, 0);
     }
 
     /// <summary>What the Projectiles met on this tick: sparks everywhere, and on an enemy or a Training Dummy the Reticle's mark, a little shake and, on an enemy, its damage.</summary>
-    public void Hit(IReadOnlyList<Impact> impacts)
+    private void Hit(IReadOnlyList<Impact> impacts)
     {
         foreach (var impact in impacts)
         {
@@ -280,6 +314,15 @@ internal sealed class FeelView(WandView wand)
                 target.Blend(x + r, y + r, mark, 240);
             }
         }
+    }
+
+    /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
+    private static WizardFacing Facing(int aim)
+    {
+        var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
+        return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up
+            : a >= Turns.Whole * 3 / 8 && a <= Turns.Whole * 5 / 8 ? WizardFacing.Down
+            : WizardFacing.Side;
     }
 
     private static int Ease(int from, int to)
