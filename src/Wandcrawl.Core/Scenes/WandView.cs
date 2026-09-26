@@ -26,6 +26,7 @@ internal sealed class WandView
     private static readonly Rgba32 SparkLight = new(170, 120, 255);
     private static readonly Rgba32 BurstLight = LightColors.Kelvin(3000);
     private static readonly Rgba32 DamageInk = Rgba32.FromRgb(0xffe07a);
+    private static readonly Rgba32 BigDamageInk = Rgba32.FromRgb(0xffb24a);
 
     private readonly int[]?[] _looks;
     private readonly Rgba32[] _glows;
@@ -120,12 +121,19 @@ internal sealed class WandView
                 if (d.ShownTicks > 0)
                 {
                     var rise = (Dummy.ShowTicks - d.ShownTicks) / 5;
-                    var shown = UiDraw.Format(text, $"{d.Shown}");
-                    TinyFont.DrawCentered(target, shown, camera.ScreenX(positions[i].CellX) + 1, camera.ScreenY(positions[i].CellY) - 30 - rise + 1, UiDraw.Shadow);
-                    TinyFont.DrawCentered(target, shown, camera.ScreenX(positions[i].CellX), camera.ScreenY(positions[i].CellY) - 30 - rise, DamageInk);
+                    DrawNumber(target, d.Shown, camera.ScreenX(positions[i].CellX), camera.ScreenY(positions[i].CellY) - 30 - rise);
                 }
             }
         }
+    }
+
+    /// <summary>Draws a damage number centered on screen column <paramref name="x"/>, its top at row <paramref name="y"/>, over a deep shadow: gold, orange from 10 up.</summary>
+    public static void DrawNumber(Framebuffer target, int damage, int x, int y, int cover = 256)
+    {
+        Span<char> text = stackalloc char[12];
+        var shown = UiDraw.Format(text, $"{damage}");
+        TinyFont.DrawCentered(target, shown, x + 1, y + 1, UiDraw.Shadow, cover: cover);
+        TinyFont.DrawCentered(target, shown, x, y, damage >= 10 ? BigDamageInk : DamageInk, cover: cover);
     }
 
     public void DrawReticle(Framebuffer target, UiArt art, int x, int y) => art.DrawAt(target, _reticle, x, y);

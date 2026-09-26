@@ -45,7 +45,6 @@ internal sealed class FeelView(WandView wand)
     private const int HurtTicks = 16;
     private const int HurtEdge = 28;
     private const int MergeCells = 10;
-    private const int MergeTicks = 12;
     private const int DustTicks = 14;
 
     // Ticks each walk and idle frame of the Wizard shows.
@@ -54,13 +53,12 @@ internal sealed class FeelView(WandView wand)
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
-    private static readonly Rgba32 SmallHit = Rgba32.FromRgb(0xffe07a);
-    private static readonly Rgba32 BigHit = Rgba32.FromRgb(0xffb24a);
     private static readonly Rgba32 Dust = Rgba32.FromRgb(0xb8a890);
 
     private readonly ScreenShake _shake = new();
     private readonly List<(Impact Impact, long Tick)> _sparks = [];
-    private readonly List<(int Damage, int X, int Y, long Tick)> _numbers = [];
+    // Each number rises from its first hit's tick and fades from its last.
+    private readonly List<(int Damage, int X, int Y, long First, long Last)> _numbers = [];
     private readonly List<(int X, int Y, long Tick)> _dust = [];
     // The world's tick, which a held world stops, and every tick stepped, which the shake runs on so it never freezes.
     private long _tick;
@@ -95,7 +93,7 @@ internal sealed class FeelView(WandView wand)
         _lean = (Ease(_lean.X, target.X), Ease(_lean.Y, target.Y));
         _kick = (_kick.X / 2, _kick.Y / 2);
         _sparks.RemoveAll(s => tick - s.Tick >= SparkTicks);
-        _numbers.RemoveAll(n => tick - n.Tick >= NumberTicks);
+        _numbers.RemoveAll(n => tick - n.Last >= NumberTicks);
         _dust.RemoveAll(d => tick - d.Tick >= DustTicks);
     }
 
@@ -257,13 +255,12 @@ internal sealed class FeelView(WandView wand)
             Sparks(target, camera, impact, (int)(_tick - at));
         }
 
-        Span<char> text = stackalloc char[12];
-        foreach (var (damage, x, y, at) in _numbers)
+        foreach (var (damage, x, y, first, last) in _numbers)
         {
-            var shown = (int)(_tick - at);
-            var rise = 16 + (Math.Min(shown, 20) / 2) + (shown < 2 ? 2 : 0);
-            var cover = shown < NumberTicks - 10 ? 256 : (NumberTicks - shown) * 256 / 10;
-            TinyFont.DrawCentered(target, UiDraw.Format(text, $"{damage}"), camera.ScreenX(x), camera.ScreenY(y) - Projectile.Height - rise, damage >= 10 ? BigHit : SmallHit, cover: cover);
+            var (risen, since) = ((int)(_tick - first), (int)(_tick - last));
+            var rise = 16 + (Math.Min(risen, 20) / 2) + (since < 2 ? 2 : 0);
+            var cover = since < NumberTicks - 10 ? 256 : (NumberTicks - since) * 256 / 10;
+            WandView.DrawNumber(target, damage, camera.ScreenX(x), camera.ScreenY(y) - Projectile.Height - rise, cover);
         }
 
         if (flashes && _tick - _hurt < HurtTicks)
@@ -395,20 +392,20 @@ internal sealed class FeelView(WandView wand)
         }
     }
 
-    /// <summary>Adds a hit's damage to the number already rising near it, or starts one.</summary>
+    /// <summary>Adds a hit's damage to a number still showing near it, which follows the hits, or starts one.</summary>
     private void Number(Impact impact)
     {
         for (var i = _numbers.Count - 1; i >= 0; i--)
         {
-            var (damage, x, y, at) = _numbers[i];
-            if (_tick - at < MergeTicks && Math.Abs(x - impact.X) <= MergeCells && Math.Abs(y - impact.Y) <= MergeCells)
+            var (damage, x, y, first, _) = _numbers[i];
+            if (Math.Abs(x - impact.X) <= MergeCells && Math.Abs(y - impact.Y) <= MergeCells)
             {
-                _numbers[i] = (damage + impact.Damage, impact.X, impact.Y, _tick);
+                _numbers[i] = (damage + impact.Damage, impact.X, impact.Y, first, _tick);
                 return;
             }
         }
 
-        _numbers.Add((impact.Damage, impact.X, impact.Y, _tick));
+        _numbers.Add((impact.Damage, impact.X, impact.Y, _tick, _tick));
     }
 
     /// <summary>Reddens the edge of the view, <paramref name="strength"/> out of 256 at the very edge, fading inward.</summary>
