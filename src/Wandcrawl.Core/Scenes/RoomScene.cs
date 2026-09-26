@@ -139,6 +139,12 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
         _feel.Step(_ticks, input, true);
+        if (_run.World.Get<Wizard>(_wizard).Roll == WizardSystem.RollTicks - 1)
+        {
+            _feel.Rolled(WizardPosition.CellX, WizardPosition.CellY);
+            Cues.Raise(SoundCue.Roll);
+        }
+
         if (_wand.LastCast is { Projectiles: [var first, ..] })
         {
             _feel.Cast(input.Aim, _wandView.Glow(first.Spell, first.Stats.Trail));
@@ -265,10 +271,19 @@ public sealed class RoomScene : IPlayScene, IDisposable
         var frame = walking
             ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
             : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
-        var facingLeft = world.Get<Wizard>(_wizard).FacingLeft;
+        var body = world.Get<Wizard>(_wizard);
+        var facingLeft = body.FacingLeft;
         var flip = facing == WizardFacing.Side && facingLeft;
+        var lift = 0;
+        if (body.Rolling)
+        {
+            (facing, flip, lift) = FeelView.Tumble(body);
+            flip &= facing == WizardFacing.Side;
+            frame = SpriteNames.WizardIdleFrames;
+        }
+
         var (rx, ry) = _feel.Recoil();
-        _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX + rx, wizard.CellY + ry, flip, _marker, wizard.CellY - 2);
+        _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
         _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);

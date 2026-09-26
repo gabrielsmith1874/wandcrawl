@@ -41,6 +41,9 @@ public enum SoundCue : byte
 
     /// <summary>The Wizard dies and the run ends.</summary>
     GameOver,
+
+    /// <summary>The Wizard starts a Dodge Roll.</summary>
+    Roll,
 }
 
 /// <summary>

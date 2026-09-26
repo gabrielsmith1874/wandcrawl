@@ -131,6 +131,10 @@ public static class SoundScripts
         {
             Reverb = new(0.12, 0.35),
         },
+        SoundCue.Roll => new(
+            -29,
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 600, 0.1), CutoffEnd = 2400, Sweep = 0.12, Resonance = 0.8, Attack = 0.03, Decay = 0.16, Gain = 0.8 },
+            new Layer { Osc = Osc.Pink, Start = 0.2, Filter = FilterMode.LowPass, Cutoff = Near(r, 700, 0.15), Decay = 0.06, Gain = 0.5 }),
         SoundCue.Slain => new(
             -24,
             new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 900, 0.15), CutoffEnd = 250, Sweep = 0.2, Attack = 0.004, Decay = 0.3, Drive = 0.7, Gain = 0.8 },

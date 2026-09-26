@@ -2,7 +2,7 @@ using Wandcrawl.Core.Determinism;
 
 namespace Wandcrawl.Core.Movement;
 
-/// <summary>Marks the Wizard: which way it faces, the way it last moved and how fast it walks now.</summary>
+/// <summary>Marks the Wizard: which way it faces, the way it last moved, how fast it walks now and its Dodge Roll.</summary>
 public record struct Wizard(bool FacingLeft) : IStateHashed
 {
     /// <summary>The Wizard's width as drawn, in Cells. Doors and passages are sized from it.</summary>
@@ -14,6 +14,20 @@ public record struct Wizard(bool FacingLeft) : IStateHashed
     /// <summary>How far the Wizard moved on the last tick, in sub-Cells: its walk speeds up and slows down from it.</summary>
     public (int X, int Y) Velocity { get; set; }
 
+    /// <summary>Ticks left of the Dodge Roll; 0 when not rolling.</summary>
+    public int Roll { get; set; }
+
+    /// <summary>The way the Wizard rolls, in 1/<see cref="Raster.Turns.Whole"/> of a turn.</summary>
+    public int RollAngle { get; set; }
+
+    /// <summary>Ticks after a Dodge Roll before the next may start.</summary>
+    public int RollRest { get; set; }
+
+    public readonly bool Rolling => Roll > 0;
+
+    /// <summary>Whether the Wizard is in the air, the first part of a Dodge Roll, where no touch or Shot hurts it.</summary>
+    public readonly bool Airborne => Roll > WizardSystem.RollTicks - WizardSystem.AirborneTicks;
+
     public readonly void AddTo(StateHasher hasher)
     {
         hasher.Add(FacingLeft ? 1 : 0);
@@ -21,5 +35,8 @@ public record struct Wizard(bool FacingLeft) : IStateHashed
         hasher.Add(Heading.Y);
         hasher.Add(Velocity.X);
         hasher.Add(Velocity.Y);
+        hasher.Add(Roll);
+        hasher.Add(RollAngle);
+        hasher.Add(RollRest);
     }
 }

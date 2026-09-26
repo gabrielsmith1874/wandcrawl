@@ -85,6 +85,26 @@ public class WandRoomTests
     }
 
     [Fact]
+    public void A_dodge_roll_holds_the_wand_until_it_lands()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        var room = (RoomScene)host.Scene;
+        var heard = new List<CueEvent>();
+
+        host.Step(Casting(East) with { Actions = InputActions.Cast | InputActions.Dodge });
+        for (var i = 1; i < WizardSystem.RollTicks - 1; i++)
+        {
+            host.Step(Casting(East));
+            room.Cues.TakeInto(heard);
+            Assert.Empty(Flying(room));
+        }
+
+        host.Step(Casting(East));
+        Assert.Single(Flying(room));
+        Assert.Contains(heard, e => e.Cue == SoundCue.Roll);
+    }
+
+    [Fact]
     public void Spells_cast_at_a_training_dummy_hit_it()
     {
         using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
