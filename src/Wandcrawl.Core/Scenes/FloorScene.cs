@@ -49,6 +49,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
 
+    // The music surges with the Wizard down to this many Hearts.
+    private const int LowHearts = 2;
+
     // The Ambience: how loud water drips in a Passage; how often the fire near the Wizard is counted,
     // over what box round it, reading every how many rows; how near a brazier is heard.
     private const int PassageDrips = 15;
@@ -228,7 +231,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts.</summary>
     private int Intensity => !Fighting ? 0
-        : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= 4 ? 25 : 0));
+        : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= LowHearts * HealthHud.PointsPerHeart ? 25 : 0));
 
     public void Step(long tick, in TickInput input)
     {
