@@ -122,6 +122,17 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 - Capacity is how many Spells the Wand can hold. An empty place is not in the Deck and costs nothing.
 - Capacity limits the Deck, not a cast: a cast may draw every Spell the Wand holds.
 
+### Projectiles in the world
+
+- Decided for Wandcrawl: a Projectile flies at the height of the held focus, 12 Cells over its point on the ground, and meets walls, Training Dummies and Materials at that ground point. It moves a Cell at a time, so it never passes through a wall.
+- Decided for Wandcrawl: a wall stops a Projectile unless it has bounces left (Bouncing Burst), when it turns back off the side it met. A wall is a hit, so a Trigger releases its Payload there, from the last open Cell, along the way the Trigger was flying.
+- Decided for Wandcrawl: a Projectile past its lifetime is gone without a hit, so a Trigger releases nothing then.
+- Decided for Wandcrawl: the fire-trail Modifier is Fire Trail (10 Mana, no Cast Delay). Its Projectile sets fire to each Cell it passes that is not water, so it lights oil and grass and glazes sand; crossing water puts its trail out for good, with a hiss of steam.
+- Decided for Wandcrawl: until enemies come, Projectiles hit Training Dummies, which count the damage and show it rising over them.
+- Decided for Wandcrawl: while the cast input is held the Wizard faces the Aim.
+- Decided for Wandcrawl: the starting Wand holds Mana 120, Mana Charge Speed 40, Cast Delay 8 ticks, Recharge Time 24 ticks, Spells per Cast 1, no Shuffle, Capacity 10 and Spread 2 degrees, with the Deck Spark Bolt, Bouncing Burst, Fire Trail, Spark Bolt, Double Spell, Damage Plus, Spark Bolt With Trigger, Bouncing Burst: one round casts a plain bolt, a bounce, a burning bolt, then a Trigger and a bolt with Damage Plus that wraps and recharges. Two places are left free for Spells found.
+- Decided for Wandcrawl: the interface shows, in the bottom-left corner, the name of the Spell the next cast starts from, the Mana bar, the Deck strip (every place in Wand order, framed by kind, the next Spell ringed in gold, Spells already cast dimmed) and one wait bar, gold for Cast Delay and red for Recharge. The Reticle is drawn at the pointer; the right stick puts it along its tilt.
+
 ### Worked examples
 
 Spell values below are close to the Noita wiki's and are for the examples only; Wandcrawl tunes its own.

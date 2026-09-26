@@ -1,0 +1,190 @@
+using Arch.Core;
+using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Simulation;
+
+namespace Wandcrawl.Core.Wands;
+
+/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, or water putting its trail out.</summary>
+public enum ImpactKind : byte
+{
+    Wall,
+    Bounce,
+    Dummy,
+    Quench,
+}
+
+/// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells. Output for sound and light, never read back.</summary>
+public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y);
+
+/// <summary>
+/// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
+/// off walls while it has Bounces left, else a wall stops it; it hits the first Training Dummy it comes
+/// within <see cref="Dummy.Radius"/> of; a Trigger releases its Payload where it hits, around the way it
+/// was flying; a trail sets the Cells it passes to its Material, until water puts it out; and a
+/// Projectile past its lifetime is gone without a hit.
+/// </summary>
+public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
+{
+    private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
+    private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
+
+    private readonly List<Entity> _gone = [];
+    private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
+    private readonly List<(Entity Entity, Position At)> _dummies = [];
+    private readonly List<Impact> _impacts = [];
+
+    /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
+    public IReadOnlyList<Impact> Impacts => _impacts;
+
+    /// <summary>Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>.</summary>
+    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile)
+    {
+        var (sin, cos) = IntMath.SinCos(angle);
+        var speed = projectile.Stats.Speed;
+        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload);
+        return world.Create(at, p);
+    }
+
+    public void Update(Run run)
+    {
+        var world = run.World;
+        _impacts.Clear();
+        _dummies.Clear();
+        foreach (ref var chunk in world.Query(Dummies))
+        {
+            var dummies = chunk.GetSpan<Dummy>();
+            var at = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                dummies[i].ShownTicks = Math.Max(0, dummies[i].ShownTicks - 1);
+                _dummies.Add((chunk.Entities[i], at[i]));
+            }
+        }
+
+        foreach (ref var chunk in world.Query(Flying))
+        {
+            var projectiles = chunk.GetSpan<Projectile>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (!Fly(world, ref projectiles[i], ref positions[i]))
+                {
+                    _gone.Add(chunk.Entities[i]);
+                }
+            }
+        }
+
+        foreach (var entity in _gone)
+        {
+            world.Destroy(entity);
+        }
+
+        foreach (var (at, angle, projectile) in _released)
+        {
+            Launch(world, at, angle, projectile);
+        }
+
+        _gone.Clear();
+        _released.Clear();
+    }
+
+    /// <summary>One tick of flight; false when the Projectile is gone.</summary>
+    private bool Fly(World world, ref Projectile p, ref Position at)
+    {
+        if (++p.Age > p.Stats.Lifetime)
+        {
+            return false;
+        }
+
+        var steps = (Math.Max(Math.Abs(p.Vx), Math.Abs(p.Vy)) / Position.SubCells) + 1;
+        var start = at;
+        for (var s = 1; s <= steps; s++)
+        {
+            var next = new Position(start.X + (p.Vx * s / steps), start.Y + (p.Vy * s / steps));
+            var (cx, cy) = (next.CellX, next.CellY);
+            if ((cx, cy) != (at.CellX, at.CellY))
+            {
+                if (Walled(cx, cy))
+                {
+                    if (p.Stats.Bounces > 0)
+                    {
+                        Bounce(ref p, at, cx, cy);
+                        _impacts.Add(new(ImpactKind.Bounce, p.Spell, at.CellX, at.CellY));
+                        return true;
+                    }
+
+                    Hit(ImpactKind.Wall, p, at);
+                    return false;
+                }
+
+                Trail(ref p, cx, cy);
+            }
+
+            at = next;
+            foreach (var (entity, foot) in _dummies)
+            {
+                if (Steering.Within(at, foot, Dummy.Radius))
+                {
+                    world.Get<Dummy>(entity).Hit(p.Stats.Damage);
+                    Hit(ImpactKind.Dummy, p, at);
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;
+
+    /// <summary>Turns the velocity off the wall at (cx, cy): the side it crossed, or straight back off a corner.</summary>
+    private void Bounce(ref Projectile p, Position at, int cx, int cy)
+    {
+        var acrossX = cx != at.CellX && Walled(cx, at.CellY);
+        var acrossY = cy != at.CellY && Walled(at.CellX, cy);
+        if (acrossX || !acrossY)
+        {
+            p.Vx = -p.Vx;
+        }
+
+        if (acrossY || !acrossX)
+        {
+            p.Vy = -p.Vy;
+        }
+
+        p.Stats = p.Stats with { Bounces = p.Stats.Bounces - 1 };
+    }
+
+    /// <summary>Records the hit and a Trigger's Payload to release where it hit, around the way it was flying.</summary>
+    private void Hit(ImpactKind kind, in Projectile p, Position at)
+    {
+        _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY));
+        var heading = IntMath.Angle(p.Vx, p.Vy);
+        foreach (var released in p.Payload ?? [])
+        {
+            _released.Add((at, heading + released.Offset, released));
+        }
+    }
+
+    private void Trail(ref Projectile p, int x, int y)
+    {
+        var trail = p.Stats.Trail;
+        if (trail == MaterialId.None || !layer.TryGetCell(x, y, out var cell))
+        {
+            return;
+        }
+
+        if (cell.Material is MaterialId.Water or MaterialId.ChargedWater)
+        {
+            p.Stats = p.Stats with { Trail = MaterialId.None };
+            _impacts.Add(new(ImpactKind.Quench, p.Spell, x, y));
+        }
+        else if (cell.Material != trail)
+        {
+            layer.Place(x, y, trail);
+        }
+    }
+}

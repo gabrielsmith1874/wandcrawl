@@ -93,6 +93,22 @@ public static class SoundScripts
             -32,
             new Layer { Pitch = Near(r, 1600, 0.02), Decay = 0.03, Gain = 0.6 },
             new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = 5000, Decay = 0.003, Gain = 0.3 }),
+        SoundCue.Cast => new(
+            -28,
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 1760, 0.04), PitchEnd = 620, Glide = 0.025, Attack = 0.002, Decay = 0.09, Gain = 0.6 },
+            new Layer { Pitch = Near(r, 2640, 0.04), PitchEnd = 1320, Glide = 0.03, Decay = 0.05, Gain = 0.25 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 3500, 0.15), CutoffEnd = 1200, Sweep = 0.05, Resonance = 1.2, Decay = 0.06, Gain = 0.35 })
+        {
+            Reverb = new(0.12, 0.3),
+        },
+        SoundCue.Impact => new(
+            -27,
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 1500, 0.2), Resonance = 0.9, Decay = 0.06, Drive = 0.5, Gain = 0.7 },
+            new Layer { Osc = Osc.Crackle, Pitch = 900, Filter = FilterMode.BandPass, Cutoff = Near(r, 4200, 0.15), Decay = 0.12, Gain = 0.45 },
+            new Layer { Pitch = Near(r, 180, 0.1), PitchEnd = 90, Glide = 0.03, Decay = 0.08, Gain = 0.35 })
+        {
+            Reverb = new(0.12, 0.35),
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 

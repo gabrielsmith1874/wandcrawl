@@ -155,11 +155,10 @@ _Avoid_: Child spell, sub-spell
 
 **Aim**:
 The direction the Wizard casts toward, carried in each Tick Input as an angle. Every Projectile of a cast leaves along it, scattered only by Spread.
-_Avoid_: Facing (that is which way the Wizard's Sprite looks)
 
 **Reticle**:
 The mark drawn where the player aims.
-_Avoid_: Crosshair, cursor (that is the interface pointer)
+_Avoid_: Crosshair
 
 ### Rooms
 
