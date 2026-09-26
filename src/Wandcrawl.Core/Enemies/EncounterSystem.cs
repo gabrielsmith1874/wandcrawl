@@ -12,18 +12,26 @@ namespace Wandcrawl.Core.Enemies;
 
 /// <summary>
 /// The Encounters of a Floor. <see cref="Begin"/> rolls the enemies of every Room but the start and
-/// exit Rooms and guards those Rooms. Once the Wizard is inside one and its Doors have locked, its
-/// enemies spawn at open Cells of the Room reachable from its middle, away from the Wizard and the
-/// Doors, each behind a spawn Telegraph; when the last is slain the Room is cleared, gives the Wizard
-/// back <see cref="ClearHeal"/> Health, and stays cleared. Simulation state, covered by the State Hash.
+/// exit Rooms and guards those Rooms; the exit Room of a Floor that has a Boss (an Enemy Kind whose
+/// <see cref="EnemyKind.BossOf"/> is its depth) is guarded by the Boss alone, and is the Boss Room. Once
+/// the Wizard is inside a guarded Room and its Doors have locked, its enemies spawn at open Cells of the
+/// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near the middle as it
+/// can), each behind a spawn Telegraph.
+/// Adds a Boss summons (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
+/// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
+/// <see cref="BossFallTicks"/> while it falls. When the last enemy is slain the Room is cleared, gives the Wizard back <see cref="ClearHeal"/> Health, and stays cleared.
+/// Simulation state, covered by the State Hash.
 /// </summary>
-public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng) : ISystem, IStateHashed
+public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng, EnemySystem? enemies = null) : ISystem, IStateHashed
 {
     /// <summary>Ticks an enemy's spawn Telegraph shows before it moves.</summary>
     public const int SpawnTicks = 60;
 
     /// <summary>Cells from the Wizard an enemy spawns at least, when the Room is large enough.</summary>
     public const int Clearance = 80;
+
+    /// <summary>Ticks a Boss Room stays shut after its Boss is slain, while it falls.</summary>
+    public const int BossFallTicks = 90;
 
     /// <summary>Health the Wizard gets back for clearing a Room.</summary>
     public const int ClearHeal = 1;
@@ -35,13 +43,23 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
     private const int DoorClearance = 40;
     private const int Apart = 20;
 
+    // Adds rise within this many Cells of their summoner where the Room allows, and at least this far from the Wizard.
+    private const int AddReach = 64;
+    private const int AddClearance = 48;
+
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
 
     private readonly List<int> _alive = [];
+    private readonly List<int> _bosses = [];
+    private readonly List<Entity> _withering = [];
     private Cell[] _cells = [];
     private Floor _floor = null!;
     private EnemyKindId[][] _rosters = [];
     private bool[] _spawned = [];
+    private bool[] _bossRoom = [];
+
+    // Ticks left of each Boss Room's wait for its fallen Boss; 0 while its Boss lives or it has none.
+    private int[] _falling = [];
 
     /// <summary>The Room whose enemies began to spawn on the last tick, or -1.</summary>
     public int Spawned { get; private set; } = -1;
@@ -55,21 +73,28 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
     /// <summary>Whether the enemies of Room <paramref name="room"/> have spawned.</summary>
     public bool HasSpawned(int room) => _spawned[room];
 
-    /// <summary>Rolls the enemies of every Room of <paramref name="floor"/> but its start and exit, and guards those Rooms.</summary>
+    /// <summary>
+    /// Rolls the enemies of every Room of <paramref name="floor"/> but its start and exit, gives the exit
+    /// Room the Floor's Boss if it has one, and guards those Rooms.
+    /// </summary>
     public void Begin(Floor floor, Content content)
     {
         _floor = floor;
         var plan = floor.Plan;
         _rosters = new EnemyKindId[plan.Rooms.Count][];
         _spawned = new bool[plan.Rooms.Count];
+        _falling = new int[plan.Rooms.Count];
+        EnemyKindId[] boss = [.. content.Enemies.Handles.Where(h => content.Enemies[h].BossOf == floor.Depth).Take(1)];
         for (var room = 0; room < plan.Rooms.Count; room++)
         {
-            _rosters[room] = room == plan.Start || room == plan.Exit ? [] : Roll(content, plan.Rooms[room].Inside, floor.Depth);
+            _rosters[room] = room == plan.Start ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth);
             if (_rosters[room].Length > 0)
             {
                 floor.Guard(room);
             }
         }
+
+        _bossRoom = [.. _rosters.Select(roster => Array.Exists(roster, k => content.Enemies[k].IsBoss))];
     }
 
     public void Update(Run run)
@@ -83,23 +108,24 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
             (_spawned[room], Spawned) = (true, room);
         }
 
-        _alive.Clear();
-        _alive.AddRange(Enumerable.Repeat(0, _spawned.Length));
-        foreach (ref var chunk in world.Query(Enemies))
+        if (enemies is not null)
         {
-            var enemies = chunk.GetSpan<Enemy>();
-            for (var i = 0; i < chunk.Count; i++)
+            foreach (var (at, from, summon) in enemies.Summons)
             {
-                if (enemies[i].Room >= 0 && enemies[i].Room < _alive.Count)
-                {
-                    _alive[enemies[i].Room]++;
-                }
+                Summon(world, run.Content, at, from, summon);
             }
         }
 
+        Count(world, run.Content);
+        Wither(world);
         for (var r = 0; r < _spawned.Length; r++)
         {
-            if (_spawned[r] && _alive[r] == 0 && _floor.IsGuarded(r))
+            if (_bossRoom[r] && _spawned[r] && _bosses[r] == 0 && _floor.IsGuarded(r))
+            {
+                _falling[r] = _falling[r] == 0 ? BossFallTicks : _falling[r] - 1;
+            }
+
+            if (_spawned[r] && _alive[r] == 0 && _floor.IsGuarded(r) && (!_bossRoom[r] || _falling[r] == 1))
             {
                 _floor.Clear(r);
                 Cleared = r;
@@ -117,6 +143,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
         for (var room = 0; room < _rosters.Length; room++)
         {
             hasher.Add(_spawned[room] ? 1 : 0);
+            hasher.Add(_falling[room]);
             hasher.Add(_rosters[room].Length);
             foreach (var kind in _rosters[room])
             {
@@ -125,10 +152,92 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
         }
     }
 
+    /// <summary>Counts the enemies of every Room, and the Bosses among them.</summary>
+    private void Count(World world, Content content)
+    {
+        _alive.Clear();
+        _alive.AddRange(Enumerable.Repeat(0, _spawned.Length));
+        _bosses.Clear();
+        _bosses.AddRange(Enumerable.Repeat(0, _spawned.Length));
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (enemies[i].Room >= 0 && enemies[i].Room < _alive.Count)
+                {
+                    _alive[enemies[i].Room]++;
+                    _bosses[enemies[i].Room] += content.Enemies[enemies[i].Kind].IsBoss ? 1 : 0;
+                }
+            }
+        }
+    }
+
+    /// <summary>Slays the enemies left in a Room whose Boss is slain: its brood dies with it, those still rising too.</summary>
+    private void Wither(World world)
+    {
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var room = enemies[i].Room;
+                if (room >= 0 && room < _spawned.Length && _spawned[room] && _bosses[room] == 0 && _bossRoom[room])
+                {
+                    _withering.Add(chunk.Entities[i]);
+                }
+            }
+        }
+
+        foreach (var entity in _withering)
+        {
+            // Past its spawn Telegraph, so the Health System slays it on the next tick.
+            world.Get<Health>(entity).Points = 0;
+            ref var enemy = ref world.Get<Enemy>(entity);
+            enemy.Phase = Math.Max(enemy.Phase, EnemyBrain.Start);
+        }
+
+        _withering.Clear();
+    }
+
+    /// <summary>
+    /// Spawns the adds of <paramref name="summon"/> round a summoner standing at <paramref name="at"/> in
+    /// Room <paramref name="room"/>, behind the spawn Telegraph, as many as keep the Room's enemies other
+    /// than Bosses within the most it allows.
+    /// </summary>
+    private void Summon(World world, Content content, Position at, int room, Summoning summon)
+    {
+        if (room < 0 || room >= _spawned.Length)
+        {
+            return;
+        }
+
+        var others = 0;
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                others += enemies[i].Room == room && !content.Enemies[enemies[i].Kind].IsBoss ? 1 : 0;
+            }
+        }
+
+        var kinds = summon.Kinds.Take(Math.Max(0, summon.Most - others)).Select(content.Enemies.HandleOf).ToList();
+        if (kinds.Count == 0)
+        {
+            return;
+        }
+
+        var wizardAt = world.Get<Position>(wizard);
+        var open = Reachable(_floor.Plan.ShapeOf(room), kinds.Max(id => content.Enemies[id].Radius));
+        var close = open.Where(p => Near(p, (at.CellX, at.CellY), AddReach) && !Near(p, (wizardAt.CellX, wizardAt.CellY), AddClearance)).ToList();
+        Place(world, content, room, kinds, close.Count > 0 ? close : open);
+    }
+
     /// <summary>
     /// The enemies of a Room of <paramref name="inside"/> on Floor <paramref name="depth"/>: three, one more
     /// for every 50 000 Cells of floor and every Floor down, at most <see cref="MostEnemies"/>, each kind
-    /// picked by its weight until it has its most per Room.
+    /// picked by its weight until it has its most per Room; never a Boss, even one left in the random pools.
     /// </summary>
     private EnemyKindId[] Roll(Content content, Box inside, int depth)
     {
@@ -137,7 +246,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
         var roster = new List<EnemyKindId>();
         for (var n = 0; n < count; n++)
         {
-            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
+            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].IsBoss && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
             var total = open.Sum(h => kinds[h].Weight);
             if (total <= 0)
             {
@@ -161,16 +270,28 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng)
 
     private void Spawn(World world, Content content, int room)
     {
-        var shape = _floor.Plan.ShapeOf(room);
         var wizardAt = world.Get<Position>(wizard);
-        var taken = new List<(int X, int Y)>();
-        var open = Reachable(shape, _rosters[room].Max(id => content.Enemies[id].Radius));
+        var open = Reachable(_floor.Plan.ShapeOf(room), _rosters[room].Max(id => content.Enemies[id].Radius));
         var far = open.Where(p => !Near(p, (wizardAt.CellX, wizardAt.CellY), Clearance)).ToList();
         var pool = far.Count > 0 ? far : open;
-        foreach (var id in _rosters[room])
+        if (_bossRoom[room] && pool.Count > 0)
+        {
+            // A Boss rises as near the middle of its Room as the Wizard leaves room for, to fight across all of it.
+            var (cx, cy) = _floor.Plan.ShapeOf(room).Center;
+            pool = [pool.MinBy(p => ((long)(p.X - cx) * (p.X - cx)) + ((long)(p.Y - cy) * (p.Y - cy)))];
+        }
+
+        Place(world, content, room, _rosters[room], pool);
+    }
+
+    /// <summary>Spawns enemies of <paramref name="kinds"/> in Room <paramref name="room"/> behind the spawn Telegraph, each at a point of <paramref name="pool"/> apart from the others where it can.</summary>
+    private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool)
+    {
+        var taken = new List<(int X, int Y)>();
+        foreach (var id in kinds)
         {
             var kind = content.Enemies[id];
-            var (x, y) = shape.Center;
+            var (x, y) = _floor.Plan.ShapeOf(room).Center;
             for (var attempt = 0; attempt < 16 && pool.Count > 0; attempt++)
             {
                 (x, y) = pool[rng.NextInt(pool.Count)];

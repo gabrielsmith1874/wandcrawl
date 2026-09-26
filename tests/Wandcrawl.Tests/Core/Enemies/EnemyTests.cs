@@ -26,6 +26,7 @@ internal sealed class Arena : IDisposable
         Run.Register<Health>();
         Run.Register<Enemy>();
         Run.Register<Shot>();
+        Run.Register<Lob>();
         Run.Register<Projectile>();
         TheWizard = World.Create(Position.FromCells(0, 0), default(Wizard), new Health(10, 10));
         Run.Add(new WizardSystem(TheWizard, Layer));
@@ -34,6 +35,7 @@ internal sealed class Arena : IDisposable
         Shots = new ShotSystem(TheWizard, Layer);
         Bodies = new HealthSystem(TheWizard, Layer);
         Run.Add(Shots);
+        Run.Add(new LobSystem(TheWizard, Layer));
         Run.Add(Bodies);
     }
 

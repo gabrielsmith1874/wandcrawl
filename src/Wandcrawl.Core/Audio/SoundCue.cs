@@ -65,6 +65,15 @@ public enum SoundCue : byte
 
     /// <summary>The Wizard starts a Dodge Roll.</summary>
     Roll,
+
+    /// <summary>A Boss starts the Telegraph of an attack.</summary>
+    BossRoar,
+
+    /// <summary>A Boss bursts a ring of Shots.</summary>
+    BossRing,
+
+    /// <summary>A Boss is slain.</summary>
+    BossSlain,
 }
 
 /// <summary>
