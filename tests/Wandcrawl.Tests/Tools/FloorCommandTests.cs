@@ -60,6 +60,10 @@ public class FloorCommandTests
         Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--room", "0", "--deck", "spark-bolt", "--log", "x.log"]));
 
     [Fact]
+    public void A_log_without_a_room_is_a_usage_error_since_the_overview_plays_nothing() =>
+        Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--log", "x.log"]));
+
+    [Fact]
     public void A_walk_on_a_deeper_floor_fights_down_to_it_first()
     {
         var start = new FloorChunks(1, Content.Base).Plan(2).Start;

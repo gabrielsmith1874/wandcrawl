@@ -237,7 +237,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     /// <summary>
     /// The enemies of a Room of <paramref name="inside"/> on Floor <paramref name="depth"/>: three, one more
     /// for every 50 000 Cells of floor and every Floor down, at most <see cref="MostEnemies"/>, each kind
-    /// picked by its weight until it has its most per Room.
+    /// picked by its weight until it has its most per Room; never a Boss, even one left in the random pools.
     /// </summary>
     private EnemyKindId[] Roll(Content content, Box inside, int depth)
     {
@@ -246,7 +246,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         var roster = new List<EnemyKindId>();
         for (var n = 0; n < count; n++)
         {
-            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
+            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].IsBoss && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
             var total = open.Sum(h => kinds[h].Weight);
             if (total <= 0)
             {
