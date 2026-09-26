@@ -28,6 +28,15 @@ public class MusicTests
     }
 
     [Fact]
+    public void No_stem_is_bent_by_the_soft_clip()
+    {
+        // A loop the soft clip bent peaks at least where the ceiling itself bends to.
+        var bent = Synthesizer.Knee + ((Synthesizer.Ceiling - Synthesizer.Knee) * Math.Tanh(1));
+
+        Assert.All(Stems.Value, s => Assert.True(Meter.Peak(s.Samples) < bent, $"{s.Stem} {s.Variation} peaks at {Meter.Peak(s.Samples):F3}."));
+    }
+
+    [Fact]
     public void The_same_seed_renders_the_same_stem_and_variations_differ()
     {
         Assert.Equal(Stems.Value[0].Samples, MusicScripts.Render(Stems.Value[0].Stem, Stems.Value[0].Variation, ArtScripts.DefaultSeed));

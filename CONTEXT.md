@@ -307,6 +307,10 @@ _Avoid_: Track, music loop
 The background sound of where the Wizard stands, such as water dripping in a damp Room or fire crackling nearby: Stems heard with the sound effects, not the music, faded in and out by the place.
 _Avoid_: Room tone, ambient track
 
+**Intensity**:
+How thick a fight is, 0 to 100: higher with every enemy left and with the Wizard low on Hearts. It fades the combat pulse and the surge in, and is 0 outside a fight.
+_Avoid_: Threat level, combat level
+
 **Voice**:
 One sound playing in the Mixer. Each Sound Cue may hold only a limited number of Voices at once.
 _Avoid_: Sound channel
