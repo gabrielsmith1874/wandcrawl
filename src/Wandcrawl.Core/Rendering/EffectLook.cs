@@ -24,7 +24,7 @@ public sealed record EffectLook(Ramp Colors, Rgba32 Light)
     public static EffectLook Bile { get; } = new(Ramp.Of(0x16200e, 0x2a3a14, 0x46601c, 0x6c8a26, 0x9cb838, 0xd2e070), new(160, 210, 80));
 
     /// <summary>Soot and smoke, cool grey-violet; it gives no light.</summary>
-    public static EffectLook Smoke { get; } = new(Ramp.Of(0x16141e, 0x221f2c, 0x2e2a3a, 0x3e3a4c, 0x524e62), Rgba32.Black);
+    public static EffectLook Smoke { get; } = new(Ramp.Of(0x16141e, 0x221f2c, 0x2e2a3a, 0x3e3a4c, 0x524e62, 0x6a6680), Rgba32.Black);
 
     /// <summary>Steam, pale and cool.</summary>
     public static EffectLook Steam { get; } = new(Ramp.Of(0x5e5c6c, 0x7e7c8c, 0xa6a4b2, 0xd0cfd8, 0xeceaf2), new(200, 210, 230));

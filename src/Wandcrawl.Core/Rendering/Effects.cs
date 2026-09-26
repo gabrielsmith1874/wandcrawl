@@ -184,7 +184,7 @@ public sealed class Effects
         radius = Math.Clamp(radius, 4, 48);
         var (sx, sy, z) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2), Math.Max(0, height) * Sub);
         Burst(look, sx, sy, z, radius, 14 + (radius / 2), BurstParts.Core | BurstParts.Ring | BurstParts.Flat | BurstParts.Shadowed, Math.Min(LightList.MaxRadius, 20 + (radius * 3 / 2)), lit ? 520 + (radius * 6) : 0);
-        Spray(MoteKind.Spark, look, sx, sy, z, 6 + radius, radius * 22, 0, Turns.Whole, 16, lift: radius * 14);
+        Spray(MoteKind.Spark, look, sx, sy, z, 6 + radius, radius * 26, 0, Turns.Whole, 20, lift: radius * 16);
         Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, z, 3 + (radius / 2), radius * 10, 0, Turns.Whole, 34, lift: radius * 6);
         Spray(MoteKind.Debris, EffectLook.Dust, sx, sy, Sub, 2 + (radius / 3), radius * 14, 0, Turns.Whole, 40, lift: radius * 20, size: 2);
         Spray(MoteKind.Smoke, EffectLook.Smoke, sx, sy, z, 2 + (radius / 6), radius * 6, 0, Turns.Whole, 46, lift: 50, size: 1 + (radius / 8));
@@ -432,12 +432,12 @@ public sealed class Effects
         var colors = b.Look.Colors;
         if ((b.Parts & BurstParts.Ring) != 0)
         {
-            // Racing out and slowing, thinning as it goes.
+            // Racing out a quarter past its radius, slowing and thinning as it goes.
             var grown = 65536 - ((256 - t) * (256 - t));
-            var reach = b.Radius * grown / 65536;
+            var reach = b.Radius * 5 * grown / (4 * 65536);
             var flat = (b.Parts & BurstParts.Flat) != 0;
             var (cx, cy) = flat ? (x, camera.ScreenY(b.Y >> Position.SubCellShift)) : (x, y);
-            Ring(target, camera, cx, cy, reach, 1 + ((256 - t) / 90), flat, 14 * (256 - t) / 256, colors.At(Ramp.Max - (t * 3 / 4), wx, wy), colors.At(Ramp.Max - t, wx, wy));
+            Ring(target, camera, cx, cy, reach, 2 + ((256 - t) / 100), flat, 17 - (t * 13 / 256), colors.At(Ramp.Max - (t / 2), wx, wy), colors.At(Ramp.Max - t, wx, wy));
         }
 
         if ((b.Parts & BurstParts.Core) != 0 && t < 200)
