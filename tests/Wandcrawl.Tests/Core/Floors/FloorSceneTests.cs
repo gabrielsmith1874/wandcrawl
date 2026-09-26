@@ -98,7 +98,7 @@ public class FloorSceneTests
     }
 
     [Fact]
-    public void Presenting_a_frame_marks_the_minimap_still_and_changes_no_state()
+    public void Presenting_a_frame_marks_the_minimap_and_the_wands_corner_still_and_changes_no_state()
     {
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
@@ -110,7 +110,8 @@ public class FloorSceneTests
 
         Assert.Equal(hash, host.StateHash());
         Assert.Equal(255, frame[frame.Width - 10, 10].A);
-        Assert.Equal(0, frame[10, frame.Height - 10].A);
+        Assert.Equal(255, frame[10, frame.Height - 10].A);
+        Assert.Equal(0, frame[frame.Width / 2, frame.Height - 10].A);
     }
 
     [Fact]
