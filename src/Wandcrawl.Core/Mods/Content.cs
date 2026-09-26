@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Scenes;
 
 namespace Wandcrawl.Core.Mods;
@@ -27,6 +28,9 @@ public sealed class Content
 
     public Registry<SceneId, SceneDef> Scenes { get; } = new("Scene");
 
+    /// <summary>The kinds of Room a Floor is built from.</summary>
+    public Registry<RoomKindId, RoomKind> RoomKinds { get; } = new("Room kind");
+
     /// <summary>Every Registry, in a fixed order.</summary>
-    public IReadOnlyList<IRegistry> Registries => [Scenes];
+    public IReadOnlyList<IRegistry> Registries => [Scenes, RoomKinds];
 }
