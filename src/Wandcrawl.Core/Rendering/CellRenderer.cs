@@ -11,9 +11,10 @@ namespace Wandcrawl.Core.Rendering;
 /// Draws the Cells of a Material Layer on the CPU (ADR 0003). Each Material picks from its own
 /// shade ramp: ground by Height and its slope toward the light, with clustered texture, tufts and
 /// cliffs where Height drops steeply or rises onto impassable high ground (a streaked face below
-/// the higher ground, darkening downward, and a lit lip above it), raised Materials in flat value
-/// clusters with a lit rim, patches of cracks and a dark foot, and smouldering specks (the shadows
-/// they cast are the moonlight of the <see cref="LightField"/>); laid Materials block by block with
+/// the higher ground, darkening downward, and a lit lip above it), raised Materials that block walkers
+/// in flat value clusters with a lit rim, patches of cracks and a dark foot, outlined dark on the
+/// walkable ground round them and under their face, raised ones walkers cross low with loose stones,
+/// and smouldering specks (the shadows they cast are the moonlight of the <see cref="LightField"/>); laid floors block by block with
 /// mortar seams and a dark crevice along each block's lower and right edges, their wall faces in
 /// courses; liquids in calm clusters by depth, with a foam row on the shores facing the light, lighter
 /// shallows and sparse drifting ripple dashes, and on a sheened liquid (oil) a drifting film of dithered bands; gases in puffs over the Ground below; fire flickering
@@ -51,6 +52,9 @@ public sealed class CellRenderer
     private const int MarginSide = Deep;
     private const int MarginBottom = Deep;
     private const int MaxFace = 5;
+
+    // Marks the Cell just below a face of ground that blocks walkers, which draws as a dark foot.
+    private const byte FaceFoot = MaxFace + 1;
     private const int BinShift = 5;
     private const int BinInts = 6;
 
@@ -73,8 +77,8 @@ public sealed class CellRenderer
     private const int SheenBand = 8;
 
     // Buffer rows above and below a Cell, and columns either side, whose Cells its shade may read: the
-    // slope two Cells out, and a cliff face, which runs at most MaxFace rows down from the step that starts it.
-    private const int ReadAbove = MaxFace;
+    // slope two Cells out, and a cliff face, which runs at most MaxFace rows down from the step that starts it, then its foot.
+    private const int ReadAbove = MaxFace + 1;
     private const int ReadBelow = 2;
     private const int ReadSide = 2;
 
@@ -84,6 +88,9 @@ public sealed class CellRenderer
     private static readonly bool[] Liquids = ById(m => m.Phase == MaterialPhase.Liquid);
     private static readonly bool[] Glows = ById(m => m.Light.A != 0);
     private static readonly bool[] Raised = ById(m => m.Raised);
+
+    // Raised Materials no walker can cross, as the Light Field reads them: walls and rock, not rubble.
+    private static readonly bool[] Solid = ById(m => m.Raised && FootingCatalog.Of(m.Id).Impassable);
     private static readonly byte[] Gloss = GlossById();
 
     // Materials whose shade never follows the tick; a Cell north of fire still does, by its flame tongue.
@@ -444,10 +451,12 @@ public sealed class CellRenderer
     {
         var cell = _cells[index];
         var raised = Raised[(int)cell.Material];
+        var blocks = Blocks(index);
 
-        // Laid Materials shade block by block; raised ones in a few flat value clusters; other ground mottles in small clusters.
-        var pattern = material.Laid != Courses.None ? LaidTone(material.Laid, x, y)
-            : raised ? (ShadeNoise.Coarse(x + 311, y + 173) - 128) / 2
+        // Blocking raised Materials shade their tops in a few flat value clusters, a laid wall's courses only
+        // faint there, so it never reads as the floor; laid floors block by block; other ground mottles in small clusters.
+        var pattern = raised && blocks ? ((ShadeNoise.Coarse(x + 311, y + 173) - 128) / 2) + (material.Laid != Courses.None ? LaidTone(material.Laid, x, y) / 2 : 0)
+            : material.Laid != Courses.None ? LaidTone(material.Laid, x, y)
             : ShadeNoise.Mottle(x, y);
         var t = 56 + (cell.Height - 16) + pattern + Slope(index);
 
@@ -464,6 +473,12 @@ public sealed class CellRenderer
                 y);
         }
 
+        // A dark outline wherever walkable ground meets ground that blocks walkers, and along the foot of its face.
+        if (!blocks && (face == FaceFoot || Blocks(index - 1) || Blocks(index + 1) || Blocks(index - _stride) || Blocks(index + _stride)))
+        {
+            return material.Shades[0];
+        }
+
         if (CliffSteps(cell.Height, _cells[index + _stride].Height) > 0)
         {
             t += 96;
@@ -478,10 +493,9 @@ public sealed class CellRenderer
             t -= 56;
         }
 
-        if (raised)
+        if (raised && blocks)
         {
-            var same = cell.Material;
-            if (_cells[index + _stride].Material != same && CliffSteps(cell.Height, _cells[index + _stride].Height) == 0)
+            if (!Blocks(index + _stride) && CliffSteps(cell.Height, _cells[index + _stride].Height) == 0)
             {
                 return material.Shades.At(8 + (ShadeNoise.Grain(x, y) >> 3) + ((x & 1) * 16), x, y);
             }
@@ -490,11 +504,16 @@ public sealed class CellRenderer
             t += material.Laid != Courses.None ? WallTop : 0;
 
             // A rim two ramp steps up on the edges facing the light, and a darker east side turned away from it.
-            t += _cells[index - _stride].Material != same || _cells[index - 1].Material != same ? 2 * Ramp.Max / (material.Shades.Count - 1) : 0;
-            t -= _cells[index + 1].Material != same ? 40 : 0;
+            t += !Blocks(index - _stride) || !Blocks(index - 1) ? 2 * Ramp.Max / (material.Shades.Count - 1) : 0;
+            t -= !Blocks(index + 1) ? 40 : 0;
 
             // Cracks: dark strokes where two fields cross, only in scattered patches.
             t -= ShadeNoise.Coarse(x + 91, y + 37) > 120 && Math.Abs(ShadeNoise.Fine(x + 57, y) - ShadeNoise.Fine(x, y + 131)) < 6 ? 80 : 0;
+        }
+        else if (raised)
+        {
+            // Loose stones lying low: a lit chip here and there with its shadow just below it, no rim or foot.
+            t += 24 + (ShadeNoise.Grain(x + 29, y) < 28 ? 56 : ShadeNoise.Grain(x + 29, y - 1) < 28 ? -48 : 0);
         }
 
         if (material.Tufted)
@@ -590,26 +609,29 @@ public sealed class CellRenderer
         _faces.AsSpan(from * _rows, (to - from) * _rows).Clear();
         for (var c = from; c < to; c++)
         {
-            var (run, rows, top) = (0, 0, MaterialId.None);
+            var (run, rows, top, solid) = (0, 0, MaterialId.None, false);
             for (int r = 1, i = _stride + c; r < _rows; r++, i += _stride)
             {
                 var above = _cells[i - _stride].Height;
                 var here = _cells[i].Height;
                 var step = CliffSteps(above, here);
+                var foot = false;
                 if (step > 0)
                 {
-                    (run, rows, top) = (1, Math.Min(MaxFace, step * FaceRows), _cells[i - _stride].Ground);
+                    (run, rows, top, solid) = (1, Math.Min(MaxFace, step * FaceRows), _cells[i - _stride].Ground, Blocks(i - _stride));
                 }
                 else if (run > 0)
                 {
-                    run = CliffSteps(here, above) > 0 || run >= rows ? 0 : run + 1;
+                    var rises = CliffSteps(here, above) > 0;
+                    foot = solid && !rises && run >= rows;
+                    run = rises || run >= rows ? 0 : run + 1;
                 }
 
-                if (run > 0)
+                if (run > 0 || foot)
                 {
                     var at = (c * _rows) + r;
                     _faceOf[at] = top;
-                    _faces[at] = (byte)run;
+                    _faces[at] = foot ? FaceFoot : (byte)run;
                 }
             }
         }
@@ -738,4 +760,8 @@ public sealed class CellRenderer
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool IsSame(int index, Cell cell) => _cells[index].Material == cell.Material;
+
+    /// <summary>Whether the Cell blocks walkers and stands above them: a wall, rock or impassable high ground.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool Blocks(int index) => Solid[(int)_cells[index].Material] || _cells[index].Height >= FootingCatalog.HighGround;
 }
