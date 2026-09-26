@@ -92,11 +92,11 @@ public sealed class Effects
     public long Dropped { get; private set; }
 
     /// <summary>
-    /// Adds one mote at world sub-Cell (<paramref name="x"/>, <paramref name="y"/>), <paramref name="z"/>
-    /// sub-Cells above the ground, moving (<paramref name="vx"/>, <paramref name="vy"/>, <paramref name="vz"/>)
-    /// sub-Cells per tick (up is positive z) for <paramref name="life"/> ticks. False when the pool is full.
+    /// Adds one mote at world sub-Cell (<paramref name="x"/>, <paramref name="y"/>), <paramref name="rise"/>
+    /// sub-Cells above the ground, moving (<paramref name="vx"/>, <paramref name="vy"/>, <paramref name="climb"/>)
+    /// sub-Cells per tick (a positive climb rises) for <paramref name="life"/> ticks. False when the pool is full.
     /// </summary>
-    public bool Mote(MoteKind kind, EffectLook look, int x, int y, int z, int vx, int vy, int vz, int life, int size = 1)
+    public bool Mote(MoteKind kind, EffectLook look, int x, int y, int rise, int vx, int vy, int climb, int life, int size = 1)
     {
         if (Count == Capacity || life <= 0)
         {
@@ -108,10 +108,10 @@ public sealed class Effects
         {
             X = x,
             Y = y,
-            Z = Math.Max(0, z),
+            Rise = Math.Max(0, rise),
             Vx = vx,
             Vy = vy,
-            Vz = vz,
+            Climb = climb,
             Life = (short)Math.Min(life, short.MaxValue),
             Kind = kind,
             Size = (byte)Math.Clamp(size, 1, 8),
@@ -121,13 +121,13 @@ public sealed class Effects
     }
 
     /// <summary>
-    /// Throws <paramref name="count"/> motes from (<paramref name="x"/>, <paramref name="y"/>, <paramref name="z"/>)
+    /// Throws <paramref name="count"/> motes from (<paramref name="x"/>, <paramref name="y"/>, <paramref name="rise"/>)
     /// in sub-Cells, within <paramref name="spread"/> of <paramref name="angle"/> (both in 1/<see cref="Turns.Whole"/>
     /// of a turn, 0 up the screen; a spread of half a turn or more throws all round), at up to
     /// <paramref name="speed"/> sub-Cells a tick, with up to <paramref name="lift"/> upward, each living
     /// about <paramref name="life"/> ticks. A nearly full pool throws fewer.
     /// </summary>
-    public void Spray(MoteKind kind, EffectLook look, int x, int y, int z, int count, int speed, int angle, int spread, int life, int lift = 0, int size = 1)
+    public void Spray(MoteKind kind, EffectLook look, int x, int y, int rise, int count, int speed, int angle, int spread, int life, int lift = 0, int size = 1)
     {
         var allowed = Allow(count);
         Dropped += count - allowed;
@@ -137,16 +137,16 @@ public sealed class Effects
             var (s, c) = IntMath.SinCos(a);
             var v = (speed / 3) + Next((speed * 2 / 3) + 1);
             var up = lift > 0 ? (lift / 3) + Next((lift * 2 / 3) + 1) : 0;
-            Mote(kind, look, x, y, z, (int)((long)v * s >> 16), -(int)((long)v * c >> 16), up, (life * 3 / 4) + Next((life / 2) + 1), size);
+            Mote(kind, look, x, y, rise, (int)((long)v * s >> 16), -(int)((long)v * c >> 16), up, (life * 3 / 4) + Next((life / 2) + 1), size);
         }
     }
 
     /// <summary>
-    /// Adds a burst at world sub-Cell (<paramref name="x"/>, <paramref name="y"/>), <paramref name="z"/> above
+    /// Adds a burst at world sub-Cell (<paramref name="x"/>, <paramref name="y"/>), <paramref name="rise"/> above
     /// the ground, reaching <paramref name="radius"/> Cells over <paramref name="life"/> ticks, its Light Flash
     /// <paramref name="lightRadius"/> Cells round peaking at <paramref name="peak"/>/256 (none at 0).
     /// </summary>
-    public void Burst(EffectLook look, int x, int y, int z, int radius, int life, BurstParts parts, int lightRadius = 0, int peak = 0)
+    public void Burst(EffectLook look, int x, int y, int rise, int radius, int life, BurstParts parts, int lightRadius = 0, int peak = 0)
     {
         if (life <= 0)
         {
@@ -163,7 +163,7 @@ public sealed class Effects
         {
             X = x,
             Y = y,
-            Z = Math.Max(0, z),
+            Rise = Math.Max(0, rise),
             Life = (short)Math.Min(life, short.MaxValue),
             Radius = (byte)Math.Clamp(radius, 1, 60),
             LightRadius = (byte)Math.Clamp(lightRadius, 0, LightList.MaxRadius),
@@ -182,12 +182,12 @@ public sealed class Effects
     public void Blast(EffectLook look, int x, int y, int height, int radius, bool lit = true)
     {
         radius = Math.Clamp(radius, 4, 48);
-        var (sx, sy, z) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2), Math.Max(0, height) * Sub);
-        Burst(look, sx, sy, z, radius, 14 + (radius / 2), BurstParts.Core | BurstParts.Ring | BurstParts.Flat | BurstParts.Shadowed, Math.Min(LightList.MaxRadius, 20 + (radius * 3 / 2)), lit ? 520 + (radius * 6) : 0);
-        Spray(MoteKind.Spark, look, sx, sy, z, 6 + radius, radius * 26, 0, Turns.Whole, 20, lift: radius * 16);
-        Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, z, 3 + (radius / 2), radius * 10, 0, Turns.Whole, 34, lift: radius * 6);
+        var (sx, sy, rise) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2), Math.Max(0, height) * Sub);
+        Burst(look, sx, sy, rise, radius, 14 + (radius / 2), BurstParts.Core | BurstParts.Ring | BurstParts.Flat | BurstParts.Shadowed, Math.Min(LightList.MaxRadius, 20 + (radius * 3 / 2)), lit ? 520 + (radius * 6) : 0);
+        Spray(MoteKind.Spark, look, sx, sy, rise, 6 + radius, radius * 26, 0, Turns.Whole, 20, lift: radius * 16);
+        Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, rise, 3 + (radius / 2), radius * 10, 0, Turns.Whole, 34, lift: radius * 6);
         Spray(MoteKind.Debris, EffectLook.Dust, sx, sy, Sub, 2 + (radius / 3), radius * 14, 0, Turns.Whole, 40, lift: radius * 20, size: 2);
-        Spray(MoteKind.Smoke, EffectLook.Smoke, sx, sy, z, 2 + (radius / 6), radius * 6, 0, Turns.Whole, 46, lift: 50, size: 1 + (radius / 8));
+        Spray(MoteKind.Smoke, EffectLook.Smoke, sx, sy, rise, 2 + (radius / 6), radius * 6, 0, Turns.Whole, 46, lift: 50, size: 1 + (radius / 8));
     }
 
     /// <summary>Ages everything by one tick and moves the motes; the spent ones go, in a fixed order.</summary>
@@ -244,7 +244,7 @@ public sealed class Effects
                 continue;
             }
 
-            var (x, y) = (b.X >> Position.SubCellShift, (b.Y - b.Z) >> Position.SubCellShift);
+            var (x, y) = (b.X >> Position.SubCellShift, (b.Y - b.Rise) >> Position.SubCellShift);
             var color = LightFlash.Color(age, life, b.Look.Light);
             if ((b.Parts & BurstParts.Shadowed) != 0)
             {
@@ -302,22 +302,22 @@ public sealed class Effects
         };
         m.X += m.Vx;
         m.Y += m.Vy;
-        m.Z += m.Vz;
+        m.Rise += m.Climb;
         m.Vx = m.Vx * drag / 256;
         m.Vy = m.Vy * drag / 256;
-        m.Vz = (m.Kind is MoteKind.Smoke or MoteKind.Ember ? m.Vz * 250 / 256 : m.Vz) + fall;
-        if (m.Z <= 0)
+        m.Climb = (m.Kind is MoteKind.Smoke or MoteKind.Ember ? m.Climb * 250 / 256 : m.Climb) + fall;
+        if (m.Rise <= 0)
         {
             // Whatever lands skips off the ground, losing most of its speed, and chips settle.
-            m.Z = 0;
-            if (m.Vz < 0)
+            m.Rise = 0;
+            if (m.Climb < 0)
             {
-                m.Vz = -m.Vz / 3;
+                m.Climb = -m.Climb / 3;
                 m.Vx /= 2;
                 m.Vy /= 2;
-                if (m.Kind == MoteKind.Debris && m.Vz < 24)
+                if (m.Kind == MoteKind.Debris && m.Climb < 24)
                 {
-                    m.Vz = 0;
+                    m.Climb = 0;
                 }
             }
         }
@@ -326,7 +326,7 @@ public sealed class Effects
     private static void DrawMote(Framebuffer target, Camera camera, in MoteState m, int back, int index)
     {
         var wx = (m.X - (m.Vx * back / Motion.Full)) >> Position.SubCellShift;
-        var wy = (m.Y - (m.Vy * back / Motion.Full) - Math.Max(0, m.Z - (m.Vz * back / Motion.Full))) >> Position.SubCellShift;
+        var wy = (m.Y - (m.Vy * back / Motion.Full) - Math.Max(0, m.Rise - (m.Climb * back / Motion.Full))) >> Position.SubCellShift;
         var (x, y) = (camera.ScreenX(wx), camera.ScreenY(wy));
         var t = m.Age * 256 / m.Life;
         var heat = Ramp.Max - (t * Ramp.Max / 256);
@@ -335,7 +335,7 @@ public sealed class Effects
         {
             case MoteKind.Spark:
                 // A streak from where it was a tick ago, its head the hottest.
-                var (tx, ty) = (camera.ScreenX((m.X - m.Vx) >> Position.SubCellShift), camera.ScreenY((m.Y - m.Vy - Math.Max(0, m.Z - m.Vz)) >> Position.SubCellShift));
+                var (tx, ty) = (camera.ScreenX((m.X - m.Vx) >> Position.SubCellShift), camera.ScreenY((m.Y - m.Vy - Math.Max(0, m.Rise - m.Climb)) >> Position.SubCellShift));
                 if (tx != x || ty != y)
                 {
                     target.Line(tx, ty, x, y, colors.At(heat * 3 / 4, wx, wy));
@@ -427,7 +427,7 @@ public sealed class Effects
     {
         var age = AgeAt(b.Age, blend);
         var t = (int)Math.Min(256, age * 256 / ((long)b.Life * Motion.Full));
-        var (wx, wy) = (b.X >> Position.SubCellShift, (b.Y - b.Z) >> Position.SubCellShift);
+        var (wx, wy) = (b.X >> Position.SubCellShift, (b.Y - b.Rise) >> Position.SubCellShift);
         var (x, y) = (camera.ScreenX(wx), camera.ScreenY(wy));
         var colors = b.Look.Colors;
         if ((b.Parts & BurstParts.Ring) != 0)
@@ -550,10 +550,10 @@ public sealed class Effects
     {
         public int X;
         public int Y;
-        public int Z;
+        public int Rise;
         public int Vx;
         public int Vy;
-        public int Vz;
+        public int Climb;
         public short Age;
         public short Life;
         public MoteKind Kind;
@@ -565,7 +565,7 @@ public sealed class Effects
     {
         public int X;
         public int Y;
-        public int Z;
+        public int Rise;
         public short Age;
         public short Life;
         public byte Radius;
