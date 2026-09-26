@@ -25,8 +25,8 @@ public static class BaseSpells
     /// <summary>The starting Wand's Wand Stats.</summary>
     public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5));
 
-    /// <summary>The starting Deck: a single Spark Bolt. Four places are left free for Spells found.</summary>
-    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt];
+    /// <summary>The starting Deck: two Spark Bolts. Three places are left free for Spells found.</summary>
+    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, SparkBolt];
 
     /// <summary>The starting Wand, its Spells read from <paramref name="content"/>, drawing from <paramref name="rng"/>.</summary>
     public static Wand StartingWand(Content content, Rng rng) => Make(content, StartingStats, StartingDeck, rng);
