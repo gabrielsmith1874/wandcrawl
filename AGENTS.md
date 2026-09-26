@@ -15,12 +15,12 @@ Each is (or will be) enforced by a blocking CI check. Breaking one needs an acce
 
 ## Start here for the MVP
 
-The repo holds the engine and one playable scene: the Wizard walking a hand-built test Room with lighting (`room`). There is no Wand, enemy, Projectile, health, Floor or Door yet.
+The repo holds the engine and the playable `floor` scene: the Wizard crossing a generated Floor of Rooms joined by Passages and Doors, down the exit stairs to the next Floor, with a minimap (`Wandcrawl.Core.Floors`). The hand-built test Room (`room`) stays for goldens and the bench. There is no Wand, enemy, Projectile or health yet.
 
 - Build the MVP on the branch `feat/mvp`, to the MVP scope in [vision.md](docs/design/vision.md) (MVP scope, Wands, Rooms and Floors). The weapon model is [ADR 0009](docs/adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md).
 - Wand evaluation goes in a new Core folder `Wands` (`Wandcrawl.Core.Wands`). It is simulation code: integer math only (`IntMath`, angles in `Turns.Whole` units), and each Wand draws Shuffle and Spread from its own seeded Rng stream (`run.Stream(...)`). Spells are a Registry on `Content`; the four Spell kinds are a closed enum. Add `Wands` to `SimulationFolders` in `tests/Wandcrawl.Tests/Architecture/ArchitectureTests.cs` so the float ban covers it.
 - `TickInput` needs aim and cast: the aim as an integer angle (1/4096 of a turn, decided in vision.md) and a held cast action. Extend the Input Log format and `DeviceInput` with them (the right stick drives the pad cursor today).
-- Still to build: enemies (the `chaser` and `runner` Sprites exist, no enemy system does), Projectiles, health, Rooms and Doors of a Floor, and the Wand editing screen. `VaultGraph` and `StructureScript` are the starting point for Floor layout.
+- Still to build: enemies (the `chaser` and `runner` Sprites exist, no enemy system does), Projectiles, health and the Wand editing screen. A Room with enemies uses `Floor.Guard(room)` (its Doors lock once the Wizard is inside) and `Floor.Clear(room)` when the last is slain; Room kinds are the `Content.RoomKinds` Registry.
 - Every new term (Wand, Deck, Room and the rest are already in CONTEXT.md) goes into [CONTEXT.md](CONTEXT.md) in the same change. The MVP sets the enemy and Projectile counts of the performance budget, and `bench` checks them from then on.
 
 ## Dev loop
@@ -45,16 +45,17 @@ dotnet run --project src/Wandcrawl.Tools -- vocab-check   # glossary lint, warni
 dotnet run --project src/Wandcrawl.Tools -- bake [--out artifacts/bake] [--seed 1] [--sheet]   # Art Scripts -> atlas.png + atlas.txt, Sound Scripts -> sfx/*.wav + music/*.wav
 dotnet run --project src/Wandcrawl.Tools -- sheet [--out artifacts/bake/contact-sheet.png] [--seed 1]   # Contact Sheet: every Sprite at 4x and 1x
 dotnet run --project src/Wandcrawl.Tools -- replay --log artifacts/replays/latest.log --out artifacts/render/replay.png [--tick <n>] [--scale 3] [--dump -]
-dotnet run -c Release --project src/Wandcrawl.Tools -- bench [--seed 1] [--warmup 120] [--ticks 600] [--workers 4] [--out artifacts/bench/stress.png] [--scene stress|stress-heavy|room] [--lighting high|low|off]   # budget check, exit 1 when over
+dotnet run -c Release --project src/Wandcrawl.Tools -- bench [--seed 1] [--warmup 120] [--ticks 600] [--workers 4] [--out artifacts/bench/stress.png] [--scene stress|stress-heavy|room|floor] [--lighting high|low|off]   # budget check, exit 1 when over
+dotnet run --project src/Wandcrawl.Tools -- floor --seed 1 --out artifacts/render/floor.png [--depth 1] [--room <i> [--every <ticks>]] [--scale 3]   # Floor overview, or a walk to Room i
 ```
 
-Scenes are registered in `Content.Scenes` in Core: `test-pattern`, `materials`, `room` and `crypt`. An unknown `--scene` prints the known ones. The interface (the Pause Menu) is drawn by Core, so `render --menu` shows it headless; the shell's GPU post shows only in a smoke `--screenshot`. For scripted input, write an Input Log by hand (format in the Tools README) and render it with `replay`. The game writes `artifacts/replays/latest.log` on exit.
+Scenes are registered in `Content.Scenes` in Core: `test-pattern`, `materials`, `room`, `crypt` and `floor` (the scene the game plays). An unknown `--scene` prints the known ones. The interface (the Pause Menu) is drawn by Core, so `render --menu` shows it headless; the shell's GPU post shows only in a smoke `--screenshot`. For scripted input, write an Input Log by hand (format in the Tools README) and render it with `replay`. The game writes `artifacts/replays/latest.log` on exit.
 
 Art: `render`, `replay` and the Golden Snapshots draw with the atlas built in memory from the Art Scripts, exactly as `bake` writes it. The game loads the baked files from `artifacts/bake/` and falls back to placeholder Sprites, with a message, when they are missing or older than the Art Scripts, so run `bake` after changing art or sound. Review art on the Contact Sheet (`sheet`) and in a render.
 
 Performance budget (Ryzen 5 3600 class, [ADR 0007](docs/adr/0007-rendering-runs-at-display-refresh-within-a-render-budget.md)): the simulation ticks at 60 Hz; rendering runs at display refresh, interpolated between the last two ticks. The world render of a new tick at most 2.5 ms at p95 on the CPU; the p95 simulation plus 2.4 p95 world renders (144 / 60: one of the new tick, 1.4 between ticks, which reuse the shaded Cells) within one tick (16.67 ms). Interpolation and presentation effects (shake, particles, flashes, audio) are never hashed and never feed simulation state.
 
-`bench` times `StressScene` in Core (bench only, not a registered scene): the test Room with Materials scattered over it every tick, 12 explosions and 150 drifting lights round the Wizard walking a square. It exits 1 when either check fails. `--scene stress-heavy` (40 explosions, 400 lights) is past the budget by design and information only; `--scene room` times the Room as the shell plays it, against the same checks. Enemy and Projectile budgets are set by the MVP. Run it in Release; CI runs it as information only.
+`bench` times `StressScene` in Core (bench only, not a registered scene): the test Room with Materials scattered over it every tick, 12 explosions and 150 drifting lights round the Wizard walking a square. It exits 1 when either check fails. `--scene stress-heavy` (40 explosions, 400 lights) is past the budget by design and information only; `--scene room` times the Room as the shell plays it, against the same checks, and `--scene floor` the Floor, the Wizard walking from the start Room to the exit stairs, Floor after Floor. Enemy and Projectile budgets are set by the MVP. Run it in Release; CI runs it as information only.
 
 ## Where things go
 

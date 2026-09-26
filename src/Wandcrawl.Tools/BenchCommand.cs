@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using Wandcrawl.Art.Bake;
 using Wandcrawl.Art.Output;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -25,7 +26,7 @@ namespace Wandcrawl.Tools;
 /// </summary>
 public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers, string? Out = null, string Scene = StressScene.Name, LightingDetail Lighting = LightingDetail.High)
 {
-    public const string Usage = "bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room] [--lighting high|low|off]";
+    public const string Usage = "bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room|floor] [--lighting high|low|off]";
 
     /// <summary>Ticks the Wizard walks each side of its square in the Room.</summary>
     public const int SideTicks = 60;
@@ -38,7 +39,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
 
     public const double RenderBudgetMs = 2.5;
 
-    private static readonly string[] Scenes = [StressScene.Name, StressScene.HeavyName, RoomScene.Name];
+    private static readonly string[] Scenes = [StressScene.Name, StressScene.HeavyName, RoomScene.Name, FloorScene.Name];
     private static readonly string[] LightingNames = ["high", "low", "off"];
 
     public static BenchCommand Parse(IReadOnlyList<string> args)
@@ -69,7 +70,8 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     /// <summary>Runs the bench, writes the report and returns the exit code: 0 within budget, 1 over it.</summary>
     public int Run(TextWriter log) => Scene switch
     {
-        RoomScene.Name => RunPlay(log, new RoomScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } }),
+        RoomScene.Name => RunPlay(log, new RoomScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } }, Square),
+        FloorScene.Name => RunFloor(log),
         StressScene.HeavyName => RunStress(log, StressLoad.Heavy),
         _ => RunStress(log, StressLoad.Budgeted),
     };
@@ -113,8 +115,34 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         return report.WithinBudget ? 0 : 1;
     }
 
-    /// <summary>Times the Room as the shell plays it, frames drawn as the shell presents them, the Wizard walking a square.</summary>
-    private int RunPlay(TextWriter log, RoomScene play)
+    /// <summary>Times the Floor as the shell plays it, the Wizard walking from the start Room to the exit stairs, Floor after Floor.</summary>
+    private int RunFloor(TextWriter log)
+    {
+        var play = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } };
+        FloorRoute? route = null;
+        var depth = 0;
+        return RunPlay(log, play, _ =>
+        {
+            if (play.Floor.Depth != depth)
+            {
+                depth = play.Floor.Depth;
+                route = FloorRoute.Between(play.Floor.Plan, play.Floor.Plan.Start, play.Floor.Plan.Exit);
+            }
+
+            return route!.Next(play.WizardPosition);
+        });
+    }
+
+    /// <summary>The Wizard walking a square, <see cref="SideTicks"/> a side, <paramref name="tick"/> ticks in.</summary>
+    private static TickInput Square(int tick)
+    {
+        var turn = tick / SideTicks % 4;
+        return new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.None);
+    }
+
+    /// <summary>Times a play scene as the shell plays it, frames drawn as the shell presents them, the Wizard moved by <paramref name="walk"/> of the tick.</summary>
+    private int RunPlay<TScene>(TextWriter log, TScene play, Func<int, TickInput> walk)
+        where TScene : IPlayScene, IDisposable
     {
         using var host = new SimulationHost(play);
         var frame = Framebuffer.CreateWorld();
@@ -122,10 +150,10 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         var render = new double[Ticks];
         var between = new double[Ticks];
         long awake = 0, lights = 0;
+        var layer = play switch { FloorScene f => f.Layer, RoomScene r => r.Layer, _ => throw new ArgumentException("No Material Layer.", nameof(play)) };
         for (var i = -Warmup; i < Ticks; i++)
         {
-            var turn = (i + Warmup) / SideTicks % 4;
-            var input = new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.None);
+            var input = walk(i + Warmup);
             var start = Stopwatch.GetTimestamp();
             host.Step(input);
             var stepped = Stopwatch.GetTimestamp();
@@ -137,12 +165,12 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
                 sim[i] = Stopwatch.GetElapsedTime(start, stepped).TotalMilliseconds;
                 render[i] = Stopwatch.GetElapsedTime(stepped, rendered).TotalMilliseconds;
                 between[i] = Stopwatch.GetElapsedTime(rendered).TotalMilliseconds;
-                awake += play.Layer.AwakeChunkCount;
-                lights += play.Lights;
+                awake += layer.AwakeChunkCount;
+                lights += play switch { FloorScene f => f.Lights, RoomScene r => r.Lights, _ => 0 };
             }
         }
 
-        var report = new BenchReport(Timing.Of(sim), Timing.Of(render), Timing.Of(between), (double)awake / Ticks, play.Layer.ActiveChunkCount, (double)lights / Ticks);
+        var report = new BenchReport(Timing.Of(sim), Timing.Of(render), Timing.Of(between), (double)awake / Ticks, layer.ActiveChunkCount, (double)lights / Ticks);
         Finish(log, frame, $"scene {Scene} seed {Seed}, {Warmup} warmup + {Ticks} timed ticks, {Workers} chunk worker(s), lighting {LightingNames[(int)Lighting]}, {Configuration}");
         report.Write(log);
         return report.WithinBudget ? 0 : 1;

@@ -1,0 +1,126 @@
+using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Simulation;
+using Wandcrawl.Tests.Harness;
+
+namespace Wandcrawl.Tests.Core.Floors;
+
+public class FloorSceneTests
+{
+    [Fact]
+    public void The_wizard_starts_on_open_floor_in_the_middle_of_the_start_room()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1));
+        var scene = (FloorScene)host.Scene;
+        var plan = scene.Floor.Plan;
+        var at = scene.WizardPosition;
+
+        Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
+        Assert.Equal(plan.Start, plan.RoomAt(at.CellX, at.CellY));
+        Assert.True(plan.ShapeOf(plan.Start).Inside.Contains(at.CellX, at.CellY));
+    }
+
+    [Fact]
+    public void Walking_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        var first = scene.Floor.Plan;
+        var route = FloorRoute.Between(first, first.Start, first.Exit);
+
+        while (scene.Cleared == 0)
+        {
+            Assert.True(host.Tick < 20_000, $"The walk to the exit stuck at {scene.WizardPosition}.");
+            host.Step(route.Next(scene.WizardPosition));
+        }
+
+        Assert.All(FloorRoute.Between(first, first.Start, first.Exit).Points.Select(p => first.RoomAt(p.X, p.Y)).Where(r => r >= 0), r => Assert.True(scene.Floor.IsDiscovered(r)));
+        var stood = scene.WizardPosition;
+        host.Run(FloorScene.ClearedTicks - 1);
+        Assert.Equal(1, scene.Floor.Depth);
+        Assert.Equal(stood, scene.WizardPosition);
+
+        host.Step();
+        var next = scene.Floor.Plan;
+        var at = scene.WizardPosition;
+        Assert.Equal((2, 0), (scene.Floor.Depth, scene.Cleared));
+        Assert.NotEqual(first.Seed, next.Seed);
+        Assert.Equal(next.Start, next.RoomAt(at.CellX, at.CellY));
+        Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
+    }
+
+    [Fact]
+    public void The_camera_stays_inside_the_room_and_centers_a_room_narrower_than_the_view()
+    {
+        using var host = new SimulationHost(new FloorScene(3, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        var frame = Framebuffer.CreateWorld();
+        host.Step();
+        host.Render(frame);
+        var bounds = scene.Floor.Plan.Rooms[scene.Floor.Plan.Start].Bounds;
+        var view = scene.View;
+
+        foreach (var (low, high, start, size) in new[] { (bounds.Left, bounds.Right, view.Left, frame.Width), (bounds.Top, bounds.Bottom, view.Top, frame.Height) })
+        {
+            if (high - low + 1 >= size)
+            {
+                Assert.InRange(start, low, high + 1 - size);
+            }
+            else
+            {
+                Assert.InRange(start + (size / 2) - ((low + high + 1) / 2), -1, 1);
+            }
+        }
+    }
+
+    [Fact]
+    public void In_a_passage_the_camera_follows_the_wizard()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        var plan = scene.Floor.Plan;
+        var route = FloorRoute.Between(plan, plan.Start, plan.Beyond(plan.Rooms[plan.Start].Doors[0]));
+        var frame = Framebuffer.CreateWorld();
+        while (plan.RoomAt(scene.WizardPosition.CellX, scene.WizardPosition.CellY) >= 0 || host.Tick < 10)
+        {
+            host.Step(route.Next(scene.WizardPosition));
+        }
+
+        host.Render(frame);
+
+        Assert.Equal((scene.WizardPosition.CellX - (frame.Width / 2), scene.WizardPosition.CellY - (frame.Height / 2)), (scene.View.Left, scene.View.Top));
+    }
+
+    [Fact]
+    public void Presenting_a_frame_marks_the_minimap_still_and_changes_no_state()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
+        var scene = (FloorScene)host.Scene;
+        host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
+        var hash = host.StateHash();
+        var frame = Framebuffer.CreateWorld();
+
+        scene.Present(frame, 0, 0, 128);
+
+        Assert.Equal(hash, host.StateHash());
+        Assert.Equal(255, frame[frame.Width - 10, 10].A);
+        Assert.Equal(0, frame[10, frame.Height - 10].A);
+    }
+
+    [Fact]
+    public void The_same_seed_and_inputs_give_the_same_floor_on_any_worker_count()
+    {
+        using var one = new SimulationHost(new FloorScene(4, Content.Base, workers: 1));
+        using var four = new SimulationHost(new FloorScene(4, Content.Base, workers: 4));
+        for (var i = 0; i < 240; i++)
+        {
+            var input = new TickInput((sbyte)((i * 53 % 255) - 127), (sbyte)((i * 29 % 255) - 127), 0, 0, InputActions.None);
+            one.Step(input);
+            four.Step(input);
+            Assert.Equal(one.StateHash(), four.StateHash());
+        }
+    }
+}

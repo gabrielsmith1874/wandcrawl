@@ -109,7 +109,6 @@ public sealed class PillaredCryptScript : RoomScript
     public PillaredCryptScript(RoomShape shape)
         : base(shape)
     {
-        AddCornerBraziers(16);
         for (var y = Inside.Top + Spacing - 8; y < Inside.Bottom - 16; y += Spacing)
         {
             for (var x = Inside.Left + (Spacing / 2) + ((Inside.Width % Spacing) / 2); x < Inside.Right - 16; x += Spacing)
@@ -129,6 +128,8 @@ public sealed class PillaredCryptScript : RoomScript
                 }
             }
         }
+
+        AddCornerBraziers(16);
     }
 
     protected override Cell Interior(int x, int y)

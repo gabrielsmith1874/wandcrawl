@@ -1,5 +1,6 @@
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Movement;
 
 namespace Wandcrawl.Core.Floors;
 
@@ -150,12 +151,13 @@ public abstract class RoomScript : StructureScript
     /// <summary>Flagstone with moss creeping over it.</summary>
     protected Cell Paving(int x, int y) => Field(1, x, y, 4) > 200 ? Cell.Bare(MaterialId.Moss, Base) : Cell.Bare(MaterialId.Flagstone, Base);
 
-    /// <summary>A brazier near each corner of the Inside, <paramref name="inset"/> Cells in.</summary>
+    /// <summary>A brazier near each corner of the Inside, <paramref name="inset"/> Cells in, where it stands on dry open floor clear of the lanes.</summary>
     protected void AddCornerBraziers(int inset)
     {
         foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(Inside.Left + inset, Inside.Top + inset), (Inside.Right - inset, Inside.Top + inset), (Inside.Left + inset, Inside.Bottom - inset), (Inside.Right - inset, Inside.Bottom - inset)])
         {
-            if (!IsClear(x, y))
+            var cell = Interior(x, y);
+            if (!IsClear(x, y) && cell.IsBare && !FootingCatalog.Of(cell).Impassable)
             {
                 Props.Add(new Prop(PropKind.Brazier, x, y));
             }
