@@ -1,5 +1,6 @@
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Rendering;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Core.Audio;
 
@@ -17,6 +18,8 @@ public enum SoundCue : byte
     MenuOpen,
     MenuMove,
     Cast,
+
+    /// <summary>A Spark Bolt meets something: the impact of a Spell that names no other.</summary>
     Impact,
     SpellFound,
     Refused,
@@ -41,6 +44,24 @@ public enum SoundCue : byte
 
     /// <summary>The Wizard dies and the run ends.</summary>
     GameOver,
+
+    /// <summary>A Projectile hits an enemy or a Training Dummy.</summary>
+    Hit,
+
+    /// <summary>A Bouncing Burst bounces off a wall, or meets something.</summary>
+    Bounce,
+
+    /// <summary>A Trigger meets something and releases its Payload.</summary>
+    Release,
+
+    /// <summary>A Shot bursts on a wall.</summary>
+    Splat,
+
+    /// <summary>A Door's slab slides open.</summary>
+    DoorOpen,
+
+    /// <summary>A Door's slab slams shut.</summary>
+    DoorShut,
 }
 
 /// <summary>
@@ -97,6 +118,27 @@ public sealed class SoundCues
         else if (Math.Abs(x) + Math.Abs(y) < Math.Abs(_at[i].X) + Math.Abs(_at[i].Y))
         {
             _at[i] = (x, y);
+        }
+    }
+
+    /// <summary>
+    /// Raises the sound of <paramref name="impact"/>, a Projectile of <paramref name="spell"/> meeting
+    /// something, for the Wizard at (<paramref name="wizardX"/>, <paramref name="wizardY"/>): the Spell's
+    /// own impact, and a hit when it met a body; water putting its trail out hisses instead.
+    /// </summary>
+    public void Raise(in Impact impact, SpellDef spell, int wizardX, int wizardY)
+    {
+        var (x, y) = (impact.X - wizardX, impact.Y - wizardY);
+        if (impact.Kind == ImpactKind.Quench)
+        {
+            Raise(SoundCue.Steam, x, y);
+            return;
+        }
+
+        Raise(spell.Impact, x, y);
+        if (impact.Kind is ImpactKind.Enemy or ImpactKind.Dummy)
+        {
+            Raise(SoundCue.Hit, x, y);
         }
     }
 

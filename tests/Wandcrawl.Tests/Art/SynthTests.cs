@@ -3,6 +3,7 @@ using Wandcrawl.Art.Scripts;
 using Wandcrawl.Art.Synth;
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Mods;
 
 namespace Wandcrawl.Tests.Art;
 
@@ -52,6 +53,24 @@ public class SynthTests
 
         Assert.Equal(loudness.Order(), loudness);
         Assert.True(loudness[^1] - loudness[0] > 6);
+    }
+
+    [Fact]
+    public void The_sound_effects_rise_from_footsteps_to_the_biggest_moments_and_the_interface_stays_under_them()
+    {
+        double Loudness(SoundCue cue) => Baked.Value.Where(b => b.Cue == cue).Max(b => Meter.ShortTermDb(b.Samples));
+        var impacts = Content.Base.Spells.All.Select(s => s.Impact).Distinct().ToList();
+        SoundCue[] footsteps = [SoundCue.FootstepSoft, SoundCue.FootstepHard, SoundCue.FootstepWet];
+        SoundCue[] biggest = [SoundCue.Hurt, SoundCue.Lock, SoundCue.Clear, SoundCue.GameOver];
+        var interfaceCues = Enum.GetValues<SoundCue>().Where(c => CueMix.For(c).Bus == Bus.Ui).ToList();
+
+        Assert.All(footsteps, step => Assert.True(Loudness(step) < Loudness(SoundCue.Cast), $"{step} is louder than a cast."));
+        Assert.All(impacts, impact => Assert.True(Loudness(SoundCue.Cast) < Loudness(impact), $"{impact} is quieter than a cast."));
+        Assert.All(impacts, impact => Assert.True(Loudness(impact) < Loudness(SoundCue.Hit), $"{impact} is louder than a hit."));
+        Assert.True(Loudness(SoundCue.Hit) < Loudness(SoundCue.Slain));
+        Assert.All(biggest, moment => Assert.True(Loudness(moment) > Loudness(SoundCue.Slain), $"{moment} is no louder than a slaying."));
+        Assert.NotEmpty(interfaceCues);
+        Assert.All(interfaceCues, ui => Assert.True(Loudness(ui) < biggest.Min(Loudness), $"{ui} is as loud as the biggest moments."));
     }
 
     [Fact]

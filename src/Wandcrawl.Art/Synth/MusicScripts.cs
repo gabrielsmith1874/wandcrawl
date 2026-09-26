@@ -5,9 +5,10 @@ using Wandcrawl.Core.Raster;
 namespace Wandcrawl.Art.Synth;
 
 /// <summary>
-/// The Sound Scripts of the Stems: generative ambient music in D at 96 beats a minute, every Stem one
-/// loop of 8 bars (20 s) long, so the Mixer plays them in step and fades them by play state. The
-/// drone and pad bake two variations, each its own progression and scattered bells.
+/// The Sound Scripts of the Stems: generative ambient music in D at 96 beats a minute, and the
+/// Ambience, every Stem one loop of 8 bars (20 s) long, so the Mixer plays them in step and fades them
+/// by play state. Each variation is its own draw: the drone's progression and scattered bells, the
+/// pulse's plucks, the surge's arpeggios, where the drips fall. The Mixer picks one each loop.
 /// </summary>
 public static class MusicScripts
 {
@@ -17,10 +18,17 @@ public static class MusicScripts
     private const double Bar = 4 * Beat;
     private const double LoopSeconds = 8 * Bar;
 
-    public static int Variations(MusicStem stem) => stem == MusicStem.Drone ? 2 : 1;
+    public static int Variations(MusicStem stem) => stem == MusicStem.Crackle ? 1 : 2;
 
-    /// <summary>The loudness of a Stem over its whole loop (<see cref="Meter.IntegratedDb"/>): the drone under the sound effects.</summary>
-    public static double Loudness(MusicStem stem) => stem == MusicStem.Pulse ? -27 : -25;
+    /// <summary>The loudness of a Stem over its whole loop (<see cref="Meter.IntegratedDb"/>): the music under the sound effects, the Ambience under the music.</summary>
+    public static double Loudness(MusicStem stem) => stem switch
+    {
+        MusicStem.Drone => -25,
+        MusicStem.Pulse => -27,
+        MusicStem.Surge => -28,
+        MusicStem.Drips => -34,
+        _ => -32,
+    };
 
     /// <summary>Variation <paramref name="variation"/> of <paramref name="stem"/>: one loop, interleaved stereo.</summary>
     public static float[] Render(MusicStem stem, int variation, ulong seed)
@@ -33,8 +41,17 @@ public static class MusicScripts
                 Drone(loop, rng, variation);
                 return loop.Finish(new Space(0.5, 0.92, 0.65), Loudness(stem));
             case MusicStem.Pulse:
-                Pulse(loop, rng);
+                Pulse(loop, rng, variation);
                 return loop.Finish(new Space(0.2, 0.5, 0.5), Loudness(stem));
+            case MusicStem.Surge:
+                Surge(loop, rng);
+                return loop.Finish(new Space(0.18, 0.5, 0.5), Loudness(stem));
+            case MusicStem.Drips:
+                Drips(loop, rng);
+                return loop.Finish(new Space(0.6, 0.9, 0.55), Loudness(stem));
+            case MusicStem.Crackle:
+                Crackle(loop, rng);
+                return loop.Finish(new Space(0.15, 0.4, 0.6), Loudness(stem));
             default:
                 throw new ArgumentOutOfRangeException(nameof(stem), stem, "No Sound Script for this Stem.");
         }
@@ -53,10 +70,10 @@ public static class MusicScripts
         Bells(loop, rng, [62, 63, 67, 69, 74, 75], 4, 3, 1.41, 0.22);
     }
 
-    private static void Pulse(Loop loop, Rng rng)
+    private static void Pulse(Loop loop, Rng rng, int variation)
     {
         int[] roots = [38, 38, 34, 36];
-        bool[] plucks = [true, false, true, true, false, true, true, false];
+        bool[] plucks = variation == 0 ? [true, false, true, true, false, true, true, false] : [true, false, false, true, false, true, false, true];
         double[] shakes = [1, 0.4, 0.7, 0.4];
         for (var beat = 0; beat < 32; beat++)
         {
@@ -76,6 +93,73 @@ public static class MusicScripts
                 var root = roots[eighth / 16];
                 loop.Note(new Layer { Start = eighth * Beat / 2, Osc = Osc.Saw, Pitch = Midi(root), Filter = FilterMode.LowPass, Cutoff = 900, CutoffEnd = 250, Sweep = 0.08, Resonance = 3, Decay = 0.22, Gain = eighth % 8 == 0 ? 0.6 : 0.4, Pan = -0.2 }, rng);
             }
+        }
+    }
+
+    /// <summary>
+    /// Over the pulse's roots, two bars each: sixteenth-note arpeggios an octave and more up, each bar
+    /// its own random order of the chord, a snare on beats two and four, and a tom fill in the last bar.
+    /// </summary>
+    private static void Surge(Loop loop, Rng rng)
+    {
+        int[][] chords = [[62, 65, 69, 74], [62, 65, 69, 72], [58, 62, 65, 70], [60, 64, 67, 72]];
+        for (var bar = 0; bar < 8; bar++)
+        {
+            var chord = chords[bar / 2];
+            var order = new int[chord.Length];
+            for (var i = 0; i < order.Length; i++)
+            {
+                order[i] = chord[rng.NextInt(chord.Length)];
+            }
+
+            for (var sixteenth = 0; sixteenth < 16; sixteenth++)
+            {
+                var at = (bar * Bar) + (sixteenth * Beat / 4);
+                var accent = sixteenth % 4 == 0 ? 0.4 : 0.35;
+                loop.Note(new Layer { Start = at, Osc = Osc.Saw, Pitch = Midi(order[sixteenth % order.Length]), Filter = FilterMode.LowPass, Cutoff = 2400, CutoffEnd = 700, Sweep = 0.05, Resonance = 2, Decay = 0.13, Gain = accent, Pan = sixteenth % 2 == 0 ? -0.35 : 0.35 }, rng);
+            }
+
+            foreach (var beat in (ReadOnlySpan<int>)[1, 3])
+            {
+                var at = (bar * Bar) + (beat * Beat);
+                loop.Note(new Layer { Start = at, Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 1900, Resonance = 0.9, Decay = 0.14, Gain = 0.35, Pan = 0.1 }, rng);
+                loop.Note(new Layer { Start = at, Osc = Osc.Triangle, Pitch = 190, PitchEnd = 130, Glide = 0.03, Decay = 0.1, Gain = 0.3 }, rng);
+            }
+        }
+
+        for (var sixteenth = 8; sixteenth < 16; sixteenth++)
+        {
+            var pitch = 180 - (sixteenth * 8);
+            loop.Note(new Layer { Start = (7 * Bar) + (sixteenth * Beat / 4), Pitch = pitch, PitchEnd = pitch * 0.6, Glide = 0.05, Decay = 0.18, Drive = 0.5, Gain = 0.3, Pan = (sixteenth - 12) / 6.0 }, rng);
+        }
+    }
+
+    /// <summary>Damp stone: a low draft of air, and drips falling at random into puddles here and there in the field, some twice.</summary>
+    private static void Drips(Loop loop, Rng rng)
+    {
+        loop.Bed(new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = 220, CutoffLfo = 0.6, CutoffLfoRate = 1 / LoopSeconds, Tremolo = 0.3, TremoloRate = 2 / LoopSeconds, Gain = 0.25, Pan = -0.2 }, rng);
+        for (var i = 0; i < 26; i++)
+        {
+            var at = rng.NextFloat() * LoopSeconds;
+            var pitch = 900 + (rng.NextFloat() * 1100);
+            var pan = (rng.NextFloat() * 1.6) - 0.8;
+            loop.Note(new Layer { Start = at, Pitch = pitch, PitchEnd = pitch * 1.7, Glide = 0.012, Decay = 0.05 + (rng.NextFloat() * 0.07), Gain = 0.5 + (rng.NextFloat() * 0.4), Pan = pan }, rng);
+            if (rng.NextInt(3) == 0)
+            {
+                loop.Note(new Layer { Start = at + 0.09 + (rng.NextFloat() * 0.05), Pitch = pitch * 1.3, PitchEnd = pitch * 2, Glide = 0.01, Decay = 0.04, Gain = 0.25, Pan = pan }, rng);
+            }
+        }
+    }
+
+    /// <summary>A fire: its breathing roar, a hiss of fine crackle, sparser pops, and a few loud snaps.</summary>
+    private static void Crackle(Loop loop, Rng rng)
+    {
+        loop.Bed(new Layer { Osc = Osc.Pink, Filter = FilterMode.LowPass, Cutoff = 450, CutoffLfo = 0.5, CutoffLfoRate = 4 / LoopSeconds, Tremolo = 0.35, TremoloRate = 7 / LoopSeconds, Drive = 0.4, Gain = 0.45, Pan = 0.1 }, rng);
+        loop.Bed(new Layer { Osc = Osc.Crackle, Pitch = 30, Filter = FilterMode.BandPass, Cutoff = 3200, Gain = 0.35, Pan = -0.4 }, rng);
+        loop.Bed(new Layer { Osc = Osc.Crackle, Pitch = 9, Filter = FilterMode.BandPass, Cutoff = 1100, Resonance = 0.9, Gain = 0.5, Pan = 0.4 }, rng);
+        for (var i = 0; i < 10; i++)
+        {
+            loop.Note(new Layer { Start = rng.NextFloat() * LoopSeconds, Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 1500 + (rng.NextFloat() * 2500), Resonance = 1.2, Decay = 0.03, Gain = 0.5, Pan = (rng.NextFloat() * 1.2) - 0.6 }, rng);
         }
     }
 

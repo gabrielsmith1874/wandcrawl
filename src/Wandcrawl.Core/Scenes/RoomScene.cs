@@ -218,7 +218,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
         foreach (var impact in _projectiles.Impacts)
         {
-            Cues.Raise(impact.Kind == ImpactKind.Quench ? SoundCue.Steam : SoundCue.Impact, impact.X - wizard.CellX, impact.Y - wizard.CellY);
+            Cues.Raise(impact, _run.Content.Spells[impact.Spell], wizard.CellX, wizard.CellY);
         }
 
         if (wizard != before && _ticks % FootstepTicks == 0 && _layer.TryGetCell(wizard.CellX, wizard.CellY, out var underfoot))

@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
@@ -75,4 +76,7 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 
     /// <summary>The Sprite name of its icon in the interface.</summary>
     public string Icon { get; init; } = "";
+
+    /// <summary>The Sound Cue its Projectile raises where it bounces or meets something.</summary>
+    public SoundCue Impact { get; init; } = SoundCue.Impact;
 }
