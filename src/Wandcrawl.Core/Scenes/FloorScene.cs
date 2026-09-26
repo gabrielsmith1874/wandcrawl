@@ -13,6 +13,7 @@ using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Core.Scenes;
 
@@ -20,7 +21,7 @@ namespace Wandcrawl.Core.Scenes;
 /// The game as it plays: the Wizard crossing a Floor of generated Rooms joined by Passages, from the
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
 /// without end. Doors open as the Wizard comes up to them; a guarded Room locks its Doors until it is
-/// cleared. The camera settles inside the Room the Wizard is in and follows it along the Passages; a
+/// cleared. The Wizard casts its Wand along the Aim. The camera settles inside the Room the Wizard is in and follows it along the Passages; a
 /// minimap in the corner shows the Rooms discovered so far.
 /// </summary>
 public sealed class FloorScene : IPlayScene, IDisposable
@@ -36,6 +37,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int WalkTicks = 7;
     private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
+
+    /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells.</summary>
+    private const int ReticleReach = 56;
 
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
@@ -57,6 +61,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly int[] _wizardSprites;
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
+    private readonly WandSystem _wand;
+    private readonly ProjectileSystem _projectiles;
+    private readonly WandView _wandView;
+    private readonly WandHud _hud;
+    private readonly UiArt _ui;
     private long _ticks;
     private int _cleared;
 
@@ -84,6 +93,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Wizard>();
         _wizard = _run.World.Create(default(Position), default(Wizard));
         _run.Add(new WizardSystem(_wizard, _layer));
+        _run.Register<Projectile>();
+        _wand = new WandSystem(_wizard, BaseSpells.StartingWand(content, _run.Stream("wand.wizard")));
+        _projectiles = new ProjectileSystem(_layer);
+        _run.Add(_wand);
+        _run.Add(_projectiles);
         Enter(1);
 
         _renderer = new WorldRenderer(atlas);
@@ -94,6 +108,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
+        _ui = new UiArt(atlas);
+        _wandView = new WandView(atlas, content.Spells);
+        _hud = new WandHud(_ui, content.Spells);
     }
 
     public SoundCues Cues { get; } = new();
@@ -110,6 +127,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
     public Position WizardPosition => _run.World.Get<Position>(_wizard);
 
     public MaterialLayer Layer => _layer;
+
+    /// <summary>The Entities: the Wizard and the Projectiles.</summary>
+    public World World => _run.World;
+
+    /// <summary>The Wizard's Wand.</summary>
+    public Wand Wand => _wand.Wand;
+
+    public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
     /// <summary>Ticks left on the Floor Cleared screen; 0 while playing.</summary>
     public int Cleared => _cleared;
@@ -140,6 +165,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _layer.Step();
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
+        _wandView.Record(_projectiles.Impacts, _ticks);
         RaiseCues(before);
         if (Floor.Reached)
         {
@@ -147,14 +173,25 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
     }
 
-    public void Render(Framebuffer target) => DrawWorld(target, Motion.Full);
+    /// <summary>Draws the latest tick with the Reticle <see cref="ReticleReach"/> along the Aim, where a pad puts it.</summary>
+    public void Render(Framebuffer target)
+    {
+        DrawWorld(target, Motion.Full);
+        var (x, y) = IntMath.Around(AimOrigin.X, AimOrigin.Y, ReticleReach, _run.Input.Aim);
+        DrawOverlay(target, x, y);
+    }
 
-    public void Render(Framebuffer target, int pointerX, int pointerY) => DrawWorld(target, Motion.Full);
+    public void Render(Framebuffer target, int pointerX, int pointerY)
+    {
+        DrawWorld(target, Motion.Full);
+        DrawOverlay(target, pointerX, pointerY);
+    }
 
     public void Present(Framebuffer target, int pointerX, int pointerY, int blend)
     {
         DrawWorld(target, _advanced ? blend : Motion.Full);
         MarkStill(target);
+        DrawOverlay(target, pointerX, pointerY);
     }
 
     public void HashState(StateHasher hasher)
@@ -164,6 +201,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Floor.AddTo(hasher);
         _run.HashState(hasher);
         _layer.HashState(hasher);
+        Wand.AddTo(hasher);
     }
 
     public void DumpState(TextWriter writer)
@@ -179,6 +217,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y}"));
+        var wand = Wand;
+        writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         _run.DumpState(writer);
         _layer.DumpState(writer);
     }
@@ -214,6 +254,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
+        if (_wand.LastCast is { Projectiles.Count: > 0 })
+        {
+            Cues.Raise(SoundCue.Cast);
+        }
+
+        foreach (var impact in _projectiles.Impacts)
+        {
+            Cues.Raise(impact.Kind == ImpactKind.Quench ? SoundCue.Steam : SoundCue.Impact, impact.X - wizard.CellX, impact.Y - wizard.CellY);
+        }
+
         if (wizard != before && _ticks % FootstepTicks == 0 && _layer.TryGetCell(wizard.CellX, wizard.CellY, out var underfoot))
         {
             Cues.Raise(SoundCues.Footstep(underfoot.Material));
@@ -234,15 +284,20 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         var input = _run.Input;
         var walking = _cleared == 0 && (input.MoveX != 0 || input.MoveY != 0);
-        var facing = !walking ? WizardFacing.Down
+        var facing = _cleared == 0 && input.Has(InputActions.Cast) ? RoomScene.Facing(input.Aim)
+            : !walking ? WizardFacing.Down
             : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
             : WizardFacing.Side;
         var frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
         var frame = walking
             ? SpriteNames.WizardIdleFrames + (int)(_ticks / WalkTicks % SpriteNames.WizardWalkFrames)
             : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
-        var flip = facing == WizardFacing.Side && _run.World.Get<Wizard>(_wizard).FacingLeft;
+        var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
+        var flip = facing == WizardFacing.Side && facingLeft;
         _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var focus = WandSystem.Focus(wizard, facingLeft);
+        AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
+        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
 
@@ -256,6 +311,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_cleared > 0)
         {
             _view.DrawCleared(target, Floor.Depth);
+        }
+    }
+
+    /// <summary>The Reticle at the pointer and the Wand's corner, over the drawn world and the Floor's interface.</summary>
+    private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
+    {
+        if (_cleared == 0)
+        {
+            _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+            _hud.Draw(target, Wand);
         }
     }
 
