@@ -66,7 +66,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly Entity _wizard;
     private readonly WorldRenderer _renderer;
     private readonly StructureView _props;
-    private readonly DoorView _doors;
+    private readonly DoorView _doorView;
     private readonly FloorView _view;
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
@@ -146,7 +146,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        _doors = new DoorView(atlas);
+        _doorView = new DoorView(atlas);
         var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
             Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
                 .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
@@ -473,7 +473,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
-        _doors.Queue(_renderer, Floor, camera, target.Width, target.Height);
+        _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height);
         QueueFloorLights(_renderer.Lights);
 
         var input = _run.Input;
