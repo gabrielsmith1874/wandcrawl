@@ -127,7 +127,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private bool _advanced;
     private TickInput _input;
 
-    // Presentation only: every Door's state before the latest tick, for its sound, and how loud fire crackles near the Wizard.
+    // Presentation only: every Door's state before the latest tick, for its sound and its gate, and how loud fire crackles near the Wizard.
     private DoorState[] _doors = [];
     private int _crackle;
     private readonly Cell[] _heard = new Cell[HearWidth];
