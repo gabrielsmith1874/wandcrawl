@@ -73,6 +73,11 @@ public sealed class DeviceInput
             actions |= InputActions.Pause;
         }
 
+        if (KeyEdge(keys, Keys.M) || PadEdge(pad, Buttons.Y))
+        {
+            actions |= InputActions.Map;
+        }
+
         if (KeyEdge(keys, Keys.Tab) || PadEdge(pad, Buttons.Back) || (editing && !menu && PadEdge(pad, Buttons.B)))
         {
             actions |= InputActions.Edit;

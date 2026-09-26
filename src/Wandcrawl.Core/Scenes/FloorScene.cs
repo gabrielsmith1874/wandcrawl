@@ -71,6 +71,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private const int BrazierReach = 120;
     private const int BrazierCrackle = 6;
 
+    // Cells below a Room's stairs, or where they would be, the Travel Map sets the Wizard down.
+    private const int ArriveBelow = 12;
+
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
 
@@ -108,10 +111,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly LooseSpellSystem _loose;
     private readonly LooseSpellView _looseView;
     private readonly WandEditor _editor = new();
+    private readonly TravelMap _map = new();
     private readonly WandEditorView _editorView;
     private readonly ShotSystem _shots;
     private readonly HealthSystem _health;
     private readonly EncounterSystem _encounters;
+    private readonly WizardSystem _walk;
     private readonly EnemyView _enemyView;
     private readonly HealthHud _hearts;
     private readonly Effects _effects;
@@ -159,7 +164,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Enemy>();
         _run.Register<Shot>();
         _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth));
-        _run.Add(new WizardSystem(_wizard, _layer));
+        _walk = new WizardSystem(_wizard, _layer);
+        _run.Add(_walk);
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
@@ -242,7 +248,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public WandEditor Editor => _editor;
 
-    public bool Editing => _editor.IsOpen;
+    public TravelMap Map => _map;
+
+    /// <summary>Whether the Wand Editing Screen or the Travel Map is open: either takes the pointer.</summary>
+    public bool Editing => _editor.IsOpen || _map.IsOpen;
 
     public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
@@ -251,6 +260,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <summary>Lights queued for the last frame drawn.</summary>
     public int Lights => _renderer.Lights.LastCount;
+
+    /// <summary>
+    /// Whether the Wizard has Haste: in a Passage or a Room no longer guarded, with no enemy left
+    /// anywhere, so going back over cleared ground is quick. Entering a guarded Room ends it at the Door.
+    /// </summary>
+    public bool Hasted => (Floor.Current < 0 || !Floor.IsGuarded(Floor.Current)) && _run.World.CountEntities(Enemies) == 0;
 
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
@@ -274,7 +289,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
             return;
         }
 
-        if (_cleared == 0 && Edit(input))
+        if (_cleared == 0 && ((!_map.IsOpen && Edit(input)) || Travel(input)))
         {
             _advanced = false;
             _feel.Step(_ticks, input, false);
@@ -309,6 +324,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var before = WizardPosition;
         var health = Health.Points;
         KeepDoors();
+        _walk.Hasted = Hasted;
         _run.Step(_ticks++, stepped);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
@@ -345,7 +361,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     public void Render(Framebuffer target)
     {
         DrawWorld(target, Motion.Full);
-        var (x, y) = _editor.IsOpen ? (_input.PointerX, _input.PointerY) : IntMath.Around(AimOrigin.X, AimOrigin.Y, WandView.ReticleReach, _input.Aim);
+        var (x, y) = Editing ? (_input.PointerX, _input.PointerY) : IntMath.Around(AimOrigin.X, AimOrigin.Y, WandView.ReticleReach, _input.Aim);
         DrawOverlay(target, x, y);
     }
 
@@ -377,6 +393,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _layer.HashState(hasher);
         Wand.AddTo(hasher);
         _editor.AddTo(hasher);
+        _map.AddTo(hasher);
     }
 
     public void DumpState(TextWriter writer)
@@ -398,6 +415,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var places = string.Join(',', wand.Places.Select(s => s is { } id ? _run.Content.Spells[id].Id.Key : "-"));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
+        writer.WriteLine(string.Create(inv, $"map: open={_map.IsOpen} highlight={_map.Highlight} refused-ticks={_map.RefusedTicks} hasted={Hasted}"));
         foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
         {
             var spells = chunk.GetSpan<LooseSpell>();
@@ -466,6 +484,35 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         return open || _editor.IsOpen;
+    }
+
+    /// <summary>
+    /// Steps the Travel Map, which opens only where the Wizard has Haste, and takes the Wizard to the
+    /// Room picked. Returns whether the world holds still this tick: while the map is open, and on the
+    /// ticks it opens and closes.
+    /// </summary>
+    private bool Travel(in TickInput input)
+    {
+        var open = _map.IsOpen;
+        _map.Step(input, Floor, Hasted);
+        if (_map.Sound is { } sound)
+        {
+            Cues.Raise(sound);
+        }
+
+        if (_map.Chosen >= 0)
+        {
+            // Below the middle, so a traveler to the exit Room lands beside its stairs, not on them.
+            var shape = Floor.Plan.ShapeOf(_map.Chosen);
+            var (x, y) = (shape.Center.X, shape.Stairs.Bottom + ArriveBelow);
+            _layer.SetFocus(x, y);
+            (x, y) = Body.NearestFit(_layer, x, y, WizardSystem.Radius);
+            _run.World.Get<Position>(_wizard) = Position.FromCells(x, y);
+            _run.World.Get<Wizard>(_wizard).Velocity = (0, 0);
+            Floor.Update(_layer, x, y);
+        }
+
+        return open || _map.IsOpen;
     }
 
     /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, the enemies slain and a hurt.</summary>
@@ -648,7 +695,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);
-        _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
+        if (!_map.IsOpen)
+        {
+            _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
+        }
+
         _hearts.Draw(target, Health);
         if (_cleared > 0)
         {
@@ -666,6 +717,19 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_cleared > 0 || _over > 0)
         {
             return;
+        }
+
+        if (_map.IsOpen)
+        {
+            var at = WizardPosition;
+            _view.DrawTravelMap(target, Floor, _map, at.CellX, at.CellY, Waiting());
+            _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+            return;
+        }
+
+        if (_map.RefusedTicks > 0)
+        {
+            UiDraw.Refusal(target, "NO TRAVEL WHILE ENEMIES REMAIN", _map.RefusedTicks);
         }
 
         if (!_editor.IsOpen)

@@ -21,7 +21,7 @@ public interface IPlayScene : IScene
     /// <summary>Where on the last frame drawn the Wizard's Projectiles leave from, in framebuffer Cells: what the shell measures the mouse's Aim from. Presentation only.</summary>
     (int X, int Y) AimOrigin => (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
-    /// <summary>Whether the Wand Editing Screen is open, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
+    /// <summary>Whether a screen that takes the pointer is open, the Wand Editing Screen or the Travel Map, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
     bool Editing => false;
 
     /// <summary>Whether the run is over and the player has asked for the next, which the session starts on a new seed.</summary>
