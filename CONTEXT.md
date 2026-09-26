@@ -52,6 +52,10 @@ _Avoid_: POI, building, prefab
 Code that deterministically generates one kind of Structure from a seed.
 _Avoid_: Prefab, template
 
+**Prop**:
+A Sprite that stands in a Structure as part of it, such as a brazier or a statue. It may give light and stop it.
+_Avoid_: Decoration
+
 **Entity**:
 Anything in the world that is not a Cell, such as the Wizard, enemies and Projectiles. It moves freely over the Material Layer.
 _Avoid_: Actor, object
@@ -170,6 +174,10 @@ _Avoid_: Input frame, input event
 **Time Scale**:
 How many ticks run per sixtieth of a second of real time. Slow motion lowers it, while every tick stays the same size.
 _Avoid_: Time dilation, game speed
+
+**Standstill**:
+A stretch of ticks on which the world does not advance while the interface and Tick Inputs still run, such as a Wand being edited. Nothing uses one yet; the Pause Menu runs no ticks at all.
+_Avoid_: Slowdown, world pause
 
 **Pause Menu**:
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
