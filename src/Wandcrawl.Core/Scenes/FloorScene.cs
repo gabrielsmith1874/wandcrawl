@@ -153,6 +153,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public WandEditor Editor => _editor;
 
+    public bool Editing => _editor.IsOpen;
+
     public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
     /// <summary>Ticks left on the Floor Cleared screen; 0 while playing.</summary>
