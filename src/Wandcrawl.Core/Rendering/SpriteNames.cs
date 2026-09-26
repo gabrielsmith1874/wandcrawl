@@ -32,6 +32,9 @@ public static class SpriteNames
     public const string Brazier = "brazier";
     public const string Statue = "statue";
 
+    /// <summary>The stone stand a Spell waits on to be found.</summary>
+    public const string Pedestal = "pedestal";
+
     public const string Panel = "ui-panel";
     public const string PanelGold = "ui-panel-gold";
     public const string BarWell = "ui-bar";
@@ -170,6 +173,7 @@ public static class SpriteNames
 
         names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
         names.AddRange([Reticle, Dummy, DummyHit]);
+        names.Add(Pedestal);
         return names;
     }
 }
