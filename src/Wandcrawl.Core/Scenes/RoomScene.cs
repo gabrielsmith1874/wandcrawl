@@ -31,9 +31,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
     private const int FootstepTicks = 14;
     private const int ChunkMargin = 2 * ChunkCoord.Size;
 
-    /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells.</summary>
-    private const int ReticleReach = 56;
-
     // Indoors: a deep cool dark under the roof, so every flame reads as a pool of light.
     private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
@@ -142,11 +139,11 @@ public sealed class RoomScene : IPlayScene, IDisposable
         RaiseCues(before);
     }
 
-    /// <summary>Draws the latest tick with the Reticle <see cref="ReticleReach"/> along the Aim, where a pad puts it.</summary>
+    /// <summary>Draws the latest tick with the Reticle <see cref="WandView.ReticleReach"/> along the Aim, where a pad puts it.</summary>
     public void Render(Framebuffer target)
     {
         DrawWorld(target, Motion.Full);
-        var (x, y) = IntMath.Around(AimOrigin.X, AimOrigin.Y, ReticleReach, _run.Input.Aim);
+        var (x, y) = IntMath.Around(AimOrigin.X, AimOrigin.Y, WandView.ReticleReach, _run.Input.Aim);
         DrawOverlay(target, x, y);
     }
 
@@ -278,7 +275,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
     }
 
     /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
-    private static WizardFacing Facing(int aim)
+    internal static WizardFacing Facing(int aim)
     {
         var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
         return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up

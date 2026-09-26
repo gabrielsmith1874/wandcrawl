@@ -23,6 +23,7 @@ Tie-breakers, applied in this order:
 - Keyboard and mouse, and gamepad, from day one, through one input abstraction. The simulation sees only Tick Inputs, never devices.
 - Decided for Wandcrawl: the aim is carried in the Tick Input as an integer angle (1/4096 of a turn, the `Turns.Whole` unit), so a Replay reproduces every shot.
 - Decided for Wandcrawl: holding the cast input casts on every tick the Wand is ready. A press shorter than the wait is not queued.
+- Decided for Wandcrawl: Tab (keyboard) or Back (gamepad) opens and closes the Wand Editing Screen; B also closes it on a gamepad.
 
 ## Wands
 
@@ -121,6 +122,8 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 
 - Capacity is how many Spells the Wand can hold. An empty place is not in the Deck and costs nothing.
 - Capacity limits the Deck, not a cast: a cast may draw every Spell the Wand holds.
+- Decided for Wandcrawl: a Spell found goes into the Wand's first empty place; a full Wand leaves it where it lies.
+- Decided for Wandcrawl: any change to a Wand's Spells (one found, two places swapped, one dropped) fills its Deck again in Wand order (shuffled on a Shuffle Wand), as a recharge does, but keeps its current Mana and the wait running and adds no Recharge Time. Changes come between casts, so the Hand is always empty then.
 
 ### Projectiles in the world
 
@@ -208,7 +211,7 @@ The Material Layer, its Cells and its Reactions come from the engine unchanged: 
 
 ## MVP scope
 
-In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and exit stairs; the starting Wand casts at Training Dummies in the hand-built test Room, not yet on a Floor. Enemies, health and the Wand editing screen are still to come.
+In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and exit stairs; the Wizard casts the starting Wand, finds Spells on Pedestals and edits its Wand on the Wand Editing Screen. Enemies and health are still to come.
 
 | Item | MVP |
 |---|---|
@@ -221,7 +224,11 @@ In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and e
 
 - Decided for Wandcrawl: the MVP Spells are Spark Bolt, Bouncing Burst and Spark Bolt With Trigger (Projectiles), Damage Plus and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
 - Decided for Wandcrawl: the MVP has a few enemy kinds; their number and design are set by the MVP plan.
-- Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies. The editing screen is set by the MVP plan.
+- Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies.
+- Decided for Wandcrawl: each Floor holds 3 Pedestals, in Rooms other than the start and the exit, drawn from the Floor's seed on a stream of their own (so the layout never depends on them). A Pedestal stands 24 Cells north of its Room's middle, inside the clear middle, and holds a Spell drawn evenly from the Spells not excluded from random pools. Walking within 10 Cells of it puts its Spell into the Wand's first empty place; a full Wand leaves it there, and its name shows "WAND FULL" while the Wizard stands by it.
+- Decided for Wandcrawl: the Wand Editing Screen shows the Wand Stats, current Mana, every place in Wand order with its Spell framed by kind, a drop well, and what the highlighted Spell does. Keys or the stick step the highlight left and right (through the drop well, wrapping); Confirm picks a Spell up and puts it down, swapping it with whatever the place holds. The mouse (or the pad cursor) drags a Spell to a place, or clicks it up and clicks it down; a release off every place puts it back. A Spell put in the drop well leaves the Wand and lies at the Wizard's feet as a Loose Spell, taken back only after the Wizard has stepped away from it, so it can be picked up again or swapped for a Pedestal's Spell.
+- Decided for Wandcrawl: the Wand Editing Screen holds the world in a Standstill (ADR 0006) while it is open, and on the ticks it opens and closes: no Wand casts or charges, nothing moves, burns or flows, and the world's clock stops, while its own inputs run on ticks, are recorded in the Input Log and hashed, because its changes reach the Wand. Its own interface cues (open, move, click, refusal) still sound on those ticks, as the Pause Menu's do; no world cue does. It is not the Pause Menu, which runs no ticks at all.
+- Decided for Wandcrawl: the screen opens only while the Wizard stands in a Room (walls and Door gaps included) that is not guarded. In a Passage or a guarded Room it refuses, says why for 2 seconds ("EDIT THE WAND IN A ROOM", "CLEAR THE ROOM TO EDIT THE WAND") with a low refusal sound, and the world goes on.
 - Out of scope for the MVP: further characters, bosses, more Floor designs (Floors past the first repeat the same generator), found Wands with rolled stats, shops and passive items, Always Casts, limited-use Spells, timer and expiry Triggers, meta-progression between runs, co-op.
 
 ### Balance

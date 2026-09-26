@@ -101,6 +101,17 @@ public class InputLogTests
         Assert.Equal(casting, casting.WithoutEdges());
     }
 
+    [Fact]
+    public void Edit_round_trips_and_is_an_edge()
+    {
+        var edit = new TickInput(0, 0, 10, 20, InputActions.Edit | InputActions.Confirm);
+        var text = new InputLog("floor", 1, [edit]).ToString();
+
+        Assert.Contains("1 0 0 10 20 confirm+edit 0", text, StringComparison.Ordinal);
+        Assert.Equal([edit], InputLog.Parse(text).Inputs);
+        Assert.Equal(InputActions.None, edit.WithoutEdges().Actions);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("two words")]

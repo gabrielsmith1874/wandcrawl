@@ -15,6 +15,9 @@ namespace Wandcrawl.Core.Scenes;
 /// </summary>
 internal sealed class WandView
 {
+    /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells; the pad's right stick puts it as far.</summary>
+    public const int ReticleReach = 56;
+
     private const int FlashTicks = 10;
     private const int GlowRadius = 18;
 
