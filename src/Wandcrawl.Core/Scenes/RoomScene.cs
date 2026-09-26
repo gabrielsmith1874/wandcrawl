@@ -94,9 +94,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        var frames = Enum.GetValues<WizardFacing>().SelectMany(facing =>
-            Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
-                .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
+        var frames = SpriteNames.WizardPoses();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);

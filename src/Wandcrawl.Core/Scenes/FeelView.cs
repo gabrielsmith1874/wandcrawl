@@ -47,9 +47,11 @@ internal sealed class FeelView(WandView wand)
     private const int MergeCells = 10;
     private const int DustTicks = 14;
 
-    // Ticks each walk and idle frame of the Wizard shows.
+    // Ticks each walk, idle and Dodge Roll frame of the Wizard shows, and the ticks it shows squashed as a roll lands.
     private const int WalkTicks = 7;
     private const int IdleTicks = 36;
+    private const int RollFrameTicks = 3;
+    private const int LandTicks = 4;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
@@ -121,21 +123,27 @@ internal sealed class FeelView(WandView wand)
     }
 
     /// <summary>
-    /// How the Wizard is drawn: its Sprite, as an index into its facings' idle then walk frames, whether
-    /// it mirrors, and how high a Dodge Roll hops it, in Cells. It faces the Aim while it casts, the way
-    /// it walks otherwise, and down in a <paramref name="still"/> world; in a Dodge Roll it tumbles
-    /// through its facings every few ticks.
+    /// How the Wizard is drawn: its Sprite, as an index into <see cref="SpriteNames.WizardPoses"/>,
+    /// whether it mirrors, and how high a Dodge Roll hops it, in Cells. It faces the Aim while it casts,
+    /// the way it walks otherwise, and down in a <paramref name="still"/> world. A Dodge Roll turns it as
+    /// a ball a quarter every few ticks while airborne, squashes it as it lands, then stands it facing
+    /// the way it rolled as it slides to a stop.
     /// </summary>
     public static (int Sprite, bool Flip, int Lift) Pose(in TickInput input, in Wizard body, long ticks, bool still)
     {
         const int Frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
         if (body.Rolling && !still)
         {
+            // The ticks rolled, 1 on the tick the roll starts.
             var t = WizardSystem.RollTicks - body.Roll;
-            var turn = t / 3 % 4;
-            var tumble = turn switch { 1 => WizardFacing.Down, 3 => WizardFacing.Up, _ => WizardFacing.Side };
-            var lift = t <= WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks + 1 - t) / 8 : 0;
-            return (((int)tumble * Frames) + SpriteNames.WizardIdleFrames, tumble == WizardFacing.Side && body.FacingLeft != (turn == 2), lift);
+            if (t <= WizardSystem.AirborneTicks)
+            {
+                return ((3 * Frames) + ((t - 1) / RollFrameTicks % SpriteNames.WizardRollFrames), body.FacingLeft, t * (WizardSystem.AirborneTicks + 1 - t) / 8);
+            }
+
+            return t <= WizardSystem.AirborneTicks + LandTicks
+                ? ((3 * Frames) + SpriteNames.WizardRollFrames, body.FacingLeft, 0)
+                : (((int)WizardFacing.Side * Frames) + SpriteNames.WizardIdleFrames, body.FacingLeft, 0);
         }
 
         var walking = !still && (input.MoveX != 0 || input.MoveY != 0);
