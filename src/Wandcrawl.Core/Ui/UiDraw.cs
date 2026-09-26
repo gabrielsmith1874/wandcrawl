@@ -59,6 +59,16 @@ public static class UiDraw
         target.FillRect(x + width - 1, y, 1, height, color);
     }
 
+    /// <summary>Why a screen did not open, large across the upper view, fading out over its last ticks.</summary>
+    public static void Refusal(Framebuffer target, string text, int ticksLeft)
+    {
+        const int FadeTicks = 20;
+        var cover = Math.Min(256, ticksLeft * 256 / FadeTicks);
+        var x = (target.Width - TinyFont.Width(text, 2)) / 2;
+        TinyFont.Draw(target, text, x + 2, 62, Shadow, 2, cover);
+        TinyFont.Draw(target, text, x, 60, Danger, 2, cover);
+    }
+
     /// <summary>Darkens every pixel by <paramref name="shift"/> bits.</summary>
     public static void Dim(Framebuffer target, int shift)
     {

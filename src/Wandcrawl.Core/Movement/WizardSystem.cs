@@ -10,7 +10,8 @@ namespace Wandcrawl.Core.Movement;
 /// Moves the Wizard's body by the Tick Input's move intent, slowed by Footing and stopped by impassable
 /// Cells. Its walk reaches full speed over a few ticks and stops over fewer, so it has weight but never
 /// lags the stick. The dodge input starts a Dodge Roll along the move input (the Aim when standing):
-/// fast, slowing as it lands, in the air for its first part.
+/// fast, slowing as it lands, in the air for its first part. Hasted, it walks twice as fast; a roll
+/// stays as it is.
 /// </summary>
 public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
 {
@@ -36,6 +37,9 @@ public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
     /// <summary>Radius of the Wizard's body in Cells.</summary>
     public const int Radius = 3;
 
+    /// <summary>Whether the Wizard walks hasted this tick. Set by the scene before each tick from state it hashes.</summary>
+    public bool Hasted { get; set; }
+
     public void Update(Run run)
     {
         var world = run.World;
@@ -60,6 +64,7 @@ public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
             return;
         }
 
+        speed *= Hasted ? 2 : 1;
         var (tx, ty) = Steering.Toward((long)input.MoveX * speed / TickInput.MoveMax, (long)input.MoveY * speed / TickInput.MoveMax, speed);
         var (vx, vy) = body.Velocity;
         var braking = ((long)tx * vx) + ((long)ty * vy) <= 0 && (vx != 0 || vy != 0);
