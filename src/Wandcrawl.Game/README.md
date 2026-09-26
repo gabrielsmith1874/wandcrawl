@@ -23,17 +23,19 @@ Adding a dependency is an architecture change (ADR 0004).
 - Core's `FileSettingsStore` keeps the Settings at `settings.json` in a `Wandcrawl` folder under the user's app-data folder (`%APPDATA%` on Windows). The shell loads them at start and moves an unreadable file aside to `settings.json.unreadable`. It applies the Settings at start and again whenever they change (from the Pause Menu or F2): volumes, post, fullscreen (borderless, at the desktop's resolution), the window size of a fixed screen scale, the frame cap and vsync. A smoke run is never fullscreen.
 - The shell plays one scene through Core's `PlaySession`: `--scene` (default `room`) on `--seed` (default 1). Pause opens the Pause Menu, and while it is open no tick runs; Restart makes the scene again on the next seed; the shell exits when Quit Game is chosen. Esc never quits on its own.
 - On exit the shell writes the current scene's Input Log to `artifacts/replays/latest.log` (relative to the working directory), ready for `replay`. A smoke run writes none.
-- `SmokeInput` is the fixed script of a smoke run: walk a square round the Room, wobbling.
+- `SmokeInput` is the fixed script of a smoke run: walk a square round the Room, wobbling, the Aim sweeping round and casting two seconds in every three.
 
 | Intent | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move | WASD or arrows | Left stick or D-pad |
+| Aim | Mouse (from the Wizard toward the pointer) | Right stick |
+| Cast (hold) | Left mouse button | Right trigger |
 | Confirm (take a menu entry) | Enter or Space | A |
 | Pause (open the Pause Menu, or back one level in it) | Escape | Start, or B in the menu |
 | Pointer (menu entries) | Mouse, left button | Right stick moves a pad cursor, A presses it |
 | Post on or off | F2 | |
 
-The pointer follows the mouse until the right stick moves, then the pad cursor until the mouse moves again. The pad's A both confirms and presses the pointer. In the Pause Menu, movement steps the highlight (up and down) and the Settings (left and right). The Pause Menu's Controls page lists the same bindings; keep it in step with this table. Aim and cast come with the MVP (see AGENTS.md).
+The pointer follows the mouse until the right stick moves, then the pad cursor until the mouse moves again. In play the right stick aims by its tilt and puts the pointer (and so the Reticle) that way from the Wizard; in the Pause Menu it moves the pad cursor. The mouse's Aim runs from `IPlayScene.AimOrigin`, where the Wizard's Projectiles leave from on the last frame drawn. The pad's A both confirms and presses the pointer. In the Pause Menu, movement steps the highlight (up and down) and the Settings (left and right). The Pause Menu's Controls page lists the same bindings; keep it in step with this table. 
 
 ## Running
 

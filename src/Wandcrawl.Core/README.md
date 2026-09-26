@@ -14,7 +14,7 @@ Adding a dependency is an architecture change (ADR 0004).
 
 | Folder | Namespace | Holds |
 |---|---|---|
-| `Determinism/` | `Wandcrawl.Core.Determinism` | `Rng` (xoshiro256**, named streams), `StateHasher` (stable FNV-1a 64), `IStateHashed` and `IntMath` (integer square root, floor division, and sine, cosine and points around a circle from a quarter-turn table), which simulation code uses in place of floating point (ADR 0002). |
+| `Determinism/` | `Wandcrawl.Core.Determinism` | `Rng` (xoshiro256**, named streams), `StateHasher` (stable FNV-1a 64), `IStateHashed` and `IntMath` (integer square root, floor division, and sine, cosine, the angle of a direction and points around a circle from a quarter-turn table), which simulation code uses in place of floating point (ADR 0002). |
 | `Simulation/` | `Wandcrawl.Core.Simulation` | `SimulationHost` (fixed 60 Hz tick, the Time Scale credit, the blend of a display frame between ticks), `IScene`, `Run` and `ISystem` (Arch world plus ordered systems), `TickInput`, `TimeScale`, `InputLog`, `FixedOrderScheduler` (the deterministic parallel scheduler). |
 | `Entities/` | `Wandcrawl.Core.Entities` | Shared components (`Position`, `Velocity`) and `SpatialHash`. |
 | `Movement/` | `Wandcrawl.Core.Movement` | `Body` (a walker's circle against impassable Cells: sliding along the wall a step meets, slipping round corners, never tunnelling, never pushed deeper, and `NearestFit`), `Footing` and `FootingCatalog` (how each Material treats walkers, and high ground as cliffs), `Steering` (integer movement helpers), the `Wizard` component and `WizardSystem` (moves the Wizard by the Tick Input's move intent, slowed by Footing). |
@@ -66,7 +66,7 @@ Raster primitives live here, not in Art, because the world renderer (ADR 0003) a
 - A scene's `HashState` must cover every value that affects future ticks, in a fixed order. `Render` must not change state.
 - Namespaces match folders.
 - New scenes are registered in `Content.Scenes` (`SceneFactory.Register` for the base game) and are then covered by the determinism and replay tests automatically. The one exception is `StressScene`, too heavy for those theories; it has its own tests.
-- Input reaches the simulation only as `TickInput`. Edges (pointer press, pointer release, confirm, pause) fire on one tick; `PointerHeld` repeats while held. Pointer coordinates are world framebuffer cells. Pause never reaches a tick: the Pause Menu takes it.
+- Input reaches the simulation only as `TickInput`. Edges (pointer press, pointer release, confirm, pause) fire on one tick; `PointerHeld` and `Cast` repeat while held. The Aim is an angle in `Turns.Whole` units, 0 straight up, growing clockwise (`IntMath.SinCos` and `IntMath.Angle` convert). Pointer coordinates are world framebuffer cells. Pause never reaches a tick: the Pause Menu takes it.
 - Slow motion runs fewer ticks per frame; a tick never scales by time (ADR 0006). A scene reports its Time Scale through `IScene.TimeScale` (no scene slows yet); count all durations in ticks.
 - Systems run in the order added to the `Run`, one after another. Any parallel work must run in a fixed order and merge in a fixed order (ADR 0002).
 - Components are plain structs implementing `IStateHashed`, hashing each field explicitly (never raw bytes, padding can differ). Every component type on a live Entity must be registered with `run.Register<T>()`; hashing throws otherwise.
