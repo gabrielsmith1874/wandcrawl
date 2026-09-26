@@ -67,6 +67,9 @@ _Avoid_: Actor, object
 The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
 _Avoid_: Hero, player (when meaning the Entity), avatar
 
+**Dodge Roll**:
+The Wizard's quick tumble along the way it moves, or along the Aim when standing, in which it cannot cast. For its first part it is in the air, where no touch or Shot hurts it.
+
 **Footing**:
 How a Cell treats whoever walks on it: open, slowing (water, oil, ice) or impassable (stone, walls, cliffs).
 _Avoid_: Walkability, terrain type

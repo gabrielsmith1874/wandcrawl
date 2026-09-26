@@ -23,6 +23,7 @@ Tie-breakers, applied in this order:
 - Keyboard and mouse, and gamepad, from day one, through one input abstraction. The simulation sees only Tick Inputs, never devices.
 - Decided for Wandcrawl: the aim is carried in the Tick Input as an integer angle (1/4096 of a turn, the `Turns.Whole` unit), so a Replay reproduces every shot.
 - Decided for Wandcrawl: holding the cast input casts on every tick the Wand is ready. A press shorter than the wait is not queued.
+- Decided for Wandcrawl: a Dodge Roll, as in Enter the Gungeon, on Space or the right mouse button (the left trigger or shoulder on a pad): 22 ticks and about 38 Cells along the move input (the Aim when standing still), fast at first and slowing to half as it lands; the first 13 ticks are in the air, where touches and Shots pass the Wizard; the Wand holds (still charging) for the whole roll, and the next roll waits 8 ticks after it. Fire underfoot still sets the Wizard Burning. It is the answer to a runner's dash or a spitter's line that the Wand alone does not give.
 - Decided for Wandcrawl: Tab (keyboard) or Back (gamepad) opens and closes the Wand Editing Screen; B also closes it on a gamepad.
 
 ## Wands

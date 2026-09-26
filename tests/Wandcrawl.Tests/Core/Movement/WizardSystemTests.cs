@@ -72,6 +72,42 @@ public class WizardSystemTests
     }
 
     [Fact]
+    public void A_dodge_rolls_the_wizard_far_along_the_move_input_and_it_rests_before_the_next()
+    {
+        using var rolled = new Walker();
+        using var walked = new Walker();
+        var dodge = Walker.Move(0, TickInput.MoveMax) with { Actions = InputActions.Dodge };
+
+        rolled.Step(1, dodge);
+        rolled.Step(WizardSystem.RollTicks - 1, Walker.Move(0, TickInput.MoveMax));
+        walked.Step(WizardSystem.RollTicks, Walker.Move(0, TickInput.MoveMax));
+
+        Assert.Equal(0, rolled.At.X);
+        Assert.InRange(rolled.At.Y, 32 * Position.SubCells, 44 * Position.SubCells);
+        Assert.True(rolled.At.Y > 2 * walked.At.Y, "A roll covers more than twice a walk's ground.");
+        Assert.False(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
+
+        rolled.Step(1, dodge);
+        Assert.False(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
+        rolled.Step(WizardSystem.RollRestTicks);
+        rolled.Step(1, dodge);
+        Assert.True(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
+    }
+
+    [Fact]
+    public void Standing_still_the_wizard_rolls_along_the_aim_and_a_press_mid_roll_changes_nothing()
+    {
+        using var walker = new Walker();
+
+        walker.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 3072));
+        walker.Step(5, new TickInput(0, TickInput.MoveMax, 0, 0, InputActions.Dodge, 0));
+
+        Assert.True(walker.At.X < -10 * Position.SubCells, $"The roll went to x = {walker.At.CellX}, not west.");
+        Assert.Equal(0, walker.At.Y);
+        Assert.Equal(WizardSystem.RollTicks - 6, walker.Run.World.Get<Wizard>(walker.Wizard).Roll);
+    }
+
+    [Fact]
     public void Footing_slows_the_wizard_in_water()
     {
         using var dry = new Walker();

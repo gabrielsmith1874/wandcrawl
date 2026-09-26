@@ -1,6 +1,7 @@
 using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Simulation;
@@ -44,15 +45,18 @@ internal sealed class FeelView(WandView wand)
     private const int HurtEdge = 28;
     private const int MergeCells = 10;
     private const int MergeTicks = 12;
+    private const int DustTicks = 14;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
     private static readonly Rgba32 SmallHit = Rgba32.FromRgb(0xffe07a);
     private static readonly Rgba32 BigHit = Rgba32.FromRgb(0xffb24a);
+    private static readonly Rgba32 Dust = Rgba32.FromRgb(0xb8a890);
 
     private readonly ScreenShake _shake = new();
     private readonly List<(Impact Impact, long Tick)> _sparks = [];
     private readonly List<(int Damage, int X, int Y, long Tick)> _numbers = [];
+    private readonly List<(int X, int Y, long Tick)> _dust = [];
     // The world's tick, which a held world stops, and every tick stepped, which the shake runs on so it never freezes.
     private long _tick;
     private long _time;
@@ -87,7 +91,24 @@ internal sealed class FeelView(WandView wand)
         _kick = (_kick.X / 2, _kick.Y / 2);
         _sparks.RemoveAll(s => tick - s.Tick >= SparkTicks);
         _numbers.RemoveAll(n => tick - n.Tick >= NumberTicks);
+        _dust.RemoveAll(d => tick - d.Tick >= DustTicks);
     }
+
+    /// <summary>
+    /// The Wizard's pose in a Dodge Roll: tumbling through its facings every few ticks, and how high it
+    /// hops, in Cells, while in the air.
+    /// </summary>
+    public static (WizardFacing Facing, bool Flip, int Lift) Tumble(in Wizard body)
+    {
+        var t = WizardSystem.RollTicks - body.Roll;
+        var turn = t / 3 % 4;
+        var facing = turn switch { 1 => WizardFacing.Down, 3 => WizardFacing.Up, _ => WizardFacing.Side };
+        var lift = t < WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks - t) / 8 : 0;
+        return (facing, turn == 2 ? !body.FacingLeft : body.FacingLeft, lift);
+    }
+
+    /// <summary>A Dodge Roll starting from ground Cell (<paramref name="x"/>, <paramref name="y"/>) on this tick: a puff of dust.</summary>
+    public void Rolled(int x, int y) => _dust.Add((x, y, _tick));
 
     /// <summary>A cast along <paramref name="aim"/> on this tick, its focus flaring <paramref name="glow"/>.</summary>
     public void Cast(int aim, Rgba32 glow)
@@ -184,6 +205,17 @@ internal sealed class FeelView(WandView wand)
         if (flashes && age < 2)
         {
             Star(target, focusX, focusY, _castAim, _castGlow, age == 0 ? 256 : 150);
+        }
+
+        foreach (var (x, y, at) in _dust)
+        {
+            var puff = (int)(_tick - at);
+            for (var m = 0; m < 8; m++)
+            {
+                // Flattened to the ground: half as far up and down as across.
+                var (px, py) = IntMath.Around(camera.ScreenX(x), camera.ScreenY(y), 2 + (puff * (3 + (m % 2)) / 4), (m * Turns.Whole / 8) + 256);
+                target.Blend(px, camera.ScreenY(y) + ((py - camera.ScreenY(y)) / 2), Dust, 200 - (puff * 200 / DustTicks));
+            }
         }
 
         foreach (var (impact, at) in _sparks)

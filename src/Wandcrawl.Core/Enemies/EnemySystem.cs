@@ -51,6 +51,7 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
 
         var target = world.Get<Position>(wizard);
         ref var hurt = ref world.Get<Health>(wizard);
+        var airborne = world.Get<Wizard>(wizard).Airborne;
         var index = 0;
         foreach (ref var chunk in world.Query(Enemies))
         {
@@ -85,7 +86,7 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
                     _fired.Add((at, shot));
                 }
 
-                if (!hurt.Dead && Steering.Within(at, target, kind.Radius + WizardSystem.Radius + 1))
+                if (!hurt.Dead && !airborne && Steering.Within(at, target, kind.Radius + WizardSystem.Radius + 1))
                 {
                     var (kx, ky) = Steering.Toward((long)(target.X - at.X) * 64, (long)(target.Y - at.Y) * 64, WizardKnock);
                     hurt.Hurt(kind.ContactDamage, WizardGrace, kx, ky);
