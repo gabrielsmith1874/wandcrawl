@@ -23,6 +23,8 @@ namespace Wandcrawl.Core.Scenes;
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
 /// without end. Doors open as the Wizard comes up to them. Every Room but the start and exit Rooms is
 /// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
+/// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, its Health bar shows
+/// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
 /// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
 /// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
@@ -79,6 +81,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private static readonly Rgba32 LockLight = new(220, 60, 60);
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
+    private static readonly QueryDescription Bodies = new QueryDescription().WithAll<Enemy, Health>();
+    private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob>();
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
 
     private readonly Run _run;
@@ -108,6 +112,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly WandEditor _editor = new();
     private readonly WandEditorView _editorView;
     private readonly ShotSystem _shots;
+    private readonly EnemySystem _enemies;
+    private readonly LobSystem _lobs;
     private readonly HealthSystem _health;
     private readonly EncounterSystem _encounters;
     private readonly EnemyView _enemyView;
@@ -156,6 +162,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Health>();
         _run.Register<Enemy>();
         _run.Register<Shot>();
+        _run.Register<Lob>();
         _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth));
         _run.Add(new WizardSystem(_wizard, _layer));
         _run.Register<Projectile>();
@@ -165,13 +172,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _projectiles = new ProjectileSystem(_layer);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
         _shots = new ShotSystem(_wizard, _layer);
+        _lobs = new LobSystem(_wizard, _layer);
         _health = new HealthSystem(_wizard, _layer);
-        _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"));
+        _enemies = new EnemySystem(_wizard, _layer, _run.Stream("enemies.brains"));
+        _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"), _enemies);
         _run.Add(_wand);
         _run.Add(_projectiles);
         _run.Add(_loose);
-        _run.Add(new EnemySystem(_wizard, _layer, _run.Stream("enemies.brains")));
+        _run.Add(_enemies);
         _run.Add(_shots);
+        _run.Add(_lobs);
         _run.Add(_health);
         _run.Add(_encounters);
         Enter(1);
@@ -253,8 +263,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
 
-    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts.</summary>
+    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts; full against a Boss.</summary>
     private int Intensity => !Fighting ? 0
+        : Boss() is not null ? 100
         : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= LowHearts * HealthHud.PointsPerHeart ? 25 : 0));
 
     public void Step(long tick, in TickInput input)
@@ -315,7 +326,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _advanced = true;
         _effects.Step();
         _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(at, _run.World.Get<Wizard>(_wizard).FacingLeft), stepped.Aim, _ticks, Settings.Flashes);
-        _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks);
+        _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks, _lobs.Splashes);
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
@@ -335,7 +346,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
         else if (Floor.Reached)
         {
-            _cleared = ClearedTicks;
+            // The Floor Cleared screen holds the world itself, so a kill on the same tick holds nothing more.
+            (_cleared, _hitstop) = (ClearedTicks, 0);
         }
     }
 
@@ -425,6 +437,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
+        _run.World.Destroy(Lobs);
         _effects.Clear();
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
@@ -503,9 +516,31 @@ public sealed class FloorScene : IPlayScene, IDisposable
             Cues.Raise(SoundCue.Clear);
         }
 
-        foreach (var (what, x, y, _) in _health.Events)
+        foreach (var (what, x, y, kind) in _health.Events)
         {
-            Cues.Raise(what switch { BodyEvent.Slain => SoundCue.Slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+            var slain = kind is { } k ? _run.Content.Enemies[k].SlainCue : SoundCue.Slain;
+            Cues.Raise(what switch { BodyEvent.Slain => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+        }
+
+        foreach (var (what, at, id) in _enemies.Events)
+        {
+            var kind = _run.Content.Enemies[id];
+            var cue = what switch
+            {
+                EnemyEvent.Fired => kind.FireCue,
+                EnemyEvent.Windup => kind.WindupCue,
+                EnemyEvent.Summoned => SoundCue.Spawn,
+                _ => SoundCue.Spit,
+            };
+            if (cue is { } heard)
+            {
+                Cues.Raise(heard, at.CellX - wizard.CellX, at.CellY - wizard.CellY);
+            }
+        }
+
+        foreach (var (x, y, _) in _lobs.Splashes)
+        {
+            Cues.Raise(SoundCue.Splat, x - wizard.CellX, y - wizard.CellY);
         }
 
         foreach (var (end, x, y) in _shots.Ends)
@@ -521,19 +556,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
             {
                 var (x, y) = Floor.Plan.Doors[i].Center;
                 Cues.Raise(now == DoorState.Open ? SoundCue.DoorOpen : SoundCue.DoorShut, x - wizard.CellX, y - wizard.CellY);
-            }
-        }
-
-        foreach (ref var chunk in _run.World.Query(Shots))
-        {
-            var shots = chunk.GetSpan<Shot>();
-            var at = chunk.GetSpan<Position>();
-            for (var i = 0; i < chunk.Count; i++)
-            {
-                if (shots[i].Age == 0)
-                {
-                    Cues.Raise(SoundCue.Spit, at[i].CellX - wizard.CellX, at[i].CellY - wizard.CellY);
-                }
             }
         }
 
@@ -648,6 +670,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);
         _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
         _hearts.Draw(target, Health);
+        if (_cleared == 0 && _over == 0 && Boss() is var (kind, health, rising))
+        {
+            _view.DrawBossBar(target, kind.Name, health.Points, health.Max, rising);
+        }
+        else
+        {
+            _view.HideBossBar();
+        }
         if (_cleared > 0)
         {
             _view.DrawCleared(target, Floor.Depth);
@@ -696,12 +726,46 @@ public sealed class FloorScene : IPlayScene, IDisposable
         return _waiting;
     }
 
+    /// <summary>
+    /// The Boss fighting in the Room the Wizard is in, if any: its kind, its Health, and how far it has
+    /// risen through its spawn Telegraph, out of 256.
+    /// </summary>
+    private (EnemyKind Kind, Health Health, int Rising)? Boss()
+    {
+        var room = Floor.Current;
+        if (room < 0 || !Floor.IsGuarded(room))
+        {
+            return null;
+        }
+
+        foreach (ref var chunk in _run.World.Query(Bodies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var healths = chunk.GetSpan<Health>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var kind = _run.Content.Enemies[enemies[i].Kind];
+                if (enemies[i].Room == room && kind.IsBoss && !healths[i].Dead)
+                {
+                    var rising = enemies[i].Active ? 256 : (EncounterSystem.SpawnTicks - enemies[i].Timer) * 256 / EncounterSystem.SpawnTicks;
+                    return (kind, healths[i], rising);
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The glow over the exit stairs and a red glow at every locked Door, lights that stand still, so the Light Field bakes them.</summary>
     private void QueueFloorLights(LightList lights)
     {
         var plan = Floor.Plan;
+        // The stairs of a Boss Room light only once its Boss is slain.
         var (sx, sy) = plan.ShapeOf(plan.Exit).Stairs.Center;
-        lights.Field.AddPoint(sx, sy, 56, StairsLight, 220);
+        if (!Floor.IsGuarded(plan.Exit))
+        {
+            lights.Field.AddPoint(sx, sy, 56, StairsLight, 220);
+        }
         for (var i = 0; i < plan.Doors.Count; i++)
         {
             if (Floor.DoorAt(i) == DoorState.Locked)
@@ -765,12 +829,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var pixels = MemoryMarshal.Cast<Rgba32, uint>(target.Pixels);
         var marks = _renderer.Drawn;
         var hud = _view.Hud;
+        var bar = _view.BossBar;
         var hearts = HealthHud.Covers(WizardHealth);
         for (var y = 0; y < target.Height; y++)
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }

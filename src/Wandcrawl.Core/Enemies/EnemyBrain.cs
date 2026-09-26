@@ -1,6 +1,9 @@
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
 
 namespace Wandcrawl.Core.Enemies;
 
@@ -15,11 +18,58 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
     public int Distance => Steering.Length(ToWizardX, ToWizardY);
 }
 
-/// <summary>What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, and the Shot it fires, if any.</summary>
+/// <summary>
+/// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
+/// if any, and a Boss's greater acts: a ring of Shots, adds summoned, Lobs thrown. <see cref="Windup"/>
+/// marks the tick an attack's Telegraph starts.
+/// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
     public static EnemyAct Still => default;
+
+    public RingOfShots? Ring { get; init; }
+
+    public Summoning? Summon { get; init; }
+
+    public Lobbing? Lob { get; init; }
+
+    public bool Windup { get; init; }
 }
+
+/// <summary>
+/// <paramref name="Count"/> Shots fired all round at once, evenly spaced from angle <paramref name="Offset"/>
+/// (in <see cref="Turns.Whole"/> units, 0 straight up, clockwise), leaving out those within half of
+/// <paramref name="GapWidth"/> of angle <paramref name="Gap"/>, so a lane stays open to slip through.
+/// </summary>
+public readonly record struct RingOfShots(int Count, int Offset, int Gap, int GapWidth, int Speed, int Damage)
+{
+    /// <summary>The angle of each Shot of the ring, the gap left out.</summary>
+    public IEnumerable<int> Angles()
+    {
+        const int Whole = Turns.Whole;
+        for (var i = 0; i < Count; i++)
+        {
+            var angle = (((Offset + (i * Whole / Count)) % Whole) + Whole) % Whole;
+            var off = Math.Abs(angle - (((Gap % Whole) + Whole) % Whole));
+            if (Math.Min(off, Whole - off) * 2 >= GapWidth)
+            {
+                yield return angle;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Adds of <paramref name="Kinds"/> (one each) rising round the summoner behind the spawn Telegraph, as
+/// many as fit while its Room holds at most <paramref name="Most"/> enemies besides Bosses.
+/// </summary>
+public readonly record struct Summoning(IReadOnlyList<NamespacedId> Kinds, int Most);
+
+/// <summary>
+/// <paramref name="Count"/> Lobs thrown at once: the first at the Wizard's feet, the rest up to
+/// <paramref name="Spread"/> Cells round it, each landing after <paramref name="Flight"/> ticks.
+/// </summary>
+public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage);
 
 /// <summary>
 /// How an Enemy Kind fights: each tick it reads its <see cref="EnemySense"/>, moves its <see cref="Enemy"/>
@@ -44,6 +94,9 @@ public abstract class EnemyBrain
 
     /// <summary>How far through its attack's Telegraph <paramref name="self"/> is, out of 256; -1 when it is not winding up.</summary>
     public virtual int Telegraph(in Enemy self) => -1;
+
+    /// <summary>The ring of Shots <paramref name="self"/> is winding up to fire, if any, for its Telegraph.</summary>
+    public virtual RingOfShots? RingAhead(in Enemy self) => null;
 
     /// <summary>Whether <paramref name="self"/> is rushing along its aim.</summary>
     public virtual bool Rushing(in Enemy self) => false;

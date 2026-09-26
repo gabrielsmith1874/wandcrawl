@@ -275,9 +275,10 @@ public sealed class MaterialLayer : IDisposable
     /// becoming it, so what burns or melts away leaves the Ground below.
     /// Cells already holding the same Material are passed over, so repeated deposits merge into one
     /// pile no wider than a few Cells. With <paramref name="alightEvery"/> above 0, every that many Cells
-    /// written the next is set alight on its deposit. Returns the number of Cells written.
+    /// written the next is set alight on its deposit. With <paramref name="onto"/>, only the bare Cells it
+    /// accepts are written, such as open floor and never a wall. Returns the number of Cells written.
     /// </summary>
-    public int Deposit(int x, int y, MaterialId material, int amount, int alightEvery = 0)
+    public int Deposit(int x, int y, MaterialId material, int amount, int alightEvery = 0, Predicate<Cell>? onto = null)
     {
         if (material == MaterialId.None)
         {
@@ -297,7 +298,7 @@ public sealed class MaterialLayer : IDisposable
             var cx = x + dx;
             var cy = y + dy;
             if (_active.TryGetValue(ChunkCoord.Of(cx, cy), out var chunk)
-                && chunk.Cells[ChunkCoord.IndexOf(cx, cy)] is { IsBare: true } cell && cell.Material != material)
+                && chunk.Cells[ChunkCoord.IndexOf(cx, cy)] is { IsBare: true } cell && cell.Material != material && (onto is null || onto(cell)))
             {
                 ChunkSimulator.Transform(chunk, cx & ChunkCoord.Mask, cy & ChunkCoord.Mask, material, keepGround: true);
                 if (alightEvery > 0 && written % alightEvery == alightEvery - 1)
