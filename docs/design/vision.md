@@ -101,6 +101,7 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 - The Wand's Cast Delay applies after every cast. Spells in the main group add their Cast Delay modifiers to it for that cast only; negative modifiers take time off.
 - Recharge Time applies only when the Wand recharges. Recharge Time modifiers count from every Spell cast, main group or Payload.
 - Decided for Wandcrawl: Recharge Time modifiers add up over every cast since the last recharge and are used, and cleared, when the next recharge starts. (The wiki says Recharge Time "can be changed by spells from anywhere" and advises placing Reduce Recharge Time early, but does not say whether casts before the last one count.)
+- Decided for Wandcrawl: a recharge fills the Deck at the end of the cast that set it off, so the Deck is whole again while the Recharge Time runs.
 - Decided for Wandcrawl: the total Cast Delay is at least 1 tick, so a Wand casts at most once per tick; the total Recharge Time is at least 0.
 
 ### Shuffle
@@ -114,6 +115,7 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 - A Projectile's Spread is the Wand's Spread plus the Spread modifiers of every Spell in its group. Negative Spread only cancels positive Spread; it never adds accuracy past zero.
 - Decided for Wandcrawl: each Projectile leaves at the aim plus a uniform random integer angle between minus and plus its Spread, one roll per Projectile from the Wand's Rng stream.
 - Decided for Wandcrawl: a Payload's Projectiles take Spread from the Wand and their own group's Spells, around the direction the Trigger was flying when it hit.
+- Decided for Wandcrawl: every Spread roll of a cast is made during the cast, group by group, depth first, Payloads included, and kept with its Projectile; a Payload's roll is applied around the Trigger's direction when it hits. A Projectile whose Spread is zero takes no roll.
 
 ### Capacity
 

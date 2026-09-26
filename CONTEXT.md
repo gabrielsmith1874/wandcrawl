@@ -145,9 +145,21 @@ _Avoid_: Multishot
 **Trigger**:
 A Projectile that draws a Payload for itself and releases it when it hits something.
 
+**Training Dummy**:
+A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
+_Avoid_: Target dummy, test enemy
+
 **Payload**:
 The Spells a Trigger draws for itself during the cast, released as Projectiles when the Trigger hits. The Modifiers of the cast do not reach it; its own Modifiers apply only within it.
 _Avoid_: Child spell, sub-spell
+
+**Aim**:
+The direction the Wizard casts toward, carried in each Tick Input as an angle. Every Projectile of a cast leaves along it, scattered only by Spread.
+_Avoid_: Facing (that is which way the Wizard's Sprite looks)
+
+**Reticle**:
+The mark drawn where the player aims.
+_Avoid_: Crosshair, cursor (that is the interface pointer)
 
 ### Rooms
 
