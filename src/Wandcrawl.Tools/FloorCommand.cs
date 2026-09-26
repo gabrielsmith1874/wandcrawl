@@ -15,25 +15,27 @@ namespace Wandcrawl.Tools;
 /// run, every Cell as generated. With <c>--room</c> it plays the <c>floor</c> scene, walking the Wizard
 /// from the start Room by the Doors to that Room of the first Floor (down the stairs, for the exit Room,
 /// to the Floor Cleared screen), and writes the lit frame on arrival;
-/// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name.
+/// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
+/// <c>--guard</c> marks a Room as holding enemies, so its Doors lock once the Wizard is inside.
 /// </summary>
-public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale)
+public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, int Guard = -1)
 {
-    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>]] [--scale <k>]";
+    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--guard <i>]] [--scale <k>]";
 
     // A walk that has not arrived by then is stuck.
     private const int MostTicks = 60 * 60 * 10;
 
     public static FloorCommand Parse(IReadOnlyList<string> args)
     {
-        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale");
+        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "guard");
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
             cli.OptionalInt("depth", fallback: 1, min: 1),
             cli.OptionalInt("room", fallback: -1, min: 0),
             cli.OptionalInt("every", fallback: 0, min: 1),
-            cli.OptionalInt("scale", fallback: 1, min: 1));
+            cli.OptionalInt("scale", fallback: 1, min: 1),
+            cli.OptionalInt("guard", fallback: -1, min: 0));
     }
 
     public void Run(TextWriter log)
@@ -48,9 +50,14 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         using var host = new SimulationHost(new FloorScene(Seed, Content.Base, ArtBake.Atlas()));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
-        if (Room >= plan.Rooms.Count)
+        if (Room >= plan.Rooms.Count || Guard >= plan.Rooms.Count)
         {
-            throw new UsageException($"'--room' must be below {plan.Rooms.Count}, the Rooms of the Floor.");
+            throw new UsageException($"'--room' and '--guard' must be below {plan.Rooms.Count}, the Rooms of the Floor.");
+        }
+
+        if (Guard >= 0)
+        {
+            scene.Floor.Guard(Guard);
         }
 
         var route = FloorRoute.Between(plan, plan.Start, Room);
