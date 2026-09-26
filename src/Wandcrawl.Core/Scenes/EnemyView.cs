@@ -23,7 +23,7 @@ internal sealed class EnemyView
     private const int Sub = Position.SubCells;
 
     // How high over its feet a slain enemy bursts, and how far its blast reaches, in Cells.
-    private const int Chest = 6;
+    private const int Torso = 6;
     private const int KillBlast = 16;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
@@ -93,13 +93,13 @@ internal sealed class EnemyView
         switch (what)
         {
             case BodyEvent.Slain when kind is { } k:
-                _effects.Blast(_blasts[k.Index], x, y, Chest, KillBlast);
-                _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Chest * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
+                _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast);
+                _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
                 break;
             case BodyEvent.Ignited:
-                _effects.Burst(EffectLook.Fire, sx, sy, Chest * Sub, 5, 10, BurstParts.Core | BurstParts.Ring, 26, 260);
+                _effects.Burst(EffectLook.Fire, sx, sy, Torso * Sub, 5, 10, BurstParts.Core | BurstParts.Ring, 26, 260);
                 _effects.Spray(MoteKind.Flame, EffectLook.Fire, sx, sy, Sub * 2, 12, 240, 0, Turns.Whole, 18, lift: 110);
-                _effects.Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, Chest * Sub, 6, 90, 0, Turns.Whole, 30, lift: 80);
+                _effects.Spray(MoteKind.Ember, EffectLook.Fire, sx, sy, Torso * Sub, 6, 90, 0, Turns.Whole, 30, lift: 80);
                 break;
             case BodyEvent.Quenched:
                 _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 10, 90, 0, Turns.Whole, 36, lift: 70, size: 3);
@@ -243,10 +243,10 @@ internal sealed class EnemyView
                 if (healths[i].Burning > 0 && beat % 2 == 0)
                 {
                     var p = positions[i];
-                    _effects.Spray(MoteKind.Ember, EffectLook.Fire, p.X, p.Y, Chest * Sub, 1, 50, 0, Turns.Whole, 28, lift: 70);
+                    _effects.Spray(MoteKind.Ember, EffectLook.Fire, p.X, p.Y, Torso * Sub, 1, 50, 0, Turns.Whole, 28, lift: 70);
                     if (beat % 6 == 0)
                     {
-                        _effects.Spray(MoteKind.Smoke, EffectLook.Smoke, p.X, p.Y, Chest * Sub * 2, 1, 20, 0, Turns.Whole, 36, lift: 50, size: 2);
+                        _effects.Spray(MoteKind.Smoke, EffectLook.Smoke, p.X, p.Y, Torso * Sub * 2, 1, 20, 0, Turns.Whole, 36, lift: 50, size: 2);
                     }
                 }
             }
