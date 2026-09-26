@@ -110,7 +110,7 @@ public class FloorSceneTests
 
         Assert.Equal(hash, host.StateHash());
         Assert.Equal(255, frame[frame.Width - 10, 10].A);
-        Assert.Equal(0, frame[10, frame.Height - 10].A);
+        Assert.Equal(0, frame[frame.Width - 10, frame.Height - 10].A);
     }
 
     [Fact]

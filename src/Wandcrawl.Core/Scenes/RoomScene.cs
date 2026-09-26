@@ -278,7 +278,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
     }
 
     /// <summary>The Wizard's Sprite while it casts: up or down within an eighth of a turn of straight up or down, else to the side.</summary>
-    private static WizardFacing Facing(int aim)
+    internal static WizardFacing Facing(int aim)
     {
         var a = ((aim % Turns.Whole) + Turns.Whole) % Turns.Whole;
         return a <= Turns.Whole / 8 || a >= Turns.Whole * 7 / 8 ? WizardFacing.Up
