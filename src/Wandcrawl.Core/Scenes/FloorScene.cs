@@ -103,6 +103,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _over;
     private int _slain;
     private int _hitstop;
+
+    // A dodge pressed during a Hitstop, kept for the first tick that moves the world again, so no press is lost (ADR 0006).
+    private InputActions _dodge;
     private int _slow;
 
     // Presentation only: whether the last tick moved the world, and the last Tick Input, for a render without a pointer.
@@ -251,6 +254,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_hitstop > 0)
         {
             _hitstop--;
+            _dodge |= input.Actions & InputActions.Dodge;
             _feel.Step(_ticks, input, false);
             return;
         }
@@ -269,9 +273,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
             return;
         }
 
+        var stepped = input with { Actions = input.Actions | _dodge };
+        _dodge = InputActions.None;
         var before = WizardPosition;
         var health = Health.Points;
-        _run.Step(_ticks++, input);
+        _run.Step(_ticks++, stepped);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
         _layer.Step();
@@ -284,7 +290,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
         _hitstop = knocked ? HurtHitstop : slain > 0 ? KillHitstop : 0;
         _slow = _encounters.Cleared >= 0 ? ClearSlowTicks : Math.Max(0, _slow - 1);
-        Feel(input, health);
+        Feel(stepped, health);
         RaiseCues(before, health);
         if (Health.Dead)
         {
@@ -325,6 +331,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         hasher.Add(_over);
         hasher.Add(_slain);
         hasher.Add(_hitstop);
+        hasher.Add((int)_dodge);
         hasher.Add(_slow);
         Floor.AddTo(hasher);
         _encounters.AddTo(hasher);
@@ -339,7 +346,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} slow={_slow} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
