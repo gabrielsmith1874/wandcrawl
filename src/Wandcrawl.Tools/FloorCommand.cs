@@ -111,6 +111,8 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             }
         }
 
+        log.WriteLine($"reached Room {Room} of Floor {scene.Floor.Depth}");
+
         // Stand a moment, drawing each tick as the game does, so the Light Field rebakes what changed
         // since the last frame (a few Chunks a tick); down the exit stairs, the Floor Cleared screen
         // shows, and once the Wizard dies, the Game Over screen, ready for the next run.
