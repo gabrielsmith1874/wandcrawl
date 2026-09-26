@@ -269,7 +269,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             if (Floor.DoorAt(i) == DoorState.Locked)
             {
-                var (dx, dy) = plan.Doors[i].Center;
+                // At the Door's mouth in its Room: from inside the slab, the stone would shade it all.
+                var (dx, dy) = plan.ShapeOf(plan.Doors[i].Room).Way(plan.Doors[i]).Mouth;
                 lights.Field.AddPoint(dx, dy, 28, LockLight, 180);
             }
         }
