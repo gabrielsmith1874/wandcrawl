@@ -64,9 +64,6 @@ public sealed class Floor : IStateHashed
 
     public bool IsGuarded(int room) => _guarded[room];
 
-    /// <summary>Sets Door <paramref name="door"/>; its slab follows on the next <see cref="Update"/>.</summary>
-    public void SetDoor(int door, DoorState state) => _doors[door] = state;
-
     /// <summary>Marks Room <paramref name="room"/> as holding enemies: its Doors lock once the Wizard is inside, until <see cref="Clear"/>.</summary>
     public void Guard(int room) => _guarded[room] = true;
 
@@ -110,8 +107,7 @@ public sealed class Floor : IStateHashed
                 _doors[i] = DoorState.Open;
             }
 
-            var (cx, cy) = opening.Center;
-            if (layer.TryGetCell(cx, cy, out var cell) && (cell == Slab) != (_doors[i] != DoorState.Open))
+            if (Mismatched(layer, opening, _doors[i] != DoorState.Open))
             {
                 if (_doors[i] == DoorState.Open)
                 {
@@ -123,6 +119,24 @@ public sealed class Floor : IStateHashed
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a Cell of <paramref name="opening"/> in the Active Chunks disagrees with whether it is
+    /// <paramref name="shut"/>. The corners and middle are read, so an opening across a chunk edge is
+    /// caught when the chunk holding either part of it is generated afresh.
+    /// </summary>
+    private static bool Mismatched(MaterialLayer layer, Box opening, bool shut)
+    {
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[opening.Center, (opening.Left, opening.Top), (opening.Right, opening.Top), (opening.Left, opening.Bottom), (opening.Right, opening.Bottom)])
+        {
+            if (layer.TryGetCell(x, y, out var cell) && (cell == Slab) != shut)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void AddTo(StateHasher hasher)

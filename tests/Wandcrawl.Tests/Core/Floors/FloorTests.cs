@@ -23,10 +23,33 @@ public class FloorTests
         Assert.Equal(Floor.Slab, layer.At(dx, dy));
         Assert.True(FootingCatalog.Of(layer.At(dx, dy)).Impassable);
 
-        floor.Update(layer, dx, dy + Toward(plan.Doors[door].Side, Floor.OpenReach));
+        var (fx, fy) = InFrom(plan.Doors[door], Floor.OpenReach + 1);
+        floor.Update(layer, fx, fy);
+        Assert.Equal(DoorState.Closed, floor.DoorAt(door));
 
+        (fx, fy) = InFrom(plan.Doors[door], Floor.OpenReach);
+        floor.Update(layer, fx, fy);
         Assert.Equal(DoorState.Open, floor.DoorAt(door));
         Assert.False(FootingCatalog.Of(layer.At(dx, dy)).Impassable);
+    }
+
+    [Fact]
+    public void A_shut_door_across_a_chunk_edge_is_shut_in_the_chunk_without_its_middle()
+    {
+        var chunks = new FloorChunks(1, Content.Base);
+        var (door, corner) = chunks.Plan(1).Doors
+            .SelectMany((d, i) => new[] { (i, (X: d.Opening.Left, Y: d.Opening.Top)), (i, (X: d.Opening.Right, Y: d.Opening.Bottom)) }
+                .Where(c => ChunkCoord.Of(c.Item2.X, c.Item2.Y) != ChunkCoord.Of(d.Center.X, d.Center.Y)))
+            .First();
+        var floor = new Floor(chunks.Plan(1), 1);
+        using var layer = new MaterialLayer(1, new MaterialLayerOptions { ActiveWidth = 1, ActiveHeight = 1 }, chunks);
+        layer.SetFocus(corner.X, corner.Y);
+        Assert.NotEqual(Floor.Slab, layer.At(corner.X, corner.Y));
+
+        floor.Update(layer, -1000, -1000);
+
+        Assert.Equal(DoorState.Closed, floor.DoorAt(door));
+        Assert.Equal(Floor.Slab, layer.At(corner.X, corner.Y));
     }
 
     [Fact]
@@ -120,6 +143,15 @@ public class FloorTests
         layer.SetFocus(x, y);
         return (new Floor(plan, 1), layer);
     }
+
+    /// <summary>The Cell <paramref name="by"/> Cells into its Room from the inner edge of <paramref name="door"/>, across from its middle.</summary>
+    private static (int X, int Y) InFrom(DoorPlan door, int by) => door.Side switch
+    {
+        Side.North => (door.Center.X, door.Opening.Bottom + by),
+        Side.South => (door.Center.X, door.Opening.Top - by),
+        Side.East => (door.Opening.Left - by, door.Center.Y),
+        _ => (door.Opening.Right + by, door.Center.Y),
+    };
 
     /// <summary>Cells <paramref name="by"/> from a Door on <paramref name="side"/> of its Room, into the Room, along the axis the Door faces.</summary>
     private static int Toward(Side side, int by) => side switch

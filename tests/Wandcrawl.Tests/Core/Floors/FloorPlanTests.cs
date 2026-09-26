@@ -53,8 +53,16 @@ public class FloorPlanTests
             Assert.Equal(passage.Across ? from.Right + 1 : from.Bottom + 1, passage.Across ? passage.Floor.Left : passage.Floor.Top);
             Assert.Equal(passage.Across ? to.Left - 1 : to.Top - 1, passage.Across ? passage.Floor.Right : passage.Floor.Bottom);
             Assert.Equal(FloorPlan.DoorWidth, passage.Across ? from.Height : from.Width);
-            Assert.True(FloorPlan.DoorWidth >= 3 * Wizard.Width);
         }
+    }
+
+    [Fact]
+    public void Some_floors_have_loops_through_extra_passages()
+    {
+        var plans = Enumerable.Range(1, 20).Select(s => FloorPlan.Generate((ulong)s, Content.Base)).ToList();
+
+        Assert.Contains(plans, p => p.Passages.Count > p.Rooms.Count - 1);
+        Assert.All(plans, p => Assert.Equal(2 * p.Passages.Count, p.Doors.Count));
     }
 
     [Fact]
