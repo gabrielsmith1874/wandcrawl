@@ -10,7 +10,7 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The example Structure Script at the seed: a <see cref="FloodedCryptScript"/> stamped over
-/// generated land, seen from the middle of its first room at night, its braziers lit. Tick Input pans the view.
+/// generated land, seen from the middle of its first vault at night, its braziers lit. Tick Input pans the view.
 /// </summary>
 public sealed class CryptScene : IScene, IDisposable
 {
@@ -33,7 +33,7 @@ public sealed class CryptScene : IScene, IDisposable
     {
         atlas ??= PlaceholderAtlas.Create();
         _crypt = new FloodedCryptScript(new StructureSite(0, 0, HalfWidth, HalfHeight, GroundHeight, seed, 1));
-        (_x, _y) = _crypt.Graph.Rooms[0].Center;
+        (_x, _y) = _crypt.Graph.Vaults[0].Center;
         _layer = new MaterialLayer(seed, source: new StructureLayout(new NoiseChunks(), [_crypt]));
         _layer.SetFocus(_x, _y);
         _renderer = new WorldRenderer(atlas) { AmbientLight = AmbientLight.Night, Weather = Weather.Clear };
@@ -70,7 +70,7 @@ public sealed class CryptScene : IScene, IDisposable
     public void DumpState(TextWriter writer)
     {
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"focus: x={_x} y={_y}"));
-        writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"crypt: rooms={_crypt.Graph.Rooms.Count} props={_crypt.Props.Count} entrances={_crypt.Entrances.Count}"));
+        writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"crypt: vaults={_crypt.Graph.Vaults.Count} props={_crypt.Props.Count} entrances={_crypt.Entrances.Count}"));
         _layer.DumpState(writer);
     }
 

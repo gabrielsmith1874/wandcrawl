@@ -135,7 +135,7 @@ public partial class ArchitectureTests
     }
 
     private static readonly string[] SimulationFolders =
-        ["Determinism", "Entities", "Generation", "Materials", "Mods", "Movement", "Simulation", "Ui", "Wands"];
+        ["Determinism", "Entities", "Floors", "Generation", "Materials", "Mods", "Movement", "Simulation", "Ui", "Wands"];
 
     // Scenes run on ticks, apart from the views, which only draw.
     private static bool IsSimulation(string path)

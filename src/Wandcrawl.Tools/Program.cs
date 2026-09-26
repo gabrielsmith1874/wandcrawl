@@ -11,6 +11,7 @@ try
         ["bake", .. var rest] => Bake(rest),
         ["sheet", .. var rest] => Sheet(rest),
         ["bench", .. var rest] => BenchCommand.Parse(rest).Run(Console.Out),
+        ["floor", .. var rest] => Floor(rest),
         ["vocab-check", .. var rest] => VocabCheck.Run(
             CliArgs.Parse(rest, "root").Optional("root") ?? Directory.GetCurrentDirectory(), Console.Out),
         _ => throw new UsageException("Unknown or missing command."),
@@ -28,6 +29,7 @@ catch (UsageException e)
           {BakeCommand.Usage}
           {SheetCommand.Usage}
           {BenchCommand.Usage}
+          {FloorCommand.Usage}
           vocab-check [--root <repo>]
 
         scenes: {string.Join(", ", Content.Base.SceneNames())}
@@ -50,6 +52,12 @@ static int RunReplay(string[] args)
 static int Bake(string[] args)
 {
     BakeCommand.Parse(args).Run(Console.Out);
+    return 0;
+}
+
+static int Floor(string[] args)
+{
+    FloorCommand.Parse(args).Run(Console.Out);
     return 0;
 }
 

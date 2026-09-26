@@ -21,9 +21,9 @@ Adding a dependency is an architecture change (ADR 0004).
 - At start the shell loads the baked atlas from `artifacts/bake/` (relative to the working directory). When it is missing, unreadable or older than the Art Scripts, it prints why (`art: ...`) with the bake command and draws placeholder Sprites instead.
 - `ShellAudio` loads the baked sounds from `artifacts/bake/` into Core's `Mixer`, plays through it every Sound Cue the scene raises and, once a display frame, the scene's `Mood` (paused while the Pause Menu is open), and streams its stereo output to a `DynamicSoundEffectInstance` a few short buffers ahead. Volumes come from the Settings: master, sound effects and music. A missing or unreadable sound only silences that sound; no audio device silences everything. `--mute` loads nothing.
 - Core's `FileSettingsStore` keeps the Settings at `settings.json` in a `Wandcrawl` folder under the user's app-data folder (`%APPDATA%` on Windows). The shell loads them at start and moves an unreadable file aside to `settings.json.unreadable`. It applies the Settings at start and again whenever they change (from the Pause Menu or F2): volumes, post, fullscreen (borderless, at the desktop's resolution), the window size of a fixed screen scale, the frame cap and vsync. A smoke run is never fullscreen.
-- The shell plays one scene through Core's `PlaySession`: `--scene` (default `room`) on `--seed` (default 1). Pause opens the Pause Menu, and while it is open no tick runs; Restart makes the scene again on the next seed; the shell exits when Quit Game is chosen. Esc never quits on its own.
+- The shell plays one scene through Core's `PlaySession`: `--scene` (default `floor`) on `--seed` (default 1). Pause opens the Pause Menu, and while it is open no tick runs; Restart makes the scene again on the next seed; the shell exits when Quit Game is chosen. Esc never quits on its own.
 - On exit the shell writes the current scene's Input Log to `artifacts/replays/latest.log` (relative to the working directory), ready for `replay`. A smoke run writes none.
-- `SmokeInput` is the fixed script of a smoke run: walk a square round the Room, wobbling, the Aim sweeping round and casting two seconds in every three.
+- `SmokeInput` is the fixed script of a smoke run: walk a square, wobbling, the Aim sweeping round and casting two seconds in every three (the `floor` scene has no Wand yet, so there it only walks).
 
 | Intent | Keyboard and mouse | Gamepad |
 |---|---|---|
@@ -59,4 +59,4 @@ A smoke run opens the window, plays `SmokeInput` for the given number of frames,
 - No gameplay rules, randomness, content or interface drawing here. If logic affects state or the framebuffer's pixels, it belongs in Core.
 - The OS mouse cursor is hidden; Core draws the pointer into the framebuffer.
 - The shell chooses the Settings store (`FileSettingsStore.InAppData()` to play, `MemorySettingsStore` for a smoke run) and hands it to `PlaySession`. The simulation never does file IO.
-- `--scene` accepts only a registered scene that is an `IPlayScene` (today only `room`); any other name exits with code 2 and the reason.
+- `--scene` accepts only a registered scene that is an `IPlayScene` (today `floor` and `room`); any other name exits with code 2 and the reason.

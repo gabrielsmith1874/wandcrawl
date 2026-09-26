@@ -1,0 +1,190 @@
+using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Generation;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
+
+namespace Wandcrawl.Tests.Core.Floors;
+
+public class FloorPlanTests
+{
+    public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void A_floor_has_about_a_dozen_rooms_one_start_and_a_different_exit_all_reachable_through_doors(ulong seed)
+    {
+        var plan = FloorPlan.Generate(seed, Content.Base);
+
+        Assert.Equal(FloorPlan.RoomCount, plan.Rooms.Count);
+        Assert.NotEqual(plan.Start, plan.Exit);
+        var reached = new HashSet<int> { plan.Start };
+        var queue = new Queue<int>([plan.Start]);
+        while (queue.TryDequeue(out var at))
+        {
+            foreach (var door in plan.Rooms[at].Doors)
+            {
+                if (reached.Add(plan.Beyond(door)))
+                {
+                    queue.Enqueue(plan.Beyond(door));
+                }
+            }
+        }
+
+        Assert.Equal(plan.Rooms.Count, reached.Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Rooms_lie_apart_inside_the_floor_and_every_passage_runs_straight_between_its_two_doors(ulong seed)
+    {
+        var plan = FloorPlan.Generate(seed, Content.Base);
+
+        foreach (var a in plan.Rooms)
+        {
+            Assert.True(plan.Area.Contains(a.Bounds.Left, a.Bounds.Top) && plan.Area.Contains(a.Bounds.Right, a.Bounds.Bottom));
+            Assert.All(plan.Rooms.Where(b => b != a), b => Assert.False(a.Bounds.Left <= b.Bounds.Right && a.Bounds.Right >= b.Bounds.Left && a.Bounds.Top <= b.Bounds.Bottom && a.Bounds.Bottom >= b.Bounds.Top));
+        }
+
+        foreach (var passage in plan.Passages)
+        {
+            var (from, to) = (plan.Doors[passage.FromDoor].Opening, plan.Doors[passage.ToDoor].Opening);
+            Assert.Equal(passage.Across ? (from.Top, from.Bottom) : (from.Left, from.Right), passage.Across ? (to.Top, to.Bottom) : (to.Left, to.Right));
+            Assert.Equal(passage.Across ? from.Right + 1 : from.Bottom + 1, passage.Across ? passage.Floor.Left : passage.Floor.Top);
+            Assert.Equal(passage.Across ? to.Left - 1 : to.Top - 1, passage.Across ? passage.Floor.Right : passage.Floor.Bottom);
+            Assert.Equal(FloorPlan.DoorWidth, passage.Across ? from.Height : from.Width);
+        }
+    }
+
+    [Fact]
+    public void Some_floors_have_loops_through_extra_passages()
+    {
+        var plans = Enumerable.Range(1, 20).Select(s => FloorPlan.Generate((ulong)s, Content.Base)).ToList();
+
+        Assert.Contains(plans, p => p.Passages.Count > p.Rooms.Count - 1);
+        Assert.All(plans, p => Assert.Equal(2 * p.Passages.Count, p.Doors.Count));
+    }
+
+    [Fact]
+    public void A_floor_is_a_pure_function_of_its_seed()
+    {
+        var a = FloorPlan.Generate(5, Content.Base);
+        var b = FloorPlan.Generate(5, Content.Base);
+        var c = FloorPlan.Generate(6, Content.Base);
+
+        Assert.Equal(a.Rooms.Select(r => (r.Bounds, r.Kind)), b.Rooms.Select(r => (r.Bounds, r.Kind)));
+        Assert.Equal(a.Doors, b.Doors);
+        Assert.NotEqual(a.Rooms.Select(r => r.Bounds), c.Rooms.Select(r => r.Bounds));
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_start_and_exit_rooms_are_of_quiet_kinds(ulong seed)
+    {
+        var plan = FloorPlan.Generate(seed, Content.Base);
+
+        Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Start].Kind].Quiet);
+        Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Quiet);
+    }
+
+    [Fact]
+    public void The_base_game_registers_at_least_four_room_kinds_and_every_one_turns_up()
+    {
+        var kinds = Content.Base.RoomKinds;
+        var seen = Enumerable.Range(1, 12).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base).Rooms.Select(r => r.Kind)).ToHashSet();
+
+        Assert.True(kinds.Count >= 4);
+        Assert.Equal(kinds.Handles, seen.OrderBy(k => k.Index));
+    }
+
+    [Fact]
+    public void A_room_kind_a_mod_excludes_never_turns_up()
+    {
+        var content = new ContentBuilder().Add("no-caves", new NoCaves()).Build();
+        var cave = content.RoomKinds.HandleOf(NamespacedId.Of("cave"));
+
+        Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(cave, FloorPlan.Generate((ulong)s, content).Rooms.Select(r => r.Kind)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Every_room_is_walled_in_but_for_its_doorways_and_its_middle_and_lanes_to_them_are_dry_open_floor(ulong seed)
+    {
+        var chunks = new FloorChunks(seed, Content.Base);
+        var plan = chunks.Plan(1);
+        var cells = new Dictionary<ChunkCoord, Cell[]>();
+        Cell At(int x, int y)
+        {
+            var coord = ChunkCoord.Of(x, y);
+            if (!cells.TryGetValue(coord, out var chunk))
+            {
+                chunk = cells[coord] = new Cell[ChunkCoord.CellCount];
+                chunks.Generate(plan.Seed, coord, chunk);
+            }
+
+            return chunk[ChunkCoord.IndexOf(x, y)];
+        }
+
+        bool Open(int x, int y) => !FootingCatalog.Of(At(x, y)).Impassable;
+        bool Clear(int x, int y) => Open(x, y) && MaterialCatalog.Get(At(x, y).Material).Phase != MaterialPhase.Liquid;
+
+        foreach (var room in plan.Rooms)
+        {
+            var bounds = room.Bounds;
+            var doorways = room.Doors.Select(d => plan.Doors[d].Opening).ToList();
+            for (var x = bounds.Left; x <= bounds.Right; x++)
+            {
+                foreach (var y in (int[])[bounds.Top, bounds.Bottom])
+                {
+                    Assert.Equal(doorways.Exists(o => o.Contains(x, y)), Open(x, y));
+                }
+            }
+
+            for (var y = bounds.Top; y <= bounds.Bottom; y++)
+            {
+                foreach (var x in (int[])[bounds.Left, bounds.Right])
+                {
+                    Assert.Equal(doorways.Exists(o => o.Contains(x, y)), Open(x, y));
+                }
+            }
+
+            var shape = plan.ShapeOf(room.Index);
+            foreach (var door in room.Doors)
+            {
+                var (middle, turn, mouth) = shape.Way(plan.Doors[door]);
+                foreach (var (from, to) in new[] { (middle, turn), (turn, mouth) })
+                {
+                    for (var i = 0; i <= 64; i++)
+                    {
+                        var (x, y) = (from.X + ((to.X - from.X) * i / 64), from.Y + ((to.Y - from.Y) * i / 64));
+                        Assert.True(Clear(x, y) && Clear(x - WizardSystem.Radius, y - WizardSystem.Radius) && Clear(x + WizardSystem.Radius, y + WizardSystem.Radius), $"Room {room.Index}'s lane to Door {door} is blocked or wet at ({x}, {y}).");
+                    }
+                }
+            }
+
+            for (var y = shape.Center.Y - RoomShape.MiddleHalf; y <= shape.Center.Y + RoomShape.MiddleHalf; y += 4)
+            {
+                for (var x = shape.Center.X - RoomShape.MiddleHalf; x <= shape.Center.X + RoomShape.MiddleHalf; x += 4)
+                {
+                    Assert.True(Clear(x, y), $"Room {room.Index}'s middle is blocked or wet at ({x}, {y}).");
+                }
+            }
+
+            foreach (var prop in chunks.Structures(1).SelectMany(s => s.Props).Where(p => room.Inside.Contains(p.X, p.Y)))
+            {
+                Assert.True(Open(prop.X, prop.Y), $"A prop stands on a wall at ({prop.X}, {prop.Y}).");
+            }
+        }
+
+        foreach (var passage in plan.Passages)
+        {
+            var (x, y) = passage.Floor.Center;
+            Assert.True(Open(x, y));
+        }
+    }
+
+    private sealed class NoCaves : IMod
+    {
+        public void Register(ModBuilder builder) => builder.Content.RoomKinds.Exclude(NamespacedId.Of("cave"));
+    }
+}
