@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Wands;
@@ -34,6 +35,9 @@ public sealed class Content
     /// <summary>The kinds of Room a Floor is built from.</summary>
     public Registry<RoomKindId, RoomKind> RoomKinds { get; } = new("Room kind");
 
+    /// <summary>The Enemy Kinds Rooms are fought against.</summary>
+    public Registry<EnemyKindId, EnemyKind> Enemies { get; } = new("Enemy Kind");
+
     /// <summary>Every Registry, in a fixed order.</summary>
-    public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds];
+    public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds, Enemies];
 }

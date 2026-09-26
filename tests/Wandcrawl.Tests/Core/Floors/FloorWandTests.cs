@@ -1,8 +1,10 @@
 using Arch.Core;
 using Wandcrawl.Core.Audio;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
@@ -161,6 +163,53 @@ public sealed class FloorWandTests : IDisposable
 
         Assert.False(Scene.Editor.IsOpen);
         Assert.Equal(EditRefusal.NotInRoom, Scene.Editor.Refused);
+    }
+
+    [Fact]
+    public void Editing_is_refused_while_a_rooms_enemies_live_and_opens_once_they_are_slain()
+    {
+        var plan = Scene.Floor.Plan;
+        var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
+        var route = FloorRoute.Between(plan, plan.Start, room);
+        WalkUntil(() => Scene.Encounters.HasSpawned(room), () => route.Next(Scene.WizardPosition));
+        Press(Edit);
+        Assert.False(Scene.Editor.IsOpen);
+        Assert.Equal(EditRefusal.Enemies, Scene.Editor.Refused);
+
+        _host.Run(EncounterSystem.SpawnTicks);
+        SetHealth(new QueryDescription().WithAll<Enemy, Health>(), 0);
+        _host.Step();
+        Assert.False(Scene.Floor.IsGuarded(room));
+        _host.Step(Edit);
+
+        Assert.True(Scene.Editor.IsOpen);
+    }
+
+    [Fact]
+    public void The_editing_screen_stays_shut_on_the_game_over_screen()
+    {
+        _host.Step();
+        SetHealth(new QueryDescription().WithAll<Wizard, Health>(), 0);
+        _host.Step();
+        Assert.True(Scene.Over);
+        Heard();
+
+        Press(Edit);
+
+        Assert.False(Scene.Editor.IsOpen);
+        Assert.Equal(EditRefusal.None, Scene.Editor.Refused);
+        Assert.DoesNotContain(SoundCue.Refused, Heard());
+    }
+
+    private void SetHealth(QueryDescription bodies, int points)
+    {
+        foreach (ref var chunk in Scene.World.Query(bodies))
+        {
+            foreach (ref var health in chunk.GetSpan<Health>()[..chunk.Count])
+            {
+                health.Points = points;
+            }
+        }
     }
 
     [Fact]
