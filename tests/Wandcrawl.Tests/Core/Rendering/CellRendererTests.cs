@@ -104,6 +104,39 @@ public class CellRendererTests
     }
 
     [Fact]
+    public void Walkable_ground_meeting_a_wall_draws_a_dark_outline_round_it_and_below_its_face()
+    {
+        // A masonry wall one cliff step above a flagstone floor covers columns 11 to 21 and rows 11 to 21; its face runs below it.
+        using var layer = Layers.Create((x, y) => Math.Abs(x) < 6 && Math.Abs(y) < 6 ? Cell.Bare(MaterialId.Masonry, 82) : Cell.Bare(MaterialId.Flagstone, 64));
+        using var floor = Layers.Create((_, _) => Cell.Bare(MaterialId.Flagstone, 64));
+        var plain = Draw(floor, new Camera(-16, -16), 32, 32);
+
+        var frame = Draw(layer, new Camera(-16, -16), 32, 32);
+
+        var foot = 22 + CellRenderer.FaceRows;
+        Assert.True(Brightness(frame, 10, 12, 1, 8) < Brightness(plain, 10, 12, 1, 8) - 40, "West of the wall.");
+        Assert.True(Brightness(frame, 22, 12, 1, 8) < Brightness(plain, 22, 12, 1, 8) - 40, "East of the wall.");
+        Assert.True(Brightness(frame, 12, 10, 8, 1) < Brightness(plain, 12, 10, 8, 1) - 40, "North of the wall.");
+        Assert.True(Brightness(frame, 12, foot, 8, 1) < Brightness(plain, 12, foot, 8, 1) - 40, "Along the foot of its face.");
+        Assert.True(Brightness(frame, 12, foot + 2, 8, 1) > Brightness(plain, 12, foot + 2, 8, 1) - 10, "Only the one row.");
+    }
+
+    [Fact]
+    public void Rubble_lies_low_with_no_rim_or_dark_foot()
+    {
+        // A rubble patch on flat sand covers columns 9 to 23 and rows 11 to 21: walkable, so nothing marks its edges.
+        using var layer = Layers.Create((x, y) => Cell.Bare(Math.Abs(x) < 8 && Math.Abs(y) < 6 ? MaterialId.Rubble : MaterialId.Sand, 50));
+        using var rubble = Layers.Flat(MaterialId.Rubble);
+        var plain = Draw(rubble, new Camera(-16, -16), 32, 32);
+
+        var frame = Draw(layer, new Camera(-16, -16), 32, 32);
+
+        Assert.True(Math.Abs(Brightness(frame, 10, 11, 12, 1) - Brightness(plain, 10, 11, 12, 1)) < 10, "No lit rim along its top.");
+        Assert.True(Math.Abs(Brightness(frame, 9, 12, 1, 8) - Brightness(plain, 9, 12, 1, 8)) < 10, "None along its west edge.");
+        Assert.True(Math.Abs(Brightness(frame, 10, 21, 12, 1) - Brightness(plain, 10, 21, 12, 1)) < 10, "No dark foot.");
+    }
+
+    [Fact]
     public void Water_meets_the_shore_with_a_solid_foam_row_then_lighter_shallows()
     {
         // Sand to the north, water from row 8 of the frame down.
