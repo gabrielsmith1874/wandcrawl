@@ -10,8 +10,8 @@ namespace Wandcrawl.Core.Scenes;
 /// The Floor's interface, drawn over the world: the minimap in the top right corner, one pixel to every
 /// <see cref="Scale"/> Cells, on a panel: the Rooms discovered so far and the Passages leading from them,
 /// the Room the Wizard is in framed in gold, a guarded one in red with a skull, the exit's stairs once
-/// found, the Spells still waiting on Pedestals in the Rooms found, locked Doors and the Wizard; the
-/// Floor Cleared screen; and the Game Over screen.
+/// found, the Spells still waiting on Pedestals in the Rooms found, locked Doors and the Wizard; a
+/// Boss's name and Health bar at the top of the screen; the Floor Cleared screen; and the Game Over screen.
 /// </summary>
 internal sealed class FloorView(UiArt art)
 {
@@ -32,8 +32,41 @@ internal sealed class FloorView(UiArt art)
     private readonly int _foe = art.Atlas.IndexOf(SpriteNames.MapFoe);
     private readonly int _wizard = art.Atlas.IndexOf(SpriteNames.MapWizard);
 
+    // The Boss's Health bar: its width, and how far from the top of the screen its name sits.
+    private const int BarWidth = 200;
+    private const int BarTop = 8;
+
+    private static readonly Rgba32 BossHealth = new(170, 70, 220);
+    private static readonly Rgba32 BossLost = new(60, 24, 70);
+    private static readonly Rgba32 BossShine = new(215, 150, 250);
+
     /// <summary>The screen rectangle the minimap covered in the last frame drawn.</summary>
     public Box Hud { get; private set; }
+
+    /// <summary>The screen rectangle the Boss's Health bar covered in the last frame drawn; empty when none showed.</summary>
+    public Box BossBar { get; private set; } = new(0, 0, -1, -1);
+
+    /// <summary>
+    /// A Boss's <paramref name="name"/> and its Health bar, centered at the top of the screen, filling as
+    /// it rises through its spawn Telegraph (<paramref name="rising"/> out of 256).
+    /// </summary>
+    public void DrawBossBar(Framebuffer target, string name, int points, int max, int rising)
+    {
+        var left = (target.Width - BarWidth) / 2;
+        var barTop = BarTop + 9;
+        BossBar = new Box(left - 4, BarTop - 3, left + BarWidth + 3, barTop + 9);
+        art.Panel(target, BossBar.Left, BossBar.Top, BossBar.Width, BossBar.Height);
+        TinyFont.DrawCentered(target, name, (target.Width / 2) + 1, BarTop + 1, UiDraw.Shadow);
+        TinyFont.DrawCentered(target, name, target.Width / 2, BarTop, UiDraw.Gold);
+        target.FillRect(left, barTop, BarWidth, 5, UiDraw.Shadow);
+        target.FillRect(left + 1, barTop + 1, BarWidth - 2, 3, BossLost);
+        var shown = Math.Min(points * (BarWidth - 2) / Math.Max(1, max), (BarWidth - 2) * rising / 256);
+        target.FillRect(left + 1, barTop + 1, shown, 3, BossHealth);
+        target.FillRect(left + 1, barTop + 1, shown, 1, BossShine);
+    }
+
+    /// <summary>Marks that no Boss's Health bar showed in this frame.</summary>
+    public void HideBossBar() => BossBar = new Box(0, 0, -1, -1);
 
     /// <param name="spells">Where Spells still wait on Pedestals, in Cells; those in Rooms not yet found are not shown.</param>
     public void DrawMinimap(Framebuffer target, Floor floor, int wizardX, int wizardY, IReadOnlyList<(int X, int Y)> spells)

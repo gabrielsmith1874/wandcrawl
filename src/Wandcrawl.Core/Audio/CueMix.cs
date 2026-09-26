@@ -56,6 +56,9 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
         SoundCue.Lock or SoundCue.Clear => new(Bus.Sfx, 3, 1, 300) { DuckDb = 3, DuckMs = 400, PitchCents = 10 },
         SoundCue.Roll => new(Bus.Sfx, 2, 1, 150) { PitchCents = 60 },
         SoundCue.GameOver => new(Bus.Sfx, 3, 1, 1000) { DuckDb = 8, DuckMs = 1200, PitchCents = 0 },
+        SoundCue.BossRoar => new(Bus.Sfx, 3, 1, 400) { Positional = true, DuckDb = 2, DuckMs = 300, PitchCents = 40 },
+        SoundCue.BossRing => new(Bus.Sfx, 2, 2, 200) { Positional = true, PitchCents = 50 },
+        SoundCue.BossSlain => new(Bus.Sfx, 3, 1, 1000) { DuckDb = 6, DuckMs = 900, PitchCents = 0 },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No mix for this cue."),
     };
 }

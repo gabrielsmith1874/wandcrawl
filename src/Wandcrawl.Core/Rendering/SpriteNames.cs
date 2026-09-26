@@ -77,7 +77,10 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, TriggerLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother"];
+
+    /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother"];
 
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
@@ -169,6 +172,12 @@ public static class SpriteNames
     /// <summary>The white flash of an enemy Sprite, shown on the tick it is hit.</summary>
     public static string EnemyHit(string sprite) => sprite + "-hit";
 
+    /// <summary>A Boss's Sprite <paramref name="sprite"/> rearing through an attack's Telegraph.</summary>
+    public static string EnemyWindup(string sprite) => sprite + "-windup";
+
+    /// <summary>A Boss's Sprite <paramref name="sprite"/> fallen as it is slain.</summary>
+    public static string EnemyDead(string sprite) => sprite + "-dead";
+
     /// <summary>Projectile <paramref name="look"/> facing <paramref name="direction"/>, one of <see cref="ProjectileDirections"/> (see <see cref="Direction"/>).</summary>
     public static string Projectile(string look, int direction) => string.Create(CultureInfo.InvariantCulture, $"{look}-{direction}");
 
@@ -259,6 +268,10 @@ public static class SpriteNames
             }
 
             names.Add(EnemyHit(enemy));
+            if (Bosses.Contains(enemy))
+            {
+                names.AddRange([EnemyWindup(enemy), EnemyDead(enemy)]);
+            }
         }
 
         names.AddRange([Brazier, Statue]);
