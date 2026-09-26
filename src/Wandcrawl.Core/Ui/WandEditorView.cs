@@ -14,7 +14,6 @@ namespace Wandcrawl.Core.Ui;
 public sealed class WandEditorView
 {
     private const int Pad = 12;
-    private const int FadeTicks = 20;
 
     private static readonly Rgba32 ManaBlue = Rgba32.FromRgb(0x3e8ee0);
 
@@ -194,12 +193,6 @@ public sealed class WandEditorView
         UiDraw.Text(target, values + extra, x, y + 22, UiDraw.Ink);
     }
 
-    private static void DrawRefusal(Framebuffer target, WandEditor editor)
-    {
-        var text = editor.Refused == EditRefusal.Enemies ? "CLEAR THE ROOM TO EDIT THE WAND" : "EDIT THE WAND IN A ROOM";
-        var cover = Math.Min(256, editor.RefusedTicks * 256 / FadeTicks);
-        var x = (target.Width - TinyFont.Width(text, 2)) / 2;
-        TinyFont.Draw(target, text, x + 2, 62, UiDraw.Shadow, 2, cover);
-        TinyFont.Draw(target, text, x, 60, UiDraw.Danger, 2, cover);
-    }
+    private static void DrawRefusal(Framebuffer target, WandEditor editor) =>
+        UiDraw.Refusal(target, editor.Refused == EditRefusal.Enemies ? "CLEAR THE ROOM TO EDIT THE WAND" : "EDIT THE WAND IN A ROOM", editor.RefusedTicks);
 }

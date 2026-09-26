@@ -413,6 +413,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var places = string.Join(',', wand.Places.Select(s => s is { } id ? _run.Content.Spells[id].Id.Key : "-"));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
+        writer.WriteLine(string.Create(inv, $"map: open={_map.IsOpen} highlight={_map.Highlight} refused-ticks={_map.RefusedTicks} hasted={Hasted}"));
         foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
         {
             var spells = chunk.GetSpan<LooseSpell>();
@@ -726,7 +727,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         if (_map.RefusedTicks > 0)
         {
-            FloorView.DrawRefusal(target, "NO TRAVEL WHILE ENEMIES REMAIN", _map.RefusedTicks);
+            UiDraw.Refusal(target, "NO TRAVEL WHILE ENEMIES REMAIN", _map.RefusedTicks);
         }
 
         if (!_editor.IsOpen)

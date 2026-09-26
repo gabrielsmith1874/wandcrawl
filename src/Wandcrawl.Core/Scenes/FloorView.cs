@@ -66,15 +66,6 @@ internal sealed class FloorView(UiArt art)
         DrawPlan(target, floor, TravelMap.Scale, TravelMap.Origin(plan), map.Highlight, wizardX, wizardY, spells);
     }
 
-    /// <summary>Why a screen did not open, fading out over its last ticks.</summary>
-    public static void DrawRefusal(Framebuffer target, string text, int ticksLeft)
-    {
-        var cover = Math.Min(256, ticksLeft * 256 / 30);
-        var x = (target.Width - TinyFont.Width(text, 2)) / 2;
-        TinyFont.Draw(target, text, x + 2, 62, UiDraw.Shadow, 2, cover);
-        TinyFont.Draw(target, text, x, 60, UiDraw.Danger, 2, cover);
-    }
-
     private void DrawPlan(Framebuffer target, Floor floor, int scale, (int X, int Y) origin, int highlight, int wizardX, int wizardY, IReadOnlyList<(int X, int Y)> spells)
     {
         var plan = floor.Plan;

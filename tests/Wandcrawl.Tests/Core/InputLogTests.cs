@@ -113,6 +113,17 @@ public class InputLogTests
     }
 
     [Fact]
+    public void Map_round_trips_and_is_an_edge()
+    {
+        var map = new TickInput(0, 0, 0, 0, InputActions.Map | InputActions.Cast, 0);
+        var text = new InputLog("floor", 1, [map]).ToString();
+
+        Assert.Contains("1 0 0 0 0 cast+map 0", text, StringComparison.Ordinal);
+        Assert.Equal([map], InputLog.Parse(text).Inputs);
+        Assert.Equal(InputActions.Cast, map.WithoutEdges().Actions);
+    }
+
+    [Fact]
     public void Dodge_round_trips_and_is_an_edge()
     {
         var dodge = new TickInput(127, 0, 0, 0, InputActions.Dodge | InputActions.Cast, 1024);
