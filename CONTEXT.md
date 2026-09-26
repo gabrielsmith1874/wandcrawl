@@ -318,6 +318,12 @@ _Avoid_: Particles (as the category name)
 Light baked Chunk by Chunk from the lights that never move there, with the shadows walls and props cast and the ambient occlusion where the Ground meets them, kept until what it was baked from changes.
 _Avoid_: Lightmap
 
+**Spell Effect**:
+How a Spell's Projectile looks in the world beyond its Sprite: the colors of its glow and flashes, the motes it trails, the sparks its hits throw and whether it blasts where it hits. Presentation only.
+
+**Blast**:
+The VFX of an explosion: a white-hot core, a ring racing out over the ground, sparks, embers, stone chips and smoke, with a Light Flash casting shadows. Presentation only; it hurts nothing.
+
 **Light Flash**:
 The short flare of light at a hit or an explosion: bright at once, then fading like a cooling fireball, casting shadows while it lasts. Presentation only.
 _Avoid_: Flash light, screen flash (that is the whole view turning white)
