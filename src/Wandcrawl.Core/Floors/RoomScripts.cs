@@ -23,7 +23,7 @@ public sealed class HallScript : RoomScript
         !IsClear(x, y) && Field(2, x, y, 3) > 228 ? Cell.Bare(MaterialId.Rubble, Raise(4)) : Paving(x, y);
 }
 
-/// <summary>A flooded room: a deep pool fills most of it, moss grows round the rim and puddles lie by the walls.</summary>
+/// <summary>A flooded room: a deep pool fills most of it, crossed by flagstone causeways along the lanes, moss grows round the rim and puddles lie by the walls.</summary>
 public sealed class FloodedRoomScript : RoomScript
 {
     public const int PoolDepth = 8;
@@ -35,6 +35,11 @@ public sealed class FloodedRoomScript : RoomScript
 
     protected override Cell Interior(int x, int y)
     {
+        if (IsClear(x, y))
+        {
+            return Paving(x, y);
+        }
+
         var pool = Inside.Inset(PoolInset);
         if (InEllipse(pool, x, y, 0))
         {
@@ -76,14 +81,17 @@ public sealed class OilStoreScript : RoomScript
 
     protected override Cell Interior(int x, int y)
     {
-        if (Field(4, x, y, 4) > 196 && Field(5, x, y, 2) > 60)
+        if (!IsClear(x, y))
         {
-            return Sunk(MaterialId.Oil, MaterialId.Flagstone, 2);
-        }
+            if (Field(4, x, y, 4) > 196 && Field(5, x, y, 2) > 60)
+            {
+                return Sunk(MaterialId.Oil, MaterialId.Flagstone, 2);
+            }
 
-        if (!IsClear(x, y) && CrateAt(x, y))
-        {
-            return Cell.Bare(MaterialId.Rubble, Raise(5));
+            if (CrateAt(x, y))
+            {
+                return Cell.Bare(MaterialId.Rubble, Raise(5));
+            }
         }
 
         return Field(6, x, y, 3) > 214 ? Cell.Bare(MaterialId.Sand, Base) : Paving(x, y);

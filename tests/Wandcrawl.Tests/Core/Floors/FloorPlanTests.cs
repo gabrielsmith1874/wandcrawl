@@ -100,7 +100,7 @@ public class FloorPlanTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void Every_room_is_walled_in_but_for_its_doorways_and_its_lanes_to_them_are_open_floor(ulong seed)
+    public void Every_room_is_walled_in_but_for_its_doorways_and_its_middle_and_lanes_to_them_are_dry_open_floor(ulong seed)
     {
         var chunks = new FloorChunks(seed, Content.Base);
         var plan = chunks.Plan(1);
@@ -118,6 +118,7 @@ public class FloorPlanTests
         }
 
         bool Open(int x, int y) => !FootingCatalog.Of(At(x, y)).Impassable;
+        bool Clear(int x, int y) => Open(x, y) && MaterialCatalog.Get(At(x, y).Material).Phase != MaterialPhase.Liquid;
 
         foreach (var room in plan.Rooms)
         {
@@ -148,8 +149,16 @@ public class FloorPlanTests
                     for (var i = 0; i <= 64; i++)
                     {
                         var (x, y) = (from.X + ((to.X - from.X) * i / 64), from.Y + ((to.Y - from.Y) * i / 64));
-                        Assert.True(Open(x, y) && Open(x - WizardSystem.Radius, y - WizardSystem.Radius) && Open(x + WizardSystem.Radius, y + WizardSystem.Radius), $"Room {room.Index}'s lane to Door {door} is blocked at ({x}, {y}).");
+                        Assert.True(Clear(x, y) && Clear(x - WizardSystem.Radius, y - WizardSystem.Radius) && Clear(x + WizardSystem.Radius, y + WizardSystem.Radius), $"Room {room.Index}'s lane to Door {door} is blocked or wet at ({x}, {y}).");
                     }
+                }
+            }
+
+            for (var y = shape.Center.Y - RoomShape.MiddleHalf; y <= shape.Center.Y + RoomShape.MiddleHalf; y += 4)
+            {
+                for (var x = shape.Center.X - RoomShape.MiddleHalf; x <= shape.Center.X + RoomShape.MiddleHalf; x += 4)
+                {
+                    Assert.True(Clear(x, y), $"Room {room.Index}'s middle is blocked or wet at ({x}, {y}).");
                 }
             }
 

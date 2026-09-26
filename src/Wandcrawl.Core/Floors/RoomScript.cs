@@ -51,7 +51,7 @@ public sealed record RoomShape(int Index, Box Bounds, Box Inside, IReadOnlyList<
 /// <summary>
 /// The Structure Script of one Room kind. It builds the walls round the Inside, leaves each Door's gap
 /// open and cuts the exit stairs in the exit Room; a kind fills the Inside, keeping the lanes from the
-/// middle to every Door and the middle itself clear of anything a walker cannot cross.
+/// middle to every Door and the middle itself clear: dry, and free of anything a walker cannot cross.
 /// </summary>
 public abstract class RoomScript : StructureScript
 {
