@@ -106,7 +106,7 @@ public class CellRendererTests
     [Fact]
     public void Walkable_ground_meeting_a_wall_draws_a_dark_outline_round_it_and_below_its_face()
     {
-        // A masonry wall one cliff step above a flagstone floor covers columns 10 to 21 and rows 10 to 21; its face runs below it.
+        // A masonry wall one cliff step above a flagstone floor covers columns 11 to 21 and rows 11 to 21; its face runs below it.
         using var layer = Layers.Create((x, y) => Math.Abs(x) < 6 && Math.Abs(y) < 6 ? Cell.Bare(MaterialId.Masonry, 82) : Cell.Bare(MaterialId.Flagstone, 64));
         using var floor = Layers.Create((_, _) => Cell.Bare(MaterialId.Flagstone, 64));
         var plain = Draw(floor, new Camera(-16, -16), 32, 32);
@@ -114,9 +114,9 @@ public class CellRendererTests
         var frame = Draw(layer, new Camera(-16, -16), 32, 32);
 
         var foot = 22 + CellRenderer.FaceRows;
-        Assert.True(Brightness(frame, 9, 12, 1, 8) < Brightness(plain, 9, 12, 1, 8) - 40, "West of the wall.");
+        Assert.True(Brightness(frame, 10, 12, 1, 8) < Brightness(plain, 10, 12, 1, 8) - 40, "West of the wall.");
         Assert.True(Brightness(frame, 22, 12, 1, 8) < Brightness(plain, 22, 12, 1, 8) - 40, "East of the wall.");
-        Assert.True(Brightness(frame, 12, 9, 8, 1) < Brightness(plain, 12, 9, 8, 1) - 40, "North of the wall.");
+        Assert.True(Brightness(frame, 12, 10, 8, 1) < Brightness(plain, 12, 10, 8, 1) - 40, "North of the wall.");
         Assert.True(Brightness(frame, 12, foot, 8, 1) < Brightness(plain, 12, foot, 8, 1) - 40, "Along the foot of its face.");
         Assert.True(Brightness(frame, 12, foot + 2, 8, 1) > Brightness(plain, 12, foot + 2, 8, 1) - 10, "Only the one row.");
     }
