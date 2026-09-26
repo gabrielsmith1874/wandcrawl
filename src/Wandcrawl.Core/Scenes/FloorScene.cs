@@ -74,7 +74,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile>();
 
-    private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
@@ -88,12 +87,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly Entity _wizard;
     private readonly WorldRenderer _renderer;
     private readonly StructureView _props;
+    private readonly DoorView _doorView;
     private readonly FloorView _view;
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
     private readonly int[] _wizardHitSprites;
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
+
+    // Presentation only: where Spells still wait on Pedestals, gathered for the minimap each frame.
+    private readonly List<(int X, int Y)> _waiting = [];
     private readonly WandSystem _wand;
     private readonly ProjectileSystem _projectiles;
     private readonly WandView _wandView;
@@ -109,6 +112,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly EncounterSystem _encounters;
     private readonly EnemyView _enemyView;
     private readonly HealthHud _hearts;
+    private readonly Effects _effects;
     private long _ticks;
     private int _cleared;
     private int _over;
@@ -133,6 +137,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null)
     {
         atlas ??= PlaceholderAtlas.Create();
+        _effects = new Effects(seed);
         _chunks = new FloorChunks(seed, content);
         _chunks.Prepare(1, int.MaxValue);
         _layer = new MaterialLayer(
@@ -173,18 +178,19 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
-        _view = new FloorView();
+        _doorView = new DoorView(atlas);
         var frames = SpriteNames.WizardPoses().ToList();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
-        _wandView = new WandView(atlas, content.Spells);
+        _view = new FloorView(_ui);
+        _wandView = new WandView(atlas, content.Spells, _effects);
         _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
-        _enemyView = new EnemyView(atlas, content.Enemies);
+        _enemyView = new EnemyView(atlas, content.Enemies, _effects);
         _hearts = new HealthHud(_ui);
     }
 
@@ -307,8 +313,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _layer.Step();
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
-        _wandView.Record(_projectiles.Impacts, _ticks);
-        _enemyView.Record(_health.Events, _shots.Ends, _ticks);
+        _effects.Step();
+        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(at, _run.World.Get<Wizard>(_wizard).FacingLeft), stepped.Aim, _ticks, Settings.Flashes);
+        _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks);
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
@@ -418,6 +425,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
+        _effects.Clear();
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
             LooseSpellSystem.Lay(_run.World, Position.FromCells(pedestal.X, pedestal.Y), pedestal.Spell, onPedestal: true);
@@ -605,7 +613,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
-        _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks);
+        _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
+        _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height);
         QueueFloorLights(_renderer.Lights);
 
         var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
@@ -617,22 +626,27 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
         _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
-        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks, Settings.Flashes);
+        _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
+        if (Settings.Flashes)
+        {
+            _effects.QueueLights(_renderer.Lights, blend);
+        }
 
         _renderer.Weather = Motes;
-        _renderer.AmbientLight = Dungeon;
+        _renderer.AmbientLight = MoodAt(wizard);
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
 
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
-        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
-        _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
+        _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
+        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);
+        _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
         _hearts.Draw(target, Health);
         if (_cleared > 0)
         {
@@ -662,6 +676,26 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _editorView.Draw(target, _editor, Wand, pointerX, pointerY);
     }
 
+    /// <summary>Where Spells still wait on Pedestals, in a list kept between frames.</summary>
+    private List<(int X, int Y)> Waiting()
+    {
+        _waiting.Clear();
+        foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
+        {
+            var spells = chunk.GetSpan<LooseSpell>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (spells[i].OnPedestal)
+                {
+                    _waiting.Add((positions[i].CellX, positions[i].CellY));
+                }
+            }
+        }
+
+        return _waiting;
+    }
+
     /// <summary>The glow over the exit stairs and a red glow at every locked Door, lights that stand still, so the Light Field bakes them.</summary>
     private void QueueFloorLights(LightList lights)
     {
@@ -687,18 +721,36 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private Camera CameraOn(Position wizard, int width, int height)
     {
         var (x, y) = ((long)wizard.X - (width / 2 * Position.SubCells), (long)wizard.Y - (height / 2 * Position.SubCells));
-        var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
+        var (room, settle) = SettledIn(wizard);
         if (room >= 0)
         {
-            var plan = Floor.Plan.Rooms[room];
-            var (inside, bounds) = (plan.Inside, plan.Bounds);
-            var depth = Math.Min(Math.Min(wizard.CellX - inside.Left, inside.Right - wizard.CellX), Math.Min(wizard.CellY - inside.Top, inside.Bottom - wizard.CellY));
-            var settle = Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full);
+            var bounds = Floor.Plan.Rooms[room].Bounds;
             x += (Keep(x, bounds.Left, bounds.Right, width) - x) * settle / Motion.Full;
             y += (Keep(y, bounds.Top, bounds.Bottom, height) - y) * settle / Motion.Full;
         }
 
         return new Camera((int)(x >> Position.SubCellShift), (int)(y >> Position.SubCellShift), (int)(x & (Position.SubCells - 1)), (int)(y & (Position.SubCells - 1)));
+    }
+
+    /// <summary>The Room the Wizard drawn at <paramref name="wizard"/> stands in (-1 in a Passage), and how far the view has settled into it, out of <see cref="Motion.Full"/>, over its first <see cref="Settle"/> Cells.</summary>
+    private (int Room, int Settle) SettledIn(Position wizard)
+    {
+        var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
+        if (room < 0)
+        {
+            return (room, 0);
+        }
+
+        var inside = Floor.Plan.Rooms[room].Inside;
+        var depth = Math.Min(Math.Min(wizard.CellX - inside.Left, inside.Right - wizard.CellX), Math.Min(wizard.CellY - inside.Top, inside.Bottom - wizard.CellY));
+        return (room, Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full));
+    }
+
+    /// <summary>The ambient light for the Wizard drawn at <paramref name="wizard"/>: the dungeon's in a Passage, turning to its Room kind's mood as the view settles into the Room.</summary>
+    private AmbientLight MoodAt(Position wizard)
+    {
+        var (room, settle) = SettledIn(wizard);
+        return room < 0 ? RoomKind.Dungeon : AmbientLight.Lerp(RoomKind.Dungeon, _run.Content.RoomKinds[Floor.Plan.Rooms[room].Kind].Mood, settle * 256 / Motion.Full);
     }
 
     /// <summary>The view's start on one axis, in sub-Cells, kept within the Room, or centering the Room when the view is wider than it.</summary>

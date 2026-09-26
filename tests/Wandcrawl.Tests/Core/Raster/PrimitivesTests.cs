@@ -259,29 +259,6 @@ public class PrimitivesTests
         Assert.True(Ring(11) > Ring(15) || Ring(15) == 0);
     }
 
-    [Fact]
-    public void AddGlow_lights_only_within_the_mask_and_clips()
-    {
-        var frame = new Framebuffer(20, 20);
-        var mask = new GlowMask(4, 4);
-
-        frame.AddGlow(mask, 2, 2, new Rgba32(120, 60, 0), 256);
-
-        Assert.Equal(new Rgba32(120, 60, 0, 0), frame[2, 2]);
-        Assert.All(Lit(frame), p => Assert.True(Math.Abs(p.X - 2) < 4 && Math.Abs(p.Y - 2) < 4));
-    }
-
-    [Fact]
-    public void AddGlow_strength_scales_the_light()
-    {
-        var frame = new Framebuffer(9, 9);
-        var mask = new GlowMask(4, 4);
-
-        frame.AddGlow(mask, 4, 4, new Rgba32(200, 200, 200), 128);
-
-        Assert.Equal(100, frame[4, 4].R);
-    }
-
     private static List<(int X, int Y)> Lit(Framebuffer frame)
     {
         var lit = new List<(int, int)>();

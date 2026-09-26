@@ -13,9 +13,8 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// Game feel over a play scene: the view leaning along the Aim while the Wizard casts, screen shake on
-/// hits, kills and hurts and a kick at every cast, the Wizard's recoil and its held focus flaring,
-/// Projectiles trailing light, sparks where they strike, the damage of each hit on an enemy rising
-/// from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
+/// hits, kills and hurts and a kick at every cast, the Wizard's recoil and its held focus's Light
+/// Flash, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
 /// Wizard is hurt. Presentation only: never hashed, never read by a system. The scene tells it what
 /// each tick did and it steps with the ticks, so a headless render of a tick is exact.
 /// </summary>
@@ -39,7 +38,6 @@ internal sealed class FeelView(WandView wand)
     private const int LeanEase = 6;
     private const int Kick = 384;
     private const int MuzzleTicks = 5;
-    private const int SparkTicks = 9;
     private const int MarkerTicks = 8;
     private const int KillMarkerTicks = 14;
     private const int HurtTicks = 16;
@@ -58,7 +56,6 @@ internal sealed class FeelView(WandView wand)
     private static readonly Rgba32 Dust = Rgba32.FromRgb(0xb8a890);
 
     private readonly ScreenShake _shake = new();
-    private readonly List<(Impact Impact, long Tick)> _sparks = [];
     // Each number rises from its first hit's tick and fades from its last.
     private readonly List<(int Damage, int X, int Y, long First, long Last)> _numbers = [];
     private readonly List<(int X, int Y, long Tick)> _dust = [];
@@ -94,7 +91,6 @@ internal sealed class FeelView(WandView wand)
         (int X, int Y) target = input.Has(InputActions.Cast) ? IntMath.Around(0, 0, LeanCells * Motion.Full, input.Aim) : (0, 0);
         _lean = (Ease(_lean.X, target.X), Ease(_lean.Y, target.Y));
         _kick = (_kick.X / 2, _kick.Y / 2);
-        _sparks.RemoveAll(s => tick - s.Tick >= SparkTicks);
         _numbers.RemoveAll(n => tick - n.Last >= NumberTicks);
         _dust.RemoveAll(d => tick - d.Tick >= DustTicks);
     }
@@ -102,7 +98,7 @@ internal sealed class FeelView(WandView wand)
     /// <summary>
     /// Steps with world tick <paramref name="tick"/>, which moved the world: a Dodge Roll starting at
     /// <paramref name="at"/> puffs dust and raises its sound, a <paramref name="cast"/> kicks the view and
-    /// flares the focus, and the Projectiles' <paramref name="impacts"/> spark and mark.
+    /// flares the focus, and the Projectiles' <paramref name="impacts"/> mark and shake.
     /// </summary>
     public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
     {
@@ -157,12 +153,11 @@ internal sealed class FeelView(WandView wand)
         return (((int)facing * Frames) + frame, facing == WizardFacing.Side && body.FacingLeft, 0);
     }
 
-    /// <summary>What the Projectiles met on this tick: sparks everywhere, and on an enemy or a Training Dummy the Reticle's mark, a little shake and, on an enemy, its damage.</summary>
+    /// <summary>What the Projectiles met on this tick: on an enemy or a Training Dummy the Reticle's mark, a little shake and, on an enemy, its damage.</summary>
     private void Hit(IReadOnlyList<Impact> impacts)
     {
         foreach (var impact in impacts)
         {
-            _sparks.Add((impact, _tick));
             if (impact.Kind is not (ImpactKind.Enemy or ImpactKind.Dummy))
             {
                 continue;
@@ -223,11 +218,10 @@ internal sealed class FeelView(WandView wand)
     }
 
     /// <summary>
-    /// Draws over the lit world: each Projectile's trail, the star at the held focus (screen Cell
-    /// <paramref name="focusX"/>, <paramref name="focusY"/>) just after a cast, the sparks of hits, the
-    /// damage numbers and the reddened edge of a hurt.
+    /// Draws over the lit world: each Projectile's trail, the dust of a Dodge Roll, the damage numbers
+    /// and the reddened edge of a hurt.
     /// </summary>
-    public void DrawOver(Framebuffer target, Camera camera, World world, Motion motion, int blend, int focusX, int focusY, bool flashes)
+    public void DrawOver(Framebuffer target, Camera camera, World world, Motion motion, int blend, bool flashes)
     {
         foreach (ref var chunk in world.Query(Flying))
         {
@@ -241,12 +235,6 @@ internal sealed class FeelView(WandView wand)
             }
         }
 
-        var age = _tick - _cast;
-        if (flashes && age < 2)
-        {
-            Star(target, focusX, focusY, _castAim, _castGlow, age == 0 ? 256 : 150);
-        }
-
         foreach (var (x, y, at) in _dust)
         {
             var puff = (int)(_tick - at);
@@ -256,11 +244,6 @@ internal sealed class FeelView(WandView wand)
                 var (px, py) = IntMath.Around(camera.ScreenX(x), camera.ScreenY(y), 2 + (puff * (3 + (m % 2)) / 4), (m * Turns.Whole / 8) + 256);
                 target.Blend(px, camera.ScreenY(y) + ((py - camera.ScreenY(y)) / 2), Dust, 200 - (puff * 200 / DustTicks));
             }
-        }
-
-        foreach (var (impact, at) in _sparks)
-        {
-            Sparks(target, camera, impact, (int)(_tick - at));
         }
 
         foreach (var (damage, x, y, first, last) in _numbers)
@@ -354,49 +337,6 @@ internal sealed class FeelView(WandView wand)
                 var (sx, sy) = IntMath.Around(tx, ty, 1, back + (Turns.Whole / 4));
                 target.Add(sx, sy, glow, fade / 2);
             }
-        }
-    }
-
-    /// <summary>A four-pointed star at the held focus, long along the Aim.</summary>
-    private static void Star(Framebuffer target, int x, int y, int aim, Rgba32 glow, int amount)
-    {
-        target.Add(x, y, WhiteHot, amount);
-        for (var r = 1; r <= 5; r++)
-        {
-            var (ax, ay) = IntMath.Around(x, y, r, aim);
-            target.Add(ax, ay, r < 3 ? WhiteHot : glow, amount * (6 - r) / 5);
-        }
-
-        for (var side = -1; side <= 1; side += 2)
-        {
-            for (var r = 1; r <= 2; r++)
-            {
-                var (sx, sy) = IntMath.Around(x, y, r, aim + (side * Turns.Whole / 4));
-                target.Add(sx, sy, glow, amount * (3 - r) / 3);
-            }
-
-            var (bx, by) = IntMath.Around(x, y, 1, aim + (Turns.Whole / 2));
-            target.Add(bx, by, glow, amount / 3);
-        }
-    }
-
-    /// <summary>Sparks thrown out from a hit, more on a body than on a wall, white hot at first; none where water put a trail out.</summary>
-    private void Sparks(Framebuffer target, Camera camera, Impact impact, int age)
-    {
-        var count = impact.Kind switch
-        {
-            ImpactKind.Enemy or ImpactKind.Dummy => 8,
-            ImpactKind.Wall => 6,
-            ImpactKind.Bounce => 3,
-            _ => 0,
-        };
-        var (cx, cy) = (camera.ScreenX(impact.X), camera.ScreenY(impact.Y) - Projectile.Height);
-        var color = age < 2 ? WhiteHot : wand.Glow(impact.Spell, Materials.MaterialId.None);
-        var seed = (impact.X * 131) + (impact.Y * 71);
-        for (var m = 0; m < count; m++)
-        {
-            var (px, py) = IntMath.Around(cx, cy, 1 + (age * (2 + (m % 3)) / 2), (m * Turns.Whole / count) + seed);
-            target.Add(px, py + (age * age / 12), color, 256 - (age * 256 / SparkTicks));
         }
     }
 

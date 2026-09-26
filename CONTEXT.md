@@ -178,6 +178,9 @@ One enclosed space of a Floor, built from Cells, where a fight takes place. Door
 **Room Kind**:
 One way of building a Room by code, such as a plain hall, a flooded room or an oil storeroom. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
 
+**Mood**:
+The ambient light of a Room Kind, which the view turns to as it settles into a Room of that kind, such as the cold violet of the pillared crypt.
+
 **Door**:
 An opening in a Room's wall where a Passage leads to another Room. It is open, closed (shut until the Wizard comes up to it) or locked (shut until its Room is cleared).
 
@@ -329,6 +332,12 @@ _Avoid_: Particles (as the category name)
 **Light Field**:
 Light baked Chunk by Chunk from the lights that never move there, with the shadows walls and props cast and the ambient occlusion where the Ground meets them, kept until what it was baked from changes.
 _Avoid_: Lightmap
+
+**Spell Effect**:
+How a Spell's Projectile looks in the world beyond its Sprite: the colors of its glow and flashes, the motes it trails, the sparks its hits throw and whether it blasts where it hits. Presentation only.
+
+**Blast**:
+The VFX of an explosion: a white-hot core, a ring racing out over the ground, sparks, embers, stone chips and smoke, with a Light Flash casting shadows. Presentation only; it hurts nothing.
 
 **Light Flash**:
 The short flare of light at a hit or an explosion: bright at once, then fading like a cooling fireball, casting shadows while it lasts. Presentation only.

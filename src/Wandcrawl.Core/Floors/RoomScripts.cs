@@ -3,7 +3,10 @@ using Wandcrawl.Core.Materials;
 
 namespace Wandcrawl.Core.Floors;
 
-/// <summary>A plain hall: flagstone and moss, low heaps of rubble, a brazier in each corner and statues by the north wall.</summary>
+/// <summary>
+/// A plain hall: flagstone and moss, low heaps of rubble, a brazier in each corner, statues by the north
+/// wall flanked by torches, crimson banners along it, a rug in the middle, cracks, bones and cobwebs.
+/// </summary>
 public sealed class HallScript : RoomScript
 {
     public HallScript(RoomShape shape)
@@ -17,13 +20,26 @@ public sealed class HallScript : RoomScript
                 Props.Add(new Prop(PropKind.Statue, x, Inside.Top + 12));
             }
         }
+
+        if (!shape.Exit)
+        {
+            Props.Add(new Prop(PropKind.Rug, shape.Center.X, shape.Center.Y));
+        }
+
+        AlongNorthWall(PropKind.Torch, 2, -14);
+        AlongNorthWall(PropKind.Torch, 2, 14);
+        AlongNorthWall(PropKind.Banner, 4, 0);
+        CobwebCorners();
+        Scatter(PropKind.Crack, 20, 44, 30, 4);
+        Scatter(PropKind.Bones, 23, 60, 18, 3);
+        Scatter(PropKind.Pebbles, 26, 36, 25, 2);
     }
 
     protected override Cell Interior(int x, int y) =>
         !IsClear(x, y) && Field(2, x, y, 3) > 228 ? Cell.Bare(MaterialId.Rubble, Raise(4)) : Paving(x, y);
 }
 
-/// <summary>A flooded room: a deep pool fills most of it, crossed by flagstone causeways along the lanes, moss grows round the rim and puddles lie by the walls.</summary>
+/// <summary>A flooded room: a deep pool fills most of it, crossed by flagstone causeways along the lanes, moss and reeds grow round the rim, puddles lie by the walls and torches burn on the north wall.</summary>
 public sealed class FloodedRoomScript : RoomScript
 {
     public const int PoolDepth = 8;
@@ -31,7 +47,15 @@ public sealed class FloodedRoomScript : RoomScript
     private const int PoolInset = 22;
 
     public FloodedRoomScript(RoomShape shape)
-        : base(shape) => AddCornerBraziers(14);
+        : base(shape)
+    {
+        AddCornerBraziers(14);
+        var pool = Inside.Inset(PoolInset);
+        Scatter(PropKind.Reeds, 30, 14, 55, 1, (x, y) => InEllipse(pool, x, y, 9) && !InEllipse(pool, x, y, 2));
+        AlongNorthWall(PropKind.Torch, 3, 0);
+        Scatter(PropKind.Crack, 33, 48, 25, 4);
+        Scatter(PropKind.Pebbles, 36, 34, 30, 2);
+    }
 
     protected override Cell Interior(int x, int y)
     {
@@ -63,7 +87,7 @@ public sealed class FloodedRoomScript : RoomScript
     }
 }
 
-/// <summary>An oil storeroom: slicks of spilt oil over the flagstone, heaps of broken crates and sand thrown down, braziers along the walls.</summary>
+/// <summary>An oil storeroom: slicks of spilt oil over the flagstone, heaps of broken crates and sand thrown down, barrels and crates stacked by the walls, braziers along them.</summary>
 public sealed class OilStoreScript : RoomScript
 {
     public OilStoreScript(RoomShape shape)
@@ -72,11 +96,16 @@ public sealed class OilStoreScript : RoomScript
         AddCornerBraziers(12);
         foreach (var y in (int[])[Inside.Top + 12, Inside.Bottom - 12])
         {
-            if (!IsClear(Inside.Center.X, y))
+            if (!IsClear(Inside.Center.X, y) && Dry(Inside.Center.X, y, 3))
             {
                 Props.Add(new Prop(PropKind.Brazier, Inside.Center.X, y));
             }
         }
+
+        Scatter(PropKind.Crates, 43, 30, 45, 7, (x, y) => NearWall(x, y, 16));
+        Scatter(PropKind.Barrel, 40, 14, 50, 4, (x, y) => NearWall(x, y, 14) && Field(41, x, y, 5) > 150);
+        Scatter(PropKind.Crack, 46, 46, 25, 4);
+        Scatter(PropKind.Pebbles, 49, 34, 25, 2);
     }
 
     protected override Cell Interior(int x, int y)
@@ -106,7 +135,7 @@ public sealed class OilStoreScript : RoomScript
     }
 }
 
-/// <summary>A pillared crypt: rows of masonry pillars hold up the roof, statues stand among them and water pools in the cracks.</summary>
+/// <summary>A pillared crypt: rows of masonry pillars hold up the roof, statues stand among them, stone coffins lie between, candles burn among urns and bones, cobwebs hang in the corners and water pools in the cracks.</summary>
 public sealed class PillaredCryptScript : RoomScript
 {
     private const int Spacing = 44;
@@ -126,9 +155,13 @@ public sealed class PillaredCryptScript : RoomScript
                     continue;
                 }
 
+                // A statue stands in for a pillar now and then, where the floor under it is dry.
                 if (Roll(8, x, y) < 20)
                 {
-                    Props.Add(new Prop(PropKind.Statue, x, y + PillarHalf));
+                    if (Dry(x, y + PillarHalf, 3))
+                    {
+                        Props.Add(new Prop(PropKind.Statue, x, y + PillarHalf));
+                    }
                 }
                 else
                 {
@@ -138,6 +171,11 @@ public sealed class PillaredCryptScript : RoomScript
         }
 
         AddCornerBraziers(16);
+        Scatter(PropKind.Coffin, 50, 46, 45, 7, (x, y) => NearWall(x, y, 22));
+        Scatter(PropKind.Candles, 53, 40, 35, 2);
+        Scatter(PropKind.Urn, 56, 34, 25, 3);
+        Scatter(PropKind.Bones, 59, 40, 25, 3);
+        CobwebCorners();
     }
 
     protected override Cell Interior(int x, int y)
@@ -154,13 +192,20 @@ public sealed class PillaredCryptScript : RoomScript
     }
 }
 
-/// <summary>A cave: rough rock walls bulge in round a sandy floor, rock spurs stand up through it and puddles lie in its hollows.</summary>
+/// <summary>A cave: rough rock walls bulge in round a sandy floor, rock spurs and stalagmites stand up through it, glowing mushrooms grow in its dark and puddles lie in its hollows.</summary>
 public sealed class CaveScript : RoomScript
 {
     private const int Bulge = 28;
 
     public CaveScript(RoomShape shape)
-        : base(shape) => AddCornerBraziers(30);
+        : base(shape)
+    {
+        AddCornerBraziers(30);
+        Scatter(PropKind.Stalagmite, 60, 30, 40, 3, (x, y) => NearWall(x, y, 40));
+        Scatter(PropKind.Mushrooms, 63, 36, 30, 2);
+        Scatter(PropKind.Pebbles, 66, 24, 40, 2);
+        Scatter(PropKind.Bones, 69, 60, 20, 3);
+    }
 
     protected override Cell Interior(int x, int y)
     {
