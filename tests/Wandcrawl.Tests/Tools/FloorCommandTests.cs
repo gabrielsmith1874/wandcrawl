@@ -1,5 +1,7 @@
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Simulation;
 using Wandcrawl.Tools;
 
 namespace Wandcrawl.Tests.Tools;
@@ -32,6 +34,34 @@ public class FloorCommandTests
         var error = Assert.Throws<UsageException>(() => command.Run(TextWriter.Null));
         Assert.Contains("no-such-spell", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_walk_with_a_log_writes_the_input_log_of_the_whole_run_for_replay()
+    {
+        var start = new FloorChunks(1, Content.Base).Plan(1).Start;
+        var (png, log) = (Path.Combine(Path.GetTempPath(), $"wandcrawl-floor-log-{Environment.ProcessId}.png"), Path.Combine(Path.GetTempPath(), $"wandcrawl-floor-log-{Environment.ProcessId}.log"));
+        try
+        {
+            FloorCommand.Parse(["--seed", "1", "--out", png, "--room", $"{start}", "--log", log]).Run(TextWriter.Null);
+            var written = InputLog.Parse(File.ReadAllText(log));
+
+            Assert.Equal((FloorScene.Name, 1UL), (written.Scene, written.Seed));
+            Assert.NotEmpty(written.Inputs);
+        }
+        finally
+        {
+            File.Delete(png);
+            File.Delete(log);
+        }
+    }
+
+    [Fact]
+    public void A_log_with_a_deck_is_a_usage_error_since_the_log_replays_the_starting_deck() =>
+        Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--room", "0", "--deck", "spark-bolt", "--log", "x.log"]));
+
+    [Fact]
+    public void A_log_without_a_room_is_a_usage_error_since_the_overview_plays_nothing() =>
+        Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--log", "x.log"]));
 
     [Fact]
     public void A_walk_on_a_deeper_floor_fights_down_to_it_first()

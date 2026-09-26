@@ -2,6 +2,7 @@ using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Wands;
 
@@ -12,8 +13,9 @@ namespace Wandcrawl.Core.Enemies;
 /// Room to the exit stairs, Floor after Floor (or to one Room of the first Floor), and in a Room whose
 /// Doors are locked it fights. It aims
 /// at the nearest enemy past its spawn Telegraph and casts, and holds the clear middle of the Room:
-/// backing off from an enemy too close, stepping aside from a Shot coming at it, circling otherwise.
-/// A careful player's stand-in, so a fresh run shows the game can be won.
+/// stepping out from under a Lob about to land, stepping aside from the nearest Shot coming at it
+/// (rolling over one about to hit), backing off from an enemy too close, circling otherwise. A careful
+/// player's stand-in, so a fresh run shows the game can be won.
 /// </summary>
 public sealed class FloorPilot
 {
@@ -26,8 +28,13 @@ public sealed class FloorPilot
 
     private const int CircleTicks = 150;
 
+    // Cells within which a Shot about to hit is rolled over, and round a Lob's landing that it keeps out of.
+    private const int Roll = 10;
+    private const int LobMargin = 8;
+
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Position>();
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
+    private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob>();
 
     private readonly int? _to;
     private FloorRoute? _route;
@@ -66,8 +73,8 @@ public sealed class FloorPilot
         }
         else
         {
-            var (mx, my) = Evade(world, wizard, target);
-            walk = new TickInput(Clamp(mx - (ox * 2)), Clamp(my - (oy * 2)), 0, 0, InputActions.None);
+            var (mx, my, roll) = Evade(world, wizard, target);
+            walk = new TickInput(Clamp(mx - (ox * 2)), Clamp(my - (oy * 2)), 0, 0, roll ? InputActions.Dodge : InputActions.None);
         }
 
         if (target is not { } t)
@@ -76,7 +83,7 @@ public sealed class FloorPilot
         }
 
         var focus = WandSystem.Focus(wizard, t.X < wizard.X);
-        return walk with { Actions = InputActions.Cast, Aim = (short)IntMath.Angle(t.X - focus.X, t.Y - focus.Y) };
+        return walk with { Actions = walk.Actions | InputActions.Cast, Aim = (short)IntMath.Angle(t.X - focus.X, t.Y - focus.Y) };
     }
 
     /// <summary>The nearest enemy past its spawn Telegraph, if any.</summary>
@@ -101,9 +108,26 @@ public sealed class FloorPilot
         return best;
     }
 
-    /// <summary>Which way to move, in Cells: aside from a Shot coming close, away from an enemy too close, else round the target.</summary>
-    private (int X, int Y) Evade(World world, Position wizard, Position? target)
+    /// <summary>
+    /// Which way to move, in Cells, and whether to roll: out from under a Lob, aside from the nearest Shot
+    /// coming at it (rolling when it is about to hit), away from an enemy too close, else round the target.
+    /// </summary>
+    private (int X, int Y, bool Roll) Evade(World world, Position wizard, Position? target)
     {
+        foreach (ref var chunk in world.Query(Lobs))
+        {
+            foreach (var lob in chunk.GetSpan<Lob>()[..chunk.Count])
+            {
+                var (dx, dy) = (wizard.CellX - (lob.ToX >> Position.SubCellShift), wizard.CellY - (lob.ToY >> Position.SubCellShift));
+                if (Math.Abs(dx) + Math.Abs(dy) < Lob.Reach + LobMargin)
+                {
+                    return (dx == 0 && dy == 0 ? 64 : dx * 16, dy * 16, false);
+                }
+            }
+        }
+
+        // The nearest Shot coming at the Wizard whose path passes within its reach.
+        var (nearest, vx, vy, sx, sy) = (int.MaxValue, 0, 0, 0, 0);
         foreach (ref var chunk in world.Query(Shots))
         {
             var shots = chunk.GetSpan<Shot>();
@@ -111,29 +135,36 @@ public sealed class FloorPilot
             for (var i = 0; i < chunk.Count; i++)
             {
                 var (dx, dy) = (wizard.CellX - positions[i].CellX, wizard.CellY - positions[i].CellY);
-                var coming = ((long)dx * shots[i].Vx) + ((long)dy * shots[i].Vy) > 0;
-                if (coming && Math.Abs(dx) + Math.Abs(dy) < Dodge)
+                var along = ((long)dx * shots[i].Vx) + ((long)dy * shots[i].Vy);
+                var across = ((long)dx * shots[i].Vy) - ((long)dy * shots[i].Vx);
+                var distance = Math.Abs(dx) + Math.Abs(dy);
+                if (along > 0 && Math.Abs(across) <= (long)(Shot.Reach + 2) * Steering.Length(shots[i].Vx, shots[i].Vy) && distance < Math.Min(Dodge, nearest))
                 {
-                    // Across its path, on the side the Wizard already leans to.
-                    var side = ((long)dx * shots[i].Vy) - ((long)dy * shots[i].Vx) > 0 ? 1 : -1;
-                    return (Math.Sign(-shots[i].Vy) * side * 64, Math.Sign(shots[i].Vx) * side * 64);
+                    (nearest, vx, vy, sx, sy) = (distance, shots[i].Vx, shots[i].Vy, dx, dy);
                 }
             }
         }
 
+        if (nearest < Dodge)
+        {
+            // Across its path, on the side the Wizard already leans to.
+            var side = ((long)sx * vy) - ((long)sy * vx) > 0 ? 1 : -1;
+            return (Math.Sign(-vy) * side * 64, Math.Sign(vx) * side * 64, nearest < Roll);
+        }
+
         if (target is not { } t)
         {
-            return (0, 0);
+            return (0, 0, false);
         }
 
         var (ax, ay) = (wizard.CellX - t.CellX, wizard.CellY - t.CellY);
         if (Math.Abs(ax) + Math.Abs(ay) < TooClose)
         {
-            return (ax * 4, ay * 4);
+            return (ax * 4, ay * 4, false);
         }
 
         var turn = _ticks / CircleTicks % 2 == 0 ? 1 : -1;
-        return (-ay * turn, ax * turn);
+        return (-ay * turn, ax * turn, false);
     }
 
     private static sbyte Clamp(int move) => (sbyte)Math.Clamp(move, -TickInput.MoveMax, TickInput.MoveMax);

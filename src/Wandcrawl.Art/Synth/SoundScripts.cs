@@ -231,6 +231,32 @@ public static class SoundScripts
         {
             Reverb = new(0.3, 0.7, 0.4),
         },
+        // The Brood Mother: a wet, chittering growl rising into its attack.
+        SoundCue.BossRoar => new(
+            -24,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 62, 0.05), PitchEnd = 98, Glide = 0.5, Vibrato = 35, Unison = 3, Detune = 30, Filter = FilterMode.BandPass, Cutoff = Near(r, 500, 0.1), CutoffEnd = 1100, Sweep = 0.45, Resonance = 1.4, Attack = 0.12, Hold = 0.35, Decay = 0.35, Drive = 0.7, Gain = 0.7 },
+            new Layer { Osc = Osc.Crackle, Pitch = Near(r, 160, 0.1), Filter = FilterMode.BandPass, Cutoff = 2600, Attack = 0.1, Hold = 0.4, Decay = 0.3, Tremolo = 0.6, TremoloRate = 17, Gain = 0.45 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = 300, Attack = 0.1, Hold = 0.3, Decay = 0.4, Gain = 0.4 })
+        {
+            Reverb = new(0.3, 0.6),
+        },
+        SoundCue.BossRing => new(
+            -25,
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 600, 0.1), CutoffEnd = 3200, Sweep = 0.12, Resonance = 1.6, Attack = 0.01, Decay = 0.3, Drive = 0.5, Gain = 0.7 },
+            new Layer { Pitch = Near(r, 120, 0.08), PitchEnd = 340, Glide = 0.08, Decay = 0.22, Gain = 0.45 },
+            Bell(0.02, Near(r, D5 / 2, 0.02), 0.5, 0.25, 1.5, 1.2))
+        {
+            Reverb = new(0.25, 0.5),
+        },
+        SoundCue.BossSlain => new(
+            -22,
+            new Layer { Osc = Osc.Saw, Pitch = 98, PitchEnd = 36, Glide = 1.2, Vibrato = 25, Unison = 3, Detune = 25, Filter = FilterMode.LowPass, Cutoff = 1400, CutoffEnd = 200, Sweep = 1.2, Attack = 0.03, Hold = 0.3, Decay = 1.2, Drive = 0.6, Gain = 0.6 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 700, 0.1), CutoffEnd = 150, Sweep = 0.8, Attack = 0.005, Decay = 1.3, Drive = 0.8, Gain = 0.8 },
+            new Layer { Osc = Osc.Crackle, Pitch = 500, Filter = FilterMode.BandPass, Cutoff = 2200, Attack = 0.05, Decay = 1.0, Gain = 0.4 },
+            Bell(0.35, D5 / 2, 1.8, 0.3, 2, 1))
+        {
+            Reverb = new(0.35, 0.8),
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 

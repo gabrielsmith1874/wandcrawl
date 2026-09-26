@@ -2,6 +2,7 @@ using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
@@ -12,9 +13,11 @@ namespace Wandcrawl.Core.Scenes;
 /// How a fight looks: each enemy facing the Wizard, walking, flashing as it is hit, squashing and
 /// glowing through its attack's Telegraph with the line it will strike along, stretched as it rushes
 /// with dust kicked up behind, and alight while it burns, shedding embers and smoke; the ring of
-/// sigils where one is about to spawn, glinting as it rises from it; the Shots with their glow,
-/// dripping bile, and their splash where they end; and a slain enemy's blast in its Telegraph's color.
-/// Presentation only.
+/// sigils where one is about to spawn, sized to its body, glinting as it rises from it; the Shots with
+/// their glow, dripping bile, and their splash where they end; a slain enemy's blast in its Telegraph's
+/// color. A Boss rears in its own frame through a Telegraph, shows the spokes of the ring of Shots it
+/// winds up to (the gap among them left open), and lies fallen a while when slain; its Lobs arc through
+/// the air over a ring on the ground where they will land, and splash there. Presentation only.
 /// </summary>
 internal sealed class EnemyView
 {
@@ -29,11 +32,25 @@ internal sealed class EnemyView
     private const int KillPeak = 300;
     private const int KillLight = 28;
 
+    // How long a fallen Boss lies before it sinks away, and how long it sinks.
+    private const int FallenTicks = EncounterSystem.BossFallTicks - SinkTicks;
+    private const int SinkTicks = 20;
+
+    // Ticks of a hit's flash that show the white frame; the squash runs its whole length.
+    private const int FlashShown = 3;
+
+    // The spokes of a ring about to burst: how far past the body they start, how long they are.
+    private const int SpokeGap = 4;
+    private const int SpokeLength = 26;
+
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
     private static readonly QueryDescription Burning = new QueryDescription().WithAll<Health, Position>();
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly Rgba32 SigilLight = new(170, 120, 255);
     private static readonly Rgba32 BileLight = new(160, 210, 80);
+    private static readonly Rgba32 LobMark = new(240, 170, 70);
+    private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
+    private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob, Position>();
     private static readonly Rgba32[] Flames = [Rgba32.FromRgb(0xfff6c8), Rgba32.FromRgb(0xffe07a), Rgba32.FromRgb(0xffb24a), Rgba32.FromRgb(0xf07a34), Rgba32.FromRgb(0xc8442a)];
 
     private readonly Registry<EnemyKindId, EnemyKind> _kinds;
@@ -44,11 +61,17 @@ internal sealed class EnemyView
     private readonly int _sigil;
     private readonly List<(int X, int Y, EnemyKindId Kind, long Tick)> _slain = [];
 
+    // Each kind's frames: two walk frames, the hit flash, then the windup and fallen frames of a Boss, -1 when it has none.
+    private const int Hit = 2;
+    private const int Windup = 3;
+    private const int Fallen = 4;
+
     public EnemyView(SpriteAtlas atlas, Registry<EnemyKindId, EnemyKind> kinds, Effects effects)
     {
         _kinds = kinds;
         _effects = effects;
-        _looks = [.. kinds.All.Select(k => (int[])[atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 0)), atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 1)), atlas.IndexOf(SpriteNames.EnemyHit(k.Sprite))])];
+        int Optional(string name) => atlas.Contains(name) ? atlas.IndexOf(name) : -1;
+        _looks = [.. kinds.All.Select(k => (int[])[atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 0)), atlas.IndexOf(SpriteNames.Enemy(k.Sprite, 1)), atlas.IndexOf(SpriteNames.EnemyHit(k.Sprite)), Optional(SpriteNames.EnemyWindup(k.Sprite)), Optional(SpriteNames.EnemyDead(k.Sprite))])];
         _blasts = [.. kinds.All.Select(k => EffectLook.Of(k.Telegraph))];
         _spit = atlas.IndexOf(SpriteNames.Spit);
         _sigil = atlas.IndexOf(SpriteNames.SpawnSigil);
@@ -59,11 +82,11 @@ internal sealed class EnemyView
     /// a body caught fire or was put out, a splash where a Shot ended, and what the bodies and Shots of
     /// <paramref name="world"/> shed as they burn, rush, rise and fly.
     /// </summary>
-    public void Record(World world, IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> events, IReadOnlyList<(ShotEnd End, int X, int Y)> ends, long tick)
+    public void Record(World world, IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> events, IReadOnlyList<(ShotEnd End, int X, int Y)> ends, long tick, IReadOnlyList<(int X, int Y, MaterialId Material)>? splashes = null)
     {
         for (var i = _slain.Count - 1; i >= 0; i--)
         {
-            if (tick - _slain[i].Tick >= RiseTicks)
+            if (tick - _slain[i].Tick >= Lying(_slain[i].Kind))
             {
                 _slain.RemoveAt(i);
             }
@@ -86,9 +109,21 @@ internal sealed class EnemyView
             Splash(end, x, y);
         }
 
+        foreach (var (x, y, _) in splashes ?? [])
+        {
+            var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+            _effects.Burst(Oil, sx, sy, Sub, 10, 12, BurstParts.Core | BurstParts.Ring, 20, 160);
+            _effects.Spray(MoteKind.Debris, Oil, sx, sy, Sub * 2, 14, 220, 0, Turns.Whole, 28, lift: 120);
+        }
+
         Shed(world, tick);
     }
 
+    /// <summary>How long a slain enemy of <paramref name="kind"/> shows: a Boss lies fallen, then sinks; others burst at once.</summary>
+    private int Lying(EnemyKindId kind) => _looks[kind.Index][Fallen] >= 0 ? FallenTicks + SinkTicks : RiseTicks;
+
+    /// <summary>How big a body of <paramref name="kind"/> is, out of 4 for a common enemy and at most twice that: blasts and sigils grow with it.</summary>
+    private int Size(EnemyKindId kind) => Math.Clamp(_kinds[kind].Radius, 4, 8);
     /// <summary>What a body throws at world Cell (x, y) when <paramref name="what"/> befalls it: a slain enemy of <paramref name="kind"/> blasts in its Telegraph's color as its glints rise, one set alight flares, one put out steams.</summary>
     internal void Body(BodyEvent what, int x, int y, EnemyKindId? kind)
     {
@@ -96,8 +131,9 @@ internal sealed class EnemyView
         switch (what)
         {
             case BodyEvent.Slain when kind is { } k:
-                _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast, KillPeak, KillLight);
-                _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
+                var size = Size(k);
+                _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast * size / 4, KillPeak, KillLight * size / 4);
+                _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5 * size / 4, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
                 break;
             case BodyEvent.Ignited:
                 _effects.Burst(EffectLook.Fire, sx, sy, Torso * Sub, 5, 10, BurstParts.Core | BurstParts.Ring, 26, 260);
@@ -149,8 +185,9 @@ internal sealed class EnemyView
                 if (!enemy.Active)
                 {
                     var grown = (EncounterSystem.SpawnTicks - enemy.Timer) * SpriteBatch.FullScale / EncounterSystem.SpawnTicks;
-                    sprites.Add(_sigil, x, y, SpriteLayer.Ground, scaleX: 128 + (grown / 2), scaleY: 128 + (grown / 2));
-                    lights.Add(x, y - 2, 10 + (grown / 16), SigilLight, 90 + (grown / 2));
+                    var size = Size(enemy.Kind);
+                    sprites.Add(_sigil, x, y, SpriteLayer.Ground, scaleX: (128 + (grown / 2)) * size / 4, scaleY: (128 + (grown / 2)) * size / 4);
+                    lights.Add(x, y - 2, (10 + (grown / 16)) * size / 4, SigilLight, 90 + (grown / 2));
                     if (enemy.Timer < RiseTicks)
                     {
                         sprites.Add(look[2], x, y, flip, scaleY: (RiseTicks - enemy.Timer) * SpriteBatch.FullScale / RiseTicks);
@@ -159,8 +196,15 @@ internal sealed class EnemyView
                     continue;
                 }
 
-                var frame = look[health.Flash > 0 && flashes ? 2 : (int)(((tick / 10) + entity.Id) % 2)];
+                // The white flash shows only the first ticks of a hit, so a body hit again and again still reads.
+                var flashing = health.Flash > Health.FlashTicks - FlashShown && flashes;
+                var frame = look[flashing ? Hit : (int)(((tick / 10) + entity.Id) % 2)];
                 var windup = kind.Brain.Telegraph(enemy);
+                if (windup >= 0 && look[Windup] >= 0 && !flashing)
+                {
+                    frame = look[Windup];
+                }
+
                 if (windup >= 0)
                 {
                     // Squat and tremble, glowing brighter toward the strike.
@@ -196,10 +240,33 @@ internal sealed class EnemyView
             }
         }
 
+        foreach (ref var chunk in world.Query(Lobs))
+        {
+            var lobs = chunk.GetSpan<Lob>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var at = motion.At(chunk.Entities[i], positions[i], blend);
+                sprites.Add(_spit, at.CellX, at.CellY, SpriteLayer.Standing, lift: lobs[i].Height, scaleX: SpriteBatch.FullScale * 3 / 2, scaleY: SpriteBatch.FullScale * 3 / 2);
+                lights.Add(at.CellX, at.CellY - lobs[i].Height, 12, LobMark, 120);
+            }
+        }
+
         foreach (var (x, y, kind, at) in _slain)
         {
-            var scale = (int)((RiseTicks - (tick - at)) * SpriteBatch.FullScale / RiseTicks);
-            sprites.Add(_looks[kind.Index][flashes ? 2 : 0], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
+            var age = (int)(tick - at);
+            var look = _looks[kind.Index];
+            if (look[Fallen] >= 0)
+            {
+                // A Boss lies fallen, flashing as it drops, then sinks into the floor.
+                var sunk = Math.Clamp(age - FallenTicks, 0, SinkTicks);
+                var frame = age < Health.FlashTicks && flashes ? look[Hit] : look[Fallen];
+                sprites.Add(frame, x, y, false, SpriteBatch.FullScale, (SinkTicks - sunk) * SpriteBatch.FullScale / SinkTicks);
+                continue;
+            }
+
+            var scale = (RiseTicks - age) * SpriteBatch.FullScale / RiseTicks;
+            sprites.Add(look[flashes ? Hit : 0], x, y, false, SpriteBatch.FullScale + ((SpriteBatch.FullScale - scale) / 2), scale);
         }
     }
 
@@ -220,7 +287,11 @@ internal sealed class EnemyView
                 var kind = _kinds[enemy.Kind];
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
                 var windup = enemy.Active ? kind.Brain.Telegraph(enemy) : -1;
-                if (windup >= 0 && (enemy.AimX != 0 || enemy.AimY != 0))
+                if (enemy.Active && kind.Brain.RingAhead(enemy) is { } ring)
+                {
+                    Spokes(target, camera, at, ring, kind.Radius, kind.Telegraph, 70 + (windup * 3 / 4));
+                }
+                else if (windup >= 0 && (enemy.AimX != 0 || enemy.AimY != 0))
                 {
                     Line(target, camera, at, enemy.AimX, enemy.AimY, kind.Telegraph, 60 + (windup * 3 / 4));
                 }
@@ -236,6 +307,45 @@ internal sealed class EnemyView
         {
             Burn(target, camera, motion.At(wizard, world.Get<Position>(wizard), blend), tick, wizard.Id);
         }
+
+        foreach (ref var chunk in world.Query(Lobs))
+        {
+            foreach (var lob in chunk.GetSpan<Lob>()[..chunk.Count])
+            {
+                Landing(target, camera, lob, tick);
+            }
+        }
+    }
+
+    /// <summary>The spokes of <paramref name="ring"/> round a body of <paramref name="radius"/> at <paramref name="at"/>: where each Shot will fly, the gap left open.</summary>
+    private static void Spokes(Framebuffer target, Camera camera, Position at, RingOfShots ring, int radius, Rgba32 color, int alpha)
+    {
+        var (cx, cy) = (camera.ScreenX(at.CellX), camera.ScreenY(at.CellY - (Shot.Height / 2)));
+        foreach (var angle in ring.Angles())
+        {
+            for (var r = radius + SpokeGap; r < radius + SpokeGap + SpokeLength; r += 2)
+            {
+                var (x, y) = IntMath.Around(cx, cy, r, angle);
+                target.Blend(x, y, color, Math.Min(255, alpha * (radius + SpokeGap + SpokeLength - r) / SpokeLength + 40));
+            }
+        }
+    }
+
+    /// <summary>Where a Lob will land: a dotted ring the size of the splash that hurts, closing in and brightening as it falls.</summary>
+    private static void Landing(Framebuffer target, Camera camera, in Lob lob, long tick)
+    {
+        var (cx, cy) = (camera.ScreenX(lob.ToX >> Position.SubCellShift), camera.ScreenY(lob.ToY >> Position.SubCellShift));
+        var near = lob.Flight <= 0 ? 256 : lob.Age * 256 / lob.Flight;
+        var radius = Lob.Reach + ((256 - near) * 6 / 256);
+        var alpha = 90 + (near * 150 / 256);
+        const int Dots = 20;
+        for (var i = 0; i < Dots; i++)
+        {
+            var (x, y) = IntMath.Around(cx, cy, radius, (i * Turns.Whole / Dots) + (int)(tick * 8 % Turns.Whole));
+            target.Blend(x, y, LobMark, alpha);
+        }
+
+        target.Blend(cx, cy, LobMark, alpha);
     }
 
     /// <summary>What bodies and Shots shed on tick <paramref name="tick"/>: embers and smoke off a burning body, dust behind a rushing enemy, glints off a spawn sigil, bile dripping from a Shot.</summary>

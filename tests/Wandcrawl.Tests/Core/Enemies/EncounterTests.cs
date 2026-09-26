@@ -20,18 +20,20 @@ public class EncounterTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(3UL)]
-    public void The_start_and_exit_rooms_are_safe_and_every_other_room_holds_an_encounter(ulong seed)
+    public void The_start_room_is_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
     {
         using var scene = new FloorScene(seed, Content.Base);
         var plan = scene.Floor.Plan;
 
-        foreach (var room in plan.Rooms)
+        foreach (var room in plan.Rooms.Where(r => r.Index != plan.Exit))
         {
-            var safe = room.Index == plan.Start || room.Index == plan.Exit;
+            var safe = room.Index == plan.Start;
             Assert.Equal(!safe, scene.Floor.IsGuarded(room.Index));
-            Assert.Equal(safe, scene.Encounters.Roster(room.Index).Count == 0);
             Assert.InRange(scene.Encounters.Roster(room.Index).Count, safe ? 0 : 3, safe ? 0 : 8);
         }
+
+        Assert.True(scene.Floor.IsGuarded(plan.Exit));
+        Assert.True(Content.Base.Enemies[Assert.Single(scene.Encounters.Roster(plan.Exit))].IsBoss);
     }
 
     [Fact]
