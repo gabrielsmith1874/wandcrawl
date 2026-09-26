@@ -180,7 +180,7 @@ One fixed step of the simulation. There are 60 ticks per second of play, and all
 _Avoid_: Timestep
 
 **Tick Input**:
-The player's abstract intent for one tick: movement, pointer presses, releases and drags, confirm and pause. Aim and cast come with the MVP. The simulation sees only Tick Inputs, never devices.
+The player's abstract intent for one tick: movement, the Aim, the held cast input, pointer presses, releases and drags, confirm and pause. The simulation sees only Tick Inputs, never devices.
 _Avoid_: Input frame, input event
 
 **Time Scale**:

@@ -18,6 +18,9 @@ public interface IPlayScene : IScene
     /// <summary>The camera of the last frame drawn; its sub-Cell offset is how far the shell shifts the upscaled world.</summary>
     Camera View { get; }
 
+    /// <summary>Where on the last frame drawn the Wizard's Projectiles leave from, in framebuffer Cells: what the shell measures the mouse's Aim from. Presentation only.</summary>
+    (int X, int Y) AimOrigin => (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
+
     /// <summary>The Settings the game feel is drawn by. Presentation only.</summary>
     Settings Settings { get; set; }
 

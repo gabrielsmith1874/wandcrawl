@@ -14,6 +14,9 @@ public enum InputActions : byte
 
     /// <summary>Opens the Pause Menu, or goes back one level in it. The menu takes it; no tick ever sees it (ADR 0006).</summary>
     Pause = 1 << 4,
+
+    /// <summary>The cast input, held: the Wand casts on every tick it is ready.</summary>
+    Cast = 1 << 5,
 }
 
 /// <summary>
@@ -25,7 +28,8 @@ public enum InputActions : byte
 /// <param name="PointerX">Pointer column in the 480x270 world framebuffer.</param>
 /// <param name="PointerY">Pointer row in the 480x270 world framebuffer.</param>
 /// <param name="Actions">Edges and held state; a drag is <see cref="InputActions.PointerHeld"/> across ticks while the pointer moves.</param>
-public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX, short PointerY, InputActions Actions)
+/// <param name="Aim">The Aim, in 1/<see cref="Raster.Turns.Whole"/> of a turn: 0 straight up, growing clockwise, so a quarter turn is east.</param>
+public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX, short PointerY, InputActions Actions, short Aim = 0)
 {
     public const int MoveMax = 127;
 

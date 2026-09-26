@@ -27,7 +27,7 @@ public class InputLogTests
         var confirm = new TickInput(0, 0, 5, 6, InputActions.Confirm | InputActions.PointerHeld);
         var text = new InputLog("run", 1, [confirm]).ToString();
 
-        Assert.Contains("1 0 0 5 6 held+confirm", text, StringComparison.Ordinal);
+        Assert.Contains("1 0 0 5 6 held+confirm 0", text, StringComparison.Ordinal);
         Assert.Equal([confirm], InputLog.Parse(text).Inputs);
         Assert.Equal(InputActions.PointerHeld, confirm.WithoutEdges().Actions);
     }
@@ -39,7 +39,7 @@ public class InputLogTests
 
         var body = log.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)[4..];
 
-        Assert.Equal(["500 127 0 0 0 -", "1 0 0 0 0 -"], body);
+        Assert.Equal(["500 127 0 0 0 - 0", "1 0 0 0 0 - 0"], body);
     }
 
     [Fact]
@@ -70,7 +70,10 @@ public class InputLogTests
     }
 
     [Theory]
-    [InlineData("input-log 2\nscene horde\nseed 1\n", 1)]
+    [InlineData("input-log 3\nscene horde\nseed 1\n", 1)]
+    [InlineData("input-log 2\nscene horde\nseed 1\n1 0 0 0 0 -\n", 4)]
+    [InlineData("input-log 2\nscene horde\nseed 1\n1 0 0 0 0 - 4096\n", 4)]
+    [InlineData("input-log 2\nscene horde\nseed 1\n1 0 0 0 0 - -1\n", 4)]
     [InlineData("input-log 1\nseed 1\n", 2)]
     [InlineData("input-log 1\nscene horde\nseed -1\n", 3)]
     [InlineData("input-log 1\nscene horde\nseed 1\n1 128 0 0 0 -\n", 4)]
@@ -84,6 +87,18 @@ public class InputLogTests
         var error = Assert.Throws<FormatException>(() => InputLog.Parse(text));
 
         Assert.StartsWith($"Input log line {line}:", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Aim_and_the_held_cast_round_trip_and_cast_is_not_an_edge()
+    {
+        var casting = new TickInput(0, 0, 300, 100, InputActions.Cast, 1024);
+        var text = new InputLog("room", 1, [casting, casting with { Aim = 4095 }]).ToString();
+
+        Assert.StartsWith(InputLog.Header, text, StringComparison.Ordinal);
+        Assert.Contains("1 0 0 300 100 cast 1024", text, StringComparison.Ordinal);
+        Assert.Equal([casting, casting with { Aim = 4095 }], InputLog.Parse(text).Inputs);
+        Assert.Equal(casting, casting.WithoutEdges());
     }
 
     [Theory]
