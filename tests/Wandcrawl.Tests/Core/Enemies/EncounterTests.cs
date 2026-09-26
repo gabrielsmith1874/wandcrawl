@@ -95,6 +95,7 @@ public class EncounterTests
         var again = FloorRoute.Between(plan, plan.Start, room);
         while (!again.Done)
         {
+            Assert.True(host.Tick < 5000, "The walk back into the Room stuck.");
             host.Step(again.Next(scene.WizardPosition));
         }
 
