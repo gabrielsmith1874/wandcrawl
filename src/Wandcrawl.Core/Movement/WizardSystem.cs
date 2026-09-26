@@ -26,7 +26,7 @@ public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
     /// <summary>Ticks a Dodge Roll lasts, the first <see cref="AirborneTicks"/> of them in the air, and ticks after it before the next.</summary>
     public const int RollTicks = 22;
 
-    public const int AirborneTicks = 14;
+    public const int AirborneTicks = 13;
 
     public const int RollRestTicks = 8;
 

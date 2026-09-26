@@ -25,8 +25,9 @@ public record struct Wizard(bool FacingLeft) : IStateHashed
 
     public readonly bool Rolling => Roll > 0;
 
-    /// <summary>Whether the Wizard is in the air, the first part of a Dodge Roll, where no touch or Shot hurts it.</summary>
-    public readonly bool Airborne => Roll > WizardSystem.RollTicks - WizardSystem.AirborneTicks;
+    /// <summary>Whether the Wizard is in the air, the first <see cref="WizardSystem.AirborneTicks"/> ticks of a Dodge Roll, where no touch or Shot hurts it.</summary>
+    /// <remarks>The tick a roll starts already counts it down once, so its first tick leaves <see cref="Roll"/> one short of <see cref="WizardSystem.RollTicks"/>.</remarks>
+    public readonly bool Airborne => Roll >= WizardSystem.RollTicks - WizardSystem.AirborneTicks;
 
     public readonly void AddTo(StateHasher hasher)
     {

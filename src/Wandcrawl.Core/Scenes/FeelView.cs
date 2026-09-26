@@ -103,7 +103,7 @@ internal sealed class FeelView(WandView wand)
         var t = WizardSystem.RollTicks - body.Roll;
         var turn = t / 3 % 4;
         var facing = turn switch { 1 => WizardFacing.Down, 3 => WizardFacing.Up, _ => WizardFacing.Side };
-        var lift = t < WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks - t) / 8 : 0;
+        var lift = t <= WizardSystem.AirborneTicks ? t * (WizardSystem.AirborneTicks + 1 - t) / 8 : 0;
         return (facing, turn == 2 ? !body.FacingLeft : body.FacingLeft, lift);
     }
 
