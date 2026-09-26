@@ -9,6 +9,32 @@ public enum PropKind : byte
 {
     Brazier,
     Statue,
+
+    /// <summary>Hangs on a north wall, above the Cell it stands on.</summary>
+    Banner,
+
+    /// <summary>Burns in its bracket on a north wall, above the Cell it stands on.</summary>
+    Torch,
+    Candles,
+    Urn,
+    Coffin,
+    Barrel,
+    Crates,
+    Stalagmite,
+    Mushrooms,
+    Reeds,
+
+    /// <summary>Lies flat on the ground, as do the kinds after it.</summary>
+    Bones,
+    Crack,
+    Rug,
+    Pebbles,
+
+    /// <summary>Spun across the top-left corner of a Room, from the Cell it stands on.</summary>
+    CobwebLeft,
+
+    /// <summary>Spun across the top-right corner of a Room, from the Cell it stands on.</summary>
+    CobwebRight,
 }
 
 /// <summary>A prop standing on world Cell (<paramref name="X"/>, <paramref name="Y"/>).</summary>

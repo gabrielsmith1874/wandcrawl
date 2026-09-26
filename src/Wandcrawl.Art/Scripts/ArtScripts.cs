@@ -17,6 +17,7 @@ public static class ArtScripts
             .Concat(UiScripts.Draw())
             .Concat(WandScripts.Draw())
             .Concat(CombatScripts.Draw())
+            .Concat(DressingScripts.Draw(seed))
             .ToList();
         var order = SpriteNames.All.Select((name, i) => (name, i)).ToDictionary(p => p.name, p => p.i, StringComparer.Ordinal);
         return [.. sprites.OrderBy(s => order.TryGetValue(s.Name, out var i) ? i : int.MaxValue).ThenBy(s => s.Name, StringComparer.Ordinal)];

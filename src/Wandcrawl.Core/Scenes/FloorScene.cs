@@ -54,7 +54,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile>();
 
-    private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
@@ -468,7 +467,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
-        _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks);
+        _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
         QueueFloorLights(_renderer.Lights);
 
         var input = _run.Input;
@@ -497,7 +496,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _effects.QueueLights(_renderer.Lights, blend);
 
         _renderer.Weather = Motes;
-        _renderer.AmbientLight = Dungeon;
+        _renderer.AmbientLight = MoodAt(wizard);
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
@@ -559,18 +558,36 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private Camera CameraOn(Position wizard, int width, int height)
     {
         var (x, y) = ((long)wizard.X - (width / 2 * Position.SubCells), (long)wizard.Y - (height / 2 * Position.SubCells));
-        var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
+        var (room, settle) = SettledIn(wizard);
         if (room >= 0)
         {
-            var plan = Floor.Plan.Rooms[room];
-            var (inside, bounds) = (plan.Inside, plan.Bounds);
-            var depth = Math.Min(Math.Min(wizard.CellX - inside.Left, inside.Right - wizard.CellX), Math.Min(wizard.CellY - inside.Top, inside.Bottom - wizard.CellY));
-            var settle = Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full);
+            var bounds = Floor.Plan.Rooms[room].Bounds;
             x += (Keep(x, bounds.Left, bounds.Right, width) - x) * settle / Motion.Full;
             y += (Keep(y, bounds.Top, bounds.Bottom, height) - y) * settle / Motion.Full;
         }
 
         return new Camera((int)(x >> Position.SubCellShift), (int)(y >> Position.SubCellShift), (int)(x & (Position.SubCells - 1)), (int)(y & (Position.SubCells - 1)));
+    }
+
+    /// <summary>The Room the Wizard drawn at <paramref name="wizard"/> stands in (-1 in a Passage), and how far the view has settled into it, out of <see cref="Motion.Full"/>, over its first <see cref="Settle"/> Cells.</summary>
+    private (int Room, int Settle) SettledIn(Position wizard)
+    {
+        var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
+        if (room < 0)
+        {
+            return (room, 0);
+        }
+
+        var inside = Floor.Plan.Rooms[room].Inside;
+        var depth = Math.Min(Math.Min(wizard.CellX - inside.Left, inside.Right - wizard.CellX), Math.Min(wizard.CellY - inside.Top, inside.Bottom - wizard.CellY));
+        return (room, Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full));
+    }
+
+    /// <summary>The ambient light for the Wizard drawn at <paramref name="wizard"/>: the dungeon's in a Passage, turning to its Room kind's mood as the view settles into the Room.</summary>
+    private AmbientLight MoodAt(Position wizard)
+    {
+        var (room, settle) = SettledIn(wizard);
+        return room < 0 ? RoomKind.Dungeon : AmbientLight.Lerp(RoomKind.Dungeon, _run.Content.RoomKinds[Floor.Plan.Rooms[room].Kind].Mood, settle * 256 / Motion.Full);
     }
 
     /// <summary>The view's start on one axis, in sub-Cells, kept within the Room, or centering the Room when the view is wider than it.</summary>

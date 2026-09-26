@@ -175,6 +175,9 @@ One enclosed space of a Floor, built from Cells, where a fight takes place. Door
 **Room Kind**:
 One way of building a Room by code, such as a plain hall, a flooded room or an oil storeroom. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
 
+**Mood**:
+The ambient light of a Room Kind, which the view turns to as it settles into a Room of that kind, such as the cold violet of the pillared crypt.
+
 **Door**:
 An opening in a Room's wall where a Passage leads to another Room. It is open, closed (shut until the Wizard comes up to it) or locked (shut until its Room is cleared).
 
