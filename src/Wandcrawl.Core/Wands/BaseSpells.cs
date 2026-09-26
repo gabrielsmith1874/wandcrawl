@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
@@ -60,6 +61,7 @@ public static class BaseSpells
             CastDelay = -2,
             Projectile = new(Damage: 3, Speed: Sub * 5 / 2, Lifetime: 120, Bounces: 10),
             Look = SpriteNames.BurstLook,
+            Impact = SoundCue.Bounce,
         });
         Add(new(builder.Id(SparkBoltWithTrigger), SpellKind.Trigger)
         {
@@ -69,6 +71,7 @@ public static class BaseSpells
             Spread = WandStats.Degrees(-1),
             Projectile = spark,
             Look = SpriteNames.TriggerLook,
+            Impact = SoundCue.Release,
         });
         Add(new(builder.Id(DamagePlus), SpellKind.Modifier)
         {

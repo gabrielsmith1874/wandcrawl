@@ -3,6 +3,7 @@ using Wandcrawl.Art.Scripts;
 using Wandcrawl.Art.Synth;
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Mods;
 
 namespace Wandcrawl.Tests.Art;
 
@@ -52,6 +53,17 @@ public class SynthTests
 
         Assert.Equal(loudness.Order(), loudness);
         Assert.True(loudness[^1] - loudness[0] > 6);
+    }
+
+    [Fact]
+    public void Casting_sits_under_every_spells_impact_and_a_hit_on_a_body_over_them()
+    {
+        double Loudness(SoundCue cue) => Baked.Value.Where(b => b.Cue == cue).Max(b => Meter.ShortTermDb(b.Samples));
+        var impacts = Content.Base.Spells.All.Select(s => s.Impact).Distinct().ToList();
+
+        Assert.All(impacts, impact => Assert.True(Loudness(SoundCue.Cast) < Loudness(impact), $"{impact} is quieter than a cast."));
+        Assert.All(impacts, impact => Assert.True(Loudness(impact) < Loudness(SoundCue.Hit), $"{impact} is louder than a hit."));
+        Assert.True(Loudness(SoundCue.Hit) < Loudness(SoundCue.Slain));
     }
 
     [Fact]

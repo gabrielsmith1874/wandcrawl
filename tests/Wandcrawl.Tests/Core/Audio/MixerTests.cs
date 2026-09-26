@@ -46,8 +46,8 @@ public class MixerTests
         var once = new Mixer(Bank(), 1);
         var burst = new Mixer(Bank(), 1);
 
-        once.Play(new CueEvent(SoundCue.Ignite, 0, 0, 1));
-        burst.Play(new CueEvent(SoundCue.Ignite, 0, 0, 8));
+        once.Play(new CueEvent(SoundCue.Steam, 0, 0, 1));
+        burst.Play(new CueEvent(SoundCue.Steam, 0, 0, 8));
 
         Assert.True(Rms(Mix(burst, 0.1)) > Rms(Mix(once, 0.1)) * 1.3);
     }
@@ -129,7 +129,7 @@ public class MixerTests
     public void The_limiter_keeps_the_master_under_the_ceiling()
     {
         var mixer = new Mixer(Bank(amplitude: 1), 1);
-        mixer.SetMood(Calm with { Combat = 1 });
+        mixer.SetMood(Calm with { Combat = 100 });
         foreach (var cue in Enum.GetValues<SoundCue>())
         {
             mixer.Play(new CueEvent(cue, 0, 0, 20));
@@ -193,27 +193,79 @@ public class MixerTests
         Assert.InRange(mixer.StemGain(MusicStem.Drone), 0.95f, 1);
         Assert.Equal(0, mixer.StemGain(MusicStem.Pulse));
 
-        mixer.SetMood(Calm with { Combat = 1 });
+        mixer.SetMood(Calm with { Combat = 100 });
         var before = mixer.StemGain(MusicStem.Pulse);
         Mix(mixer, 0.01);
         Assert.InRange(mixer.StemGain(MusicStem.Pulse) - before, 0, 0.01f);
         Mix(mixer, 8);
         Assert.InRange(mixer.StemGain(MusicStem.Pulse), 0.95f, 1);
 
-        mixer.SetMood(Calm with { Combat = 1, Paused = true });
+        mixer.SetMood(Calm with { Combat = 100, Paused = true });
         Mix(mixer, 8);
         Assert.InRange(mixer.StemGain(MusicStem.Drone), 0.45f, 0.55f);
 
-        mixer.SetMood(Calm with { Combat = 1, Still = true });
+        mixer.SetMood(Calm with { Combat = 100, Still = true });
         Mix(mixer, 8);
         Assert.InRange(mixer.StemGain(MusicStem.Pulse), 0, 0.05f);
+    }
+
+    [Fact]
+    public void A_cast_within_its_cooldown_is_dropped_and_never_builds_up()
+    {
+        var once = new Mixer(Bank(), 1);
+        var often = new Mixer(Bank(), 1);
+        once.Play(new CueEvent(SoundCue.Cast, 0, 0, 1));
+        often.Play(new CueEvent(SoundCue.Cast, 0, 0, 1));
+        Mix(once, 0.02);
+        Mix(often, 0.02);
+
+        often.Play(new CueEvent(SoundCue.Cast, 0, 0, 1));
+        often.Play(new CueEvent(SoundCue.Cast, 0, 0, 4));
+
+        Assert.Equal(1, often.Started(SoundCue.Cast));
+        Assert.Equal(Rms(Mix(once, 0.05)), Rms(Mix(often, 0.05)), 6);
+        Mix(often, CueMix.For(SoundCue.Cast).CooldownMs / 1000.0);
+        often.Play(new CueEvent(SoundCue.Cast, 0, 0, 1));
+        Assert.Equal(2, often.Started(SoundCue.Cast));
+    }
+
+    [Fact]
+    public void The_surge_joins_the_pulse_only_when_the_fight_is_thick()
+    {
+        var mixer = new Mixer(Bank(), 1);
+        mixer.SetMood(Calm with { Combat = 50 });
+        Mix(mixer, 8);
+        Assert.InRange(mixer.StemGain(MusicStem.Pulse), 0.95f, 1);
+        Assert.Equal(0, mixer.StemGain(MusicStem.Surge));
+
+        mixer.SetMood(Calm with { Combat = 100 });
+        Mix(mixer, 8);
+        Assert.InRange(mixer.StemGain(MusicStem.Surge), 0.95f, 1);
+    }
+
+    [Fact]
+    public void The_ambience_follows_its_levels_on_the_sound_effects_volume_through_a_standstill()
+    {
+        var mixer = new Mixer(Bank(), 1);
+        mixer.SetVolumes(1, 1, 0);
+        mixer.SetMood(Calm with { Still = true, Drips = 100, Crackle = 40 });
+        var heard = Mix(mixer, 8);
+
+        Assert.InRange(mixer.StemGain(MusicStem.Drips), 0.95f, 1);
+        Assert.InRange(mixer.StemGain(MusicStem.Crackle), 0.38f, 0.42f);
+        Assert.True(Rms(heard[^Rate..]) > 0.01);
+
+        mixer.SetVolumes(1, 0, 1);
+        mixer.SetMood(Calm);
+        Mix(mixer, 8);
+        Assert.InRange(mixer.StemGain(MusicStem.Drips), 0, 0.01f);
     }
 
     [Fact]
     public void Nothing_to_play_is_silence()
     {
         var mixer = new Mixer(SoundBank.Empty, 1);
-        mixer.SetMood(Calm with { Combat = 1 });
+        mixer.SetMood(Calm with { Combat = 100 });
         mixer.Play(new CueEvent(SoundCue.Steam, 0, 0, 1));
 
         Assert.All(Mix(mixer, 0.2), s => Assert.Equal(0, s));
