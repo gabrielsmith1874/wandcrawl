@@ -17,12 +17,12 @@ public enum BodyEvent : byte
 /// <summary>
 /// Tends every body with Health, the Wizard first, then the enemies in Entity order: counts down its
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
-/// sets it Burning; Burning hurts it now and then and sets alight whatever burns underfoot, until it
-/// burns out or water puts it out. An enemy with no Health left is slain and taken out of the world.
+/// sets it Burning; Burning hurts an enemy now and then, never the Wizard, and sets alight whatever
+/// burns underfoot, until it burns out or water puts it out. An enemy with no Health left is slain and taken out of the world.
 /// </summary>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
 {
-    /// <summary>Ticks the Wizard burns, and every how many it is hurt meanwhile; a whole number of the one in the other.</summary>
+    /// <summary>Ticks the Wizard burns, and the steps standing in fire keeps it alight by; a whole number of the one in the other.</summary>
     public const int WizardBurnTicks = 70;
 
     public const int WizardBurnEvery = 35;
@@ -49,7 +49,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
     {
         var world = run.World;
         _events.Clear();
-        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 1, EnemySystem.WizardGrace);
+        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace);
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -133,7 +133,8 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
             return;
         }
 
-        if (--health.Burning % burnEvery == 0)
+        // Hurt(0) would still grant Grace and flash, so a body that takes no burn damage is never hurt.
+        if (--health.Burning % burnEvery == 0 && burnDamage > 0)
         {
             health.Hurt(burnDamage, grace);
         }

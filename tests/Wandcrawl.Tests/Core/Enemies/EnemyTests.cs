@@ -161,6 +161,25 @@ public class EnemyTests
     }
 
     [Fact]
+    public void Fire_sets_the_wizard_burning_but_never_hurts_it()
+    {
+        using var arena = new Arena();
+        var burned = false;
+        for (var i = 0; i < HealthSystem.WizardBurnTicks * 3; i++)
+        {
+            arena.Layer.Place(0, 0, MaterialId.Fire);
+            arena.Step();
+            ref var health = ref arena.WizardHealth;
+            burned |= health.Burning > 0;
+            Assert.Equal(10, health.Points);
+            Assert.Equal(0, health.Grace);
+            Assert.Equal(0, health.Flash);
+        }
+
+        Assert.True(burned, "Fire underfoot still sets the Wizard Burning.");
+    }
+
+    [Fact]
     public void A_burning_enemy_sets_the_oil_under_it_alight()
     {
         using var arena = new Arena((x, y) => y > 20 ? Cell.Bare(MaterialId.Oil, 50) : null);
