@@ -1,0 +1,52 @@
+# Wandcrawl.Tests
+
+xUnit v3 tests on Microsoft.Testing.Platform: unit, golden snapshot, determinism and architecture tests.
+
+## Allowed dependencies
+
+- Any Wandcrawl project except `Wandcrawl.Game` (kept out so tests stay headless; its rules are checked from its csproj).
+- `xunit.v3` and `NetArchTest.Rules`.
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `Architecture/` | `ArchitectureTests`: layering (NetArchTest), allowed references per project, no `RollForward`, the banned-API list wired into Core and Art and keeping its determinism bans, no platform math outside Audio and Rendering, no floating point in the simulation folders it lists (ADR 0002), every project has a README, namespaces match folders. `ContentArchitectureTests`: no simulation code reads `Content.Base` and no static field in Core holds content (ADR 0008). |
+| `Core/` | Unit tests for Core types: `Rng`, `StateHasher`, `IntMath`, `SpatialHash`, `FixedOrderScheduler`, `Framebuffer`, `Run` (system order, streams, hashing registered components), `SimulationHost` (ticks, Time Scale, edges carried over, the blend), `TickInput`, `InputLog` (round trip, run-length lines, malformed logs). Scene determinism (`SceneTests`), replay equivalence (`ReplayTests`), goldens (`GoldenTests`), the Settings never reaching the State Hash (`SettingsDeterminismTests`), `PlaySession` (the Pause Menu freezing the scene, Settings saved at once, Restart on the next seed), `RoomSceneTests` (the test Room walled in with its doorway and props, the Wizard walking and never leaving it, the oil burning out, sounds, any worker count) and `StressSceneTests` (the bench's load, deterministic for any worker count). |
+| `Core/Materials/` | Each Material rule on small hand-made layers (`Layers`): liquids flowing downhill and across chunk edges, fire, sparks, steam, ice; Reactions and their cap; Deposits; Persistence Tiers; worker-count determinism; the catalog's invariants (`MaterialCatalogTests`). |
+| `Core/Movement/` | `BodyTests` (no tunnelling, sliding round boulders and rough walls, standing still head on, `NearestFit`) and `WizardSystemTests` (speed, diagonals, Footing, facing, doorway edges, same inputs same path), with the `Walker` helper. |
+| `Core/Generation/` | `StructureTests`: the `RoomGraph` (every room joined, walled, a pure function of its Rng), a Structure whole across chunk seams in any order, the land between Structures, the Flooded Crypt's masonry, drowned rooms and statues, the edge band, props and entrances inside the footprint, generated pools lying still. |
+| `Core/Mods/` | Registries and `Content`: namespaced ids and keys, dense indices in registration order, replace and exclude, freezing, the base game registering first, two Contents side by side, and a test Mod adding and replacing a scene that the shell's `PlaySession` plays and replays. |
+| `Core/Raster/`, `Core/Rendering/` | The shared primitives, Ramps, `TinyFont`, `Turns`; cell shading (heights, cliffs, shores, raised patches), Sprites and the atlas manifest, the Light Field (walls, low footprints, moonlight, occlusion, bakes kept and redone), lighting (tone curve, flashes, exposure, no allocation per frame), particles, lights, weather and `Motion` between ticks. |
+| `Core/Audio/`, `Core/Ui/` | `SoundCuesTests` and `MixerTests` (Voice limits, cooldowns, priority, ducking, the limiter, panning, Stems fading by mood); `PauseMenuTests`, `SettingsFileTests` (round trips, defaults, clamping, unreadable files moved aside), `UiArtTests`, `UiTests`. |
+| `Art/` | `ArtBakeTests`: same seed, same bytes; the manifest holds exactly `SpriteNames.All`; Sprites visible, hard-edged, non-overlapping and within the palette; hit flashes keep their silhouette; Wizard frames share a size; interface frames tile; a bake loads back and a stale one is refused; the Contact Sheet. `SynthTests` and `MusicTests`: every Sound Cue and Stem at its loudness without clipping, DC or clicks, band-limited waves, filters, reverb, deterministic samples, valid WAVs, seamless loops. |
+| `Harness/` | `SnapshotAssert`, `DeterminismAssert`, `Approval` (`WANDCRAWL_APPROVE`), `RepoPaths`, `ScriptedInput` (movement, a confirm and a pointer drag), `CueLog`, `TestArt` (the Art Scripts' atlas, built once, which the Golden Snapshots draw with), and tests of the harness itself. |
+| `Tools/` | CLI parsing, render and replay output, the bake command, the bench's statistics and budget verdict, the vocabulary check, and the Claude config (`ClaudeConfigTests`: every agent and skill is named after its file and listed in AGENTS.md, hook scripts exist, the edit guard blocks generated output; the guard cases skip without Git Bash on Windows or `/bin/bash` elsewhere). |
+
+## Golden files
+
+Goldens live in `tests/Snapshots/Golden` and are committed:
+
+- `{scene}-seed{n}-t{ticks}.png`: world framebuffer, compared bit-exact.
+- `{scene}-seed{n}-t{ticks}.hash`: approved State Hash after N ticks.
+
+`GoldenTests` holds: State Hashes of `test-pattern`, `materials`, `room` and `crypt` at t600 and of a walk round the Room (`room-walk-seed1-t600`); renders of `test-pattern` t120, `materials` t600, `room` t120, `crypt` t120 and the walk (`room-walk-seed1-t150`); and the Pause Menu main page and Settings over `room` at t120 (`menu-main-room-seed1-t120`, `menu-settings-room-seed1-t120`).
+
+On a snapshot mismatch the test writes `{name}.received.png` and `{name}.diff.png` (differing pixels in magenta) to `artifacts/snapshots/` and fails. Inspect both before approving.
+
+To approve an intended change, rerun with the approval variable and commit the updated goldens with the reason:
+
+```sh
+WANDCRAWL_APPROVE=1 dotnet test        # bash
+$env:WANDCRAWL_APPROVE=1; dotnet test  # PowerShell, then Remove-Item Env:WANDCRAWL_APPROVE
+```
+
+## Conventions
+
+- Test behavior and invariants, not implementation details. Never weaken a test to make it pass.
+- Names read as sentences: `Method_or_subject_behavior`.
+- Every scene in `Content.Base.Scenes` is run twice per seed by `SceneTests` (no input) and `ReplayTests` (with `ScriptedInput`), which fail at the first tick whose State Hash differs. `ReplayTests` also records a live run, round-trips its Input Log through text and checks the Replay matches hash and pixels.
+- Tests run sequentially (`AssemblyInfo.cs`): Arch keeps process-wide static registries that parallel tests could corrupt.
+- Add a golden for a scene when its look or behavior should be locked.
+- Changing an allow-list in `ArchitectureTests` is an architecture change and needs an accepted ADR.
+- Namespaces match folders.

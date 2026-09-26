@@ -1,0 +1,23 @@
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Simulation;
+
+namespace Wandcrawl.Tests.Core.Mods;
+
+public class BaseContentTests
+{
+    [Fact]
+    public void The_base_game_registers_its_scenes_in_a_fixed_order()
+    {
+        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name], Content.Base.SceneNames());
+        Assert.All(Content.Base.Scenes.Ids, id => Assert.Equal(NamespacedId.Base, id.Mod));
+    }
+
+    [Fact]
+    public void Every_play_scene_the_shell_can_start_is_registered()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+
+        Assert.IsAssignableFrom<IPlayScene>(host.Scene);
+    }
+}
