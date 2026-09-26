@@ -11,7 +11,8 @@ namespace Wandcrawl.Core.Scenes;
 /// <see cref="Scale"/> Cells, on a panel: the Rooms discovered so far and the Passages leading from them,
 /// the Room the Wizard is in framed in gold, a guarded one in red with a skull, the exit's stairs once
 /// found, the Spells still waiting on Pedestals in the Rooms found, locked Doors and the Wizard; the
-/// Floor Cleared screen; and the Game Over screen.
+/// Travel Map, the same drawn large with the Room highlighted; the Floor Cleared screen; and the Game
+/// Over screen.
 /// </summary>
 internal sealed class FloorView(UiArt art)
 {
@@ -45,12 +46,35 @@ internal sealed class FloorView(UiArt art)
         var top = Margin;
         Hud = new Box(left, top, left + width + (2 * Pad) - 1, top + height + (2 * Pad) + 7);
         art.Panel(target, Hud.Left, Hud.Top, Hud.Width, Hud.Height);
-        var (ox, oy) = (left + Pad - (area.Left / Scale), top + Pad - (area.Top / Scale));
+        DrawPlan(target, floor, Scale, (left + Pad - (area.Left / Scale), top + Pad - (area.Top / Scale)), -1, wizardX, wizardY, spells);
+        Span<char> text = stackalloc char[16];
+        UiDraw.Text(target, UiDraw.Format(text, $"FLOOR {floor.Depth}"), left + Pad, top + height + (2 * Pad) - 1, UiDraw.Faint);
+    }
+
+    /// <summary>The Travel Map over the dimmed view: the Floor at <see cref="TravelMap.Scale"/>, the Room highlighted framed in gold, and how to use it.</summary>
+    public void DrawTravelMap(Framebuffer target, Floor floor, TravelMap map, int wizardX, int wizardY, IReadOnlyList<(int X, int Y)> spells)
+    {
+        const string Title = "MAP";
+        const string Hint = "PICK A CLEARED ROOM TO TRAVEL THERE";
+        var plan = floor.Plan;
+        var (width, height) = (plan.Area.Width / TravelMap.Scale, plan.Area.Height / TravelMap.Scale);
+        var (left, top) = ((target.Width - width) / 2, (target.Height - height) / 2);
+        UiDraw.Dim(target, 1);
+        art.Panel(target, left - Pad, top - Pad - 8, width + (2 * Pad), height + (2 * Pad) + 16);
+        UiDraw.Text(target, Title, left, top - 10, UiDraw.Ink);
+        UiDraw.Text(target, Hint, left + width - TinyFont.Width(Hint), top + height + 3, UiDraw.Faint);
+        DrawPlan(target, floor, TravelMap.Scale, TravelMap.Origin(plan), map.Highlight, wizardX, wizardY, spells);
+    }
+
+    private void DrawPlan(Framebuffer target, Floor floor, int scale, (int X, int Y) origin, int highlight, int wizardX, int wizardY, IReadOnlyList<(int X, int Y)> spells)
+    {
+        var plan = floor.Plan;
+        var (ox, oy) = origin;
         foreach (var passage in plan.Passages)
         {
             if (floor.IsDiscovered(passage.From) || floor.IsDiscovered(passage.To))
             {
-                Fill(target, passage.Floor, ox, oy, Way);
+                Fill(target, passage.Floor, scale, ox, oy, Way);
             }
         }
 
@@ -62,18 +86,19 @@ internal sealed class FloorView(UiArt art)
             }
 
             var (here, guarded, exit) = (room.Index == floor.Current, floor.IsGuarded(room.Index), room.Index == plan.Exit);
-            Fill(target, room.Inside, ox, oy, guarded ? Guarded : here ? Here : Known);
-            var box = Scaled(room.Inside, ox, oy);
-            UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, here ? UiDraw.Gold : guarded ? UiDraw.Danger : exit ? Exit : UiDraw.Faint);
+            var picked = room.Index == highlight;
+            Fill(target, room.Inside, scale, ox, oy, guarded ? Guarded : here || picked ? Here : Known);
+            var box = Scaled(room.Inside, scale, ox, oy);
+            UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, here || picked ? UiDraw.Gold : guarded ? UiDraw.Danger : exit ? Exit : UiDraw.Faint);
             var (cx, cy) = room.Inside.Center;
             if (exit)
             {
                 (cx, cy) = plan.ShapeOf(room.Index).Stairs.Center;
-                art.DrawAt(target, _stairs, ox + (cx / Scale), oy + (cy / Scale));
+                art.DrawAt(target, _stairs, ox + (cx / scale), oy + (cy / scale));
             }
             else if (guarded)
             {
-                art.DrawAt(target, _foe, ox + (cx / Scale), oy + (cy / Scale));
+                art.DrawAt(target, _foe, ox + (cx / scale), oy + (cy / scale));
             }
         }
 
@@ -81,7 +106,7 @@ internal sealed class FloorView(UiArt art)
         {
             if (plan.RoomAt(x, y) is var room and >= 0 && floor.IsDiscovered(room))
             {
-                art.DrawAt(target, _spell, ox + (x / Scale), oy + (y / Scale));
+                art.DrawAt(target, _spell, ox + (x / scale), oy + (y / scale));
             }
         }
 
@@ -90,13 +115,11 @@ internal sealed class FloorView(UiArt art)
             if (floor.DoorAt(i) == DoorState.Locked)
             {
                 var (dx, dy) = plan.Doors[i].Center;
-                target.FillRect(ox + (dx / Scale), oy + (dy / Scale), 2, 2, UiDraw.Danger);
+                target.FillRect(ox + (dx / scale), oy + (dy / scale), 2, 2, UiDraw.Danger);
             }
         }
 
-        art.DrawAt(target, _wizard, ox + (wizardX / Scale), oy + (wizardY / Scale));
-        Span<char> text = stackalloc char[16];
-        UiDraw.Text(target, UiDraw.Format(text, $"FLOOR {floor.Depth}"), left + Pad, top + height + (2 * Pad) - 1, UiDraw.Faint);
+        art.DrawAt(target, _wizard, ox + (wizardX / scale), oy + (wizardY / scale));
     }
 
     public void DrawCleared(Framebuffer target, int depth)
@@ -131,12 +154,12 @@ internal sealed class FloorView(UiArt art)
         }
     }
 
-    private static Box Scaled(Box box, int ox, int oy) =>
-        new(ox + (box.Left / Scale), oy + (box.Top / Scale), Math.Max(ox + (box.Left / Scale), ox + (box.Right / Scale)), Math.Max(oy + (box.Top / Scale), oy + (box.Bottom / Scale)));
+    private static Box Scaled(Box box, int scale, int ox, int oy) =>
+        new(ox + (box.Left / scale), oy + (box.Top / scale), Math.Max(ox + (box.Left / scale), ox + (box.Right / scale)), Math.Max(oy + (box.Top / scale), oy + (box.Bottom / scale)));
 
-    private static void Fill(Framebuffer target, Box box, int ox, int oy, Rgba32 color)
+    private static void Fill(Framebuffer target, Box box, int scale, int ox, int oy, Rgba32 color)
     {
-        var scaled = Scaled(box, ox, oy);
+        var scaled = Scaled(box, scale, ox, oy);
         target.FillRect(scaled.Left, scaled.Top, scaled.Width, scaled.Height, color);
     }
 }

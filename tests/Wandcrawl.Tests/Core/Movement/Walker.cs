@@ -23,7 +23,8 @@ internal sealed class Walker : IDisposable
         Run.Register<Position>();
         Run.Register<Wizard>();
         Wizard = Run.World.Create(Position.FromCells(x, y), default(Wizard));
-        Run.Add(new WizardSystem(Wizard, Layer));
+        Walk = new WizardSystem(Wizard, Layer);
+        Run.Add(Walk);
     }
 
     public static Cell Masonry => Cell.Bare(MaterialId.Masonry, 50);
@@ -33,6 +34,8 @@ internal sealed class Walker : IDisposable
     public MaterialLayer Layer { get; }
 
     public Entity Wizard { get; }
+
+    public WizardSystem Walk { get; }
 
     public Position At => Run.World.Get<Position>(Wizard);
 
