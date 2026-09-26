@@ -44,6 +44,11 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             throw new UsageException("'--log' cannot be used with '--deck': an Input Log replays the starting Deck.");
         }
 
+        if (cli.Optional("log") is not null && cli.Optional("room") is null)
+        {
+            throw new UsageException("'--log' needs '--room': the Floor overview plays nothing to log.");
+        }
+
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
