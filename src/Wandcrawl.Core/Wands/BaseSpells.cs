@@ -30,7 +30,7 @@ public static class BaseSpells
     /// Damage Plus drives a Spark Bolt With Trigger carrying a Bouncing Burst, and wraps to the first
     /// Spark Bolt. Two places are left free for Spells found.
     /// </summary>
-    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, BouncingBurst, FireTrail, SparkBolt, DoubleSpell, DamagePlus, SparkBoltWithTrigger, BouncingBurst];
+    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, SparkBolt];
 
     /// <summary>The starting Wand, its Spells read from <paramref name="content"/>, drawing from <paramref name="rng"/>.</summary>
     public static Wand StartingWand(Content content, Rng rng) => Make(content, StartingStats, StartingDeck, rng);
