@@ -220,6 +220,7 @@ Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay
 
 Pillar 2 in practice. Everything here but the Hitstop and the slow motion is presentation: never hashed, never read by a system (ADR 0007).
 
+- Decided for Wandcrawl: the Wizard's walk reaches full speed in 3 ticks and stops in 2 when the move input lets go, 4 to turn back; pushing into a wall builds no speed. Enough weight to read as a body, never enough to lag the stick.
 - Decided for Wandcrawl: a Hitstop (ADR 0006) of 3 ticks when an enemy is slain and 6 when a blow knocks the Wizard; Burning's hurts hold nothing. Clearing a Room slows time to 30% and climbs back to full over 30 ticks.
 - Decided for Wandcrawl: while the cast input is held the view leans up to 14 Cells along the Aim, easing in and out, over the camera of Rooms and Floors; without it the camera settles exactly as decided there.
 - Decided for Wandcrawl: the screen shakes by trauma (the Settings' shake scales it; 0 turns it off): a little on a hit of an enemy or a Training Dummy, more on a kill, most when the Wizard is hurt; every cast kicks the view a Cell against the Aim. The shake never moves the point the mouse's Aim is measured from.

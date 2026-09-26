@@ -8,14 +8,55 @@ namespace Wandcrawl.Tests.Core.Movement;
 public class WizardSystemTests
 {
     [Fact]
-    public void The_wizard_walks_at_its_speed_on_open_ground()
+    public void The_wizard_reaches_its_speed_within_three_ticks_and_walks_at_it()
     {
         using var walker = new Walker();
 
+        walker.Step(3, Walker.Move(TickInput.MoveMax, 0));
+        var reached = walker.At.X;
         walker.Step(10, Walker.Move(TickInput.MoveMax, 0));
 
-        Assert.Equal(10 * WizardSystem.Speed, walker.At.X);
+        Assert.InRange(reached, WizardSystem.Speed, 3 * WizardSystem.Speed);
+        Assert.Equal(reached + (10 * WizardSystem.Speed), walker.At.X);
         Assert.Equal(0, walker.At.Y);
+    }
+
+    [Fact]
+    public void Letting_go_stops_the_wizard_within_two_ticks()
+    {
+        using var walker = new Walker();
+        walker.Step(10, Walker.Move(TickInput.MoveMax, 0));
+
+        walker.Step(2);
+        var stopped = walker.At;
+        walker.Step(5);
+
+        Assert.Equal(stopped, walker.At);
+    }
+
+    [Fact]
+    public void Turning_back_reverses_the_walk_within_four_ticks()
+    {
+        using var walker = new Walker();
+        walker.Step(10, Walker.Move(TickInput.MoveMax, 0));
+
+        walker.Step(4, Walker.Move(-TickInput.MoveMax, 0));
+        var turned = walker.At.X;
+        walker.Step(1, Walker.Move(-TickInput.MoveMax, 0));
+
+        Assert.Equal(turned - WizardSystem.Speed, walker.At.X);
+    }
+
+    [Fact]
+    public void Walking_into_a_wall_builds_no_speed()
+    {
+        using var walker = new Walker((x, y) => x >= 6 ? Walker.Masonry : Walker.Grass(x, y));
+        walker.Step(30, Walker.Move(TickInput.MoveMax, 0));
+        var pressed = walker.At.X;
+
+        walker.Step(1, Walker.Move(-TickInput.MoveMax, 0));
+
+        Assert.Equal(pressed - WizardSystem.Acceleration, walker.At.X);
     }
 
     [Fact]
