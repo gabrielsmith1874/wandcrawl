@@ -25,7 +25,7 @@ dotnet run -c Release --project src/Wandcrawl.Game             # play; always Re
 
 Without a bake the game draws placeholder Sprites and plays nothing. Baked output goes to `artifacts/` and is never committed.
 
-Shell options: `--scene <name>` (default `room`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
+Shell options: `--scene <name>` (default `floor`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
 
 ## How to QA
 
