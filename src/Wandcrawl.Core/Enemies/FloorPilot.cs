@@ -15,8 +15,8 @@ namespace Wandcrawl.Core.Enemies;
 /// at the nearest enemy past its spawn Telegraph and casts, and holds the clear middle of the Room:
 /// stepping out from under a Lob about to land, stepping aside from the nearest Shot coming at it
 /// (rolling over one about to hit), backing off from an enemy too close, circling otherwise. A careful
-/// player's stand-in, so a run with a capable Wand shows the game can be won. It never takes Spells
-/// from Pedestals, so with the lone starting Spark Bolt it does not survive Floor 1.
+/// player's stand-in, so a run with a capable Wand shows the game can be won. It does not seek Spells
+/// on Pedestals, so with the lone starting Spark Bolt it cannot clear Floor 1.
 /// </summary>
 public sealed class FloorPilot
 {
