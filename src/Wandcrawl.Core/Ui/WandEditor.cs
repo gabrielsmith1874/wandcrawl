@@ -151,7 +151,9 @@ public sealed class WandEditor : IStateHashed
         }
 
         _pointer = pointer;
-        if (input.Has(InputActions.PointerPressed) && under >= 0)
+
+        // The pad's A presses the pointer and confirms at once; off the highlight its resting cursor must not win.
+        if (input.Has(InputActions.PointerPressed) && under >= 0 && (under == Highlight || !input.Has(InputActions.Confirm)))
         {
             Highlight = under;
             if (Held >= 0)

@@ -173,6 +173,40 @@ public class WandEditorTests
     }
 
     [Fact]
+    public void Pad_A_after_a_stick_step_acts_on_the_highlight_not_the_slot_under_the_resting_cursor()
+    {
+        var wand = Starting();
+        var before = Keys(wand);
+        var editor = new WandEditor();
+        editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
+        editor.Step(Pointer(3, InputActions.None), wand, EditRefusal.None);
+        editor.Step(new TickInput(TickInput.MoveMax, 0, Pointer(3, 0).PointerX, Pointer(3, 0).PointerY, InputActions.None), wand, EditRefusal.None);
+        Assert.Equal(1, editor.Highlight);
+
+        var padA = InputActions.Confirm | InputActions.PointerPressed | InputActions.PointerHeld;
+        editor.Step(Pointer(3, padA), wand, EditRefusal.None);
+        editor.Step(Pointer(3, InputActions.PointerReleased), wand, EditRefusal.None);
+
+        Assert.Equal(1, editor.Held);
+        Assert.Equal(1, editor.Highlight);
+        Assert.False(editor.Dragging);
+        Assert.Equal(before, Keys(wand));
+    }
+
+    [Fact]
+    public void A_mouse_click_on_a_slot_acts_there_even_if_the_pointer_has_not_moved_since_opening()
+    {
+        var wand = Starting();
+        var editor = new WandEditor();
+        editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
+
+        editor.Step(Pointer(3, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+
+        Assert.Equal(3, editor.Held);
+        Assert.Equal(3, editor.Highlight);
+    }
+
+    [Fact]
     public void A_drag_onto_the_drop_well_drops_and_a_release_elsewhere_puts_the_spell_back()
     {
         var wand = Starting();
