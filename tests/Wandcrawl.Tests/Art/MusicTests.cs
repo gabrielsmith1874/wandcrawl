@@ -28,12 +28,31 @@ public class MusicTests
     }
 
     [Fact]
-    public void The_same_seed_renders_the_same_stem_and_drone_variations_differ()
+    public void No_stem_is_bent_by_the_soft_clip()
     {
-        var drone = Stems.Value.Where(s => s.Stem == MusicStem.Drone).Select(s => s.Samples).ToList();
+        // A loop the soft clip bent peaks at least where the ceiling itself bends to.
+        var bent = Synthesizer.Knee + ((Synthesizer.Ceiling - Synthesizer.Knee) * Math.Tanh(1));
 
-        Assert.Equal(drone[0], MusicScripts.Render(MusicStem.Drone, 0, ArtScripts.DefaultSeed));
-        Assert.NotEqual(drone[0], drone[1]);
+        Assert.All(Stems.Value, s => Assert.True(Meter.Peak(s.Samples) < bent, $"{s.Stem} {s.Variation} peaks at {Meter.Peak(s.Samples):F3}."));
+    }
+
+    [Fact]
+    public void The_same_seed_renders_the_same_stem_and_variations_differ()
+    {
+        Assert.Equal(Stems.Value[0].Samples, MusicScripts.Render(Stems.Value[0].Stem, Stems.Value[0].Variation, ArtScripts.DefaultSeed));
+        foreach (var stem in Enum.GetValues<MusicStem>().Where(s => MusicScripts.Variations(s) > 1))
+        {
+            var takes = Stems.Value.Where(s => s.Stem == stem).Select(s => s.Samples).ToList();
+            Assert.NotEqual(takes[0], takes[1]);
+        }
+    }
+
+    [Fact]
+    public void The_ambience_sits_under_the_music()
+    {
+        var music = Enum.GetValues<MusicStem>().Where(s => !SoundBank.IsAmbience(s)).Min(MusicScripts.Loudness);
+
+        Assert.All(Enum.GetValues<MusicStem>().Where(SoundBank.IsAmbience), s => Assert.True(MusicScripts.Loudness(s) < music - 3, s.ToString()));
     }
 
     [Fact]

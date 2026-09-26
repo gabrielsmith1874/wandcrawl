@@ -300,8 +300,16 @@ The shell's single path for all sound. It decides which Sound Cues are heard, ho
 _Avoid_: Audio engine, sound manager
 
 **Stem**:
-One loopable layer of the generative music, the drone or the combat pulse, baked from a Sound Script. The Mixer plays the Stems in step and fades them by play state.
+One loopable layer of the generative music (the drone, the combat pulse, the surge) or of the Ambience, baked from a Sound Script. The Mixer plays the Stems in step and fades them by play state.
 _Avoid_: Track, music loop
+
+**Ambience**:
+The background sound of where the Wizard stands, such as water dripping in a damp Room or fire crackling nearby: Stems heard with the sound effects, not the music, faded in and out by the place.
+_Avoid_: Room tone, ambient track
+
+**Intensity**:
+How thick a fight is, 0 to 100: higher with every enemy left and with the Wizard low on Hearts. It fades the combat pulse and the surge in, and is 0 outside a fight.
+_Avoid_: Threat level, combat level
 
 **Voice**:
 One sound playing in the Mixer. Each Sound Cue may hold only a limited number of Voices at once.

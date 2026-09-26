@@ -19,7 +19,7 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
     /// <summary>Panned and softened by where it happened relative to the Wizard.</summary>
     public bool Positional { get; init; }
 
-    /// <summary>How far, in dB, this cue ducks the other sound effectsand the music while it plays; 0 for none.</summary>
+    /// <summary>How far, in dB, this cue ducks the other sound effects and the music while it plays; 0 for none.</summary>
     public int DuckDb { get; init; }
 
     public int DuckMs { get; init; }
@@ -27,14 +27,25 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
     /// <summary>The random pitch spread of each play, in cents either way.</summary>
     public int PitchCents { get; init; } = 35;
 
+    /// <summary>How much louder, in dB, each raise merged into a Voice makes it; 0 drops the merged raise.</summary>
+    public float MergeDb { get; init; } = 1.5f;
+
     public static CueMix For(SoundCue cue) => cue switch
     {
         SoundCue.MenuOpen => new(Bus.Ui, 3, 1, 80) { DuckDb = 4, DuckMs = 400, PitchCents = 20 },
         SoundCue.Click => new(Bus.Ui, 3, 2, 40) { PitchCents = 25 },
-        SoundCue.Cast => new(Bus.Sfx, 2, 3, 40) { PitchCents = 50 },
-        SoundCue.Impact => new(Bus.Sfx, 1, 3, 60) { Positional = true, PitchCents = 80 },
+        // Held casting fires every few ticks: one quiet cue per cast at most, never building up.
+        SoundCue.Cast => new(Bus.Sfx, 2, 2, 90) { PitchCents = 60, MergeDb = 0 },
+        SoundCue.Impact or SoundCue.Release => new(Bus.Sfx, 1, 3, 60) { Positional = true, PitchCents = 80 },
+        SoundCue.Bounce => new(Bus.Sfx, 0, 3, 80) { Positional = true, PitchCents = 120, MergeDb = 0.5f },
+        SoundCue.Hit => new(Bus.Sfx, 2, 4, 50) { Positional = true, PitchCents = 70 },
+        SoundCue.Splat => new(Bus.Sfx, 1, 2, 80) { Positional = true, PitchCents = 90 },
+        SoundCue.DoorOpen or SoundCue.DoorShut => new(Bus.Sfx, 2, 2, 150) { Positional = true, PitchCents = 40 },
         SoundCue.MenuMove => new(Bus.Ui, 3, 2, 30) { PitchCents = 15 },
-        SoundCue.Steam or SoundCue.Ignite or SoundCue.Shatter or SoundCue.Glaze => new(Bus.Sfx, 1, 2, 120) { Positional = true },
+        SoundCue.Steam or SoundCue.Shatter or SoundCue.Glaze => new(Bus.Sfx, 1, 2, 120) { Positional = true },
+
+        // Fire spreading raises it nearly every tick; the Crackle Ambience carries a fire that goes on.
+        SoundCue.Ignite => new(Bus.Sfx, 1, 2, 400) { Positional = true, MergeDb = 0.5f },
         SoundCue.FootstepSoft or SoundCue.FootstepHard or SoundCue.FootstepWet => new(Bus.Sfx, 0, 2, 100) { PitchCents = 60 },
         SoundCue.SpellFound => new(Bus.Sfx, 3, 1, 120) { DuckDb = 3, DuckMs = 300, PitchCents = 0 },
         SoundCue.Refused => new(Bus.Ui, 3, 1, 150) { PitchCents = 10 },

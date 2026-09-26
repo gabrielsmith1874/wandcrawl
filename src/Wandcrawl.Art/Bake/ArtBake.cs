@@ -25,6 +25,11 @@ public static class ArtBake
     /// <summary>The atlas of every Sprite, built in memory exactly as the bake writes it.</summary>
     public static SpriteAtlas Atlas(ulong seed = ArtScripts.DefaultSeed) => AtlasPacker.Pack(ArtScripts.All(seed));
 
+    /// <summary>Every sound, rendered in memory exactly as the bake writes and <see cref="LoadSounds"/> reads it.</summary>
+    public static SoundBank Sounds(ulong seed = ArtScripts.DefaultSeed) => new(
+        [.. Enum.GetValues<SoundCue>().Select(cue => (IReadOnlyList<float[]>)[.. Enumerable.Range(0, SoundScripts.Variations(cue)).Select(v => ToFloats(Pcm(SoundScripts.Render(cue, v, seed), 1)))])],
+        [.. Enum.GetValues<MusicStem>().Select(stem => (IReadOnlyList<short[]>)[.. Enumerable.Range(0, MusicScripts.Variations(stem)).Select(v => Pcm(MusicScripts.Render(stem, v, seed), 2))])]);
+
     /// <summary>Writes the atlas, its manifest and every sound under <paramref name="folder"/>. Returns the paths written.</summary>
     public static IReadOnlyList<string> Write(string folder, ulong seed = ArtScripts.DefaultSeed)
     {
@@ -115,6 +120,8 @@ public static class ArtBake
     }
 
     private static float[] ToFloats(short[] samples) => Array.ConvertAll(samples, s => s / 32768f);
+
+    private static short[] Pcm(float[] samples, int channels) => WavFile.Decode(WavFile.Encode(samples, channels)).Samples;
 
     /// <summary>Writes the Contact Sheet of every Sprite to <paramref name="path"/>.</summary>
     public static void WriteSheet(string path, ulong seed = ArtScripts.DefaultSeed) => PngFile.Write(ContactSheet.Draw(ArtScripts.All(seed)), path);
