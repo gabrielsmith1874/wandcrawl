@@ -1,0 +1,36 @@
+# Wandcrawl
+
+A room-based pixel-art dungeon crawler built on Noita's wand system. You aim, you cast, and your Wand's Spells decide what comes out, while the Room's Materials burn, flood and boil around the result. All art and sound are generated from code.
+
+Status: engine imported; the MVP is next. The game currently plays one scene: the Wizard walking a hand-built test Room with lighting.
+
+- Design: [docs/design/vision.md](docs/design/vision.md)
+- Glossary: [CONTEXT.md](CONTEXT.md)
+- Decisions: [docs/adr](docs/adr)
+- Contributor and agent rules: [AGENTS.md](AGENTS.md)
+
+## Requirements
+
+- .NET 10 SDK
+- Windows, Linux or macOS with OpenGL (MonoGame DesktopGL)
+
+## Run
+
+```sh
+dotnet build
+dotnet test
+dotnet run --project src/Wandcrawl.Tools -- bake              # art and sound; again after any art or sound change
+dotnet run -c Release --project src/Wandcrawl.Game             # play; always Release, Debug is several times slower
+```
+
+Without a bake the game draws placeholder Sprites and plays nothing. Baked output goes to `artifacts/` and is never committed.
+
+Shell options: `--scene <name>` (default `room`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
+
+## How to QA
+
+- **Replays.** On exit the game writes `artifacts/replays/latest.log`; `dotnet run --project src/Wandcrawl.Tools -- replay --log artifacts/replays/latest.log --out artifacts/render/replay.png [--tick <n>]` renders any tick of it. Attach it to a bug report.
+- **Renders** go to `artifacts/render/` (`render`, `replay`, a smoke `--screenshot`).
+- **Bench** output goes to `artifacts/bench/`: `dotnet run -c Release --project src/Wandcrawl.Tools -- bench`; exit 1 means over budget. Bench on an idle machine.
+- **Bake** output (atlas, Contact Sheet, sounds) goes to `artifacts/bake/`; `sheet` writes the Contact Sheet.
+- Golden Snapshot mismatches write `{name}.received.png` and `{name}.diff.png` to `artifacts/snapshots/`.
