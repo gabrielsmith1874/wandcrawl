@@ -221,6 +221,10 @@ _Avoid_: Slowdown, world pause
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
 _Avoid_: Options menu, escape menu
 
+**Wand Editing Screen**:
+The screen that shows the Wizard's Wand whole, its Wand Stats and every place in Wand order, where its Spells are reordered or dropped. It opens only in a Room without enemies, and holds the world in a Standstill while open.
+_Avoid_: Inventory
+
 **Settings**:
 The player's choices of volume, display, frame pacing, feel and lighting. They are kept in their own file in the app-data folder and never reach the simulation.
 _Avoid_: Preferences

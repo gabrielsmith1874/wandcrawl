@@ -109,6 +109,20 @@ public static class SoundScripts
         {
             Reverb = new(0.12, 0.35),
         },
+        SoundCue.SpellFound => new(
+            -23,
+            Bell(0, D5, 0.5, 0.35, 2, 1.2),
+            Bell(0.07, D5 * 1.1892, 0.5, 0.35, 2, 1.1),
+            Bell(0.14, D5 * 1.4983, 0.8, 0.4, 2, 1),
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 5000, CutoffEnd = 9000, Sweep = 0.3, Attack = 0.08, Decay = 0.4, Gain = 0.15 })
+        {
+            Reverb = new(0.3, 0.6),
+        },
+        SoundCue.Refused => new(
+            -28,
+            new Layer { Osc = Osc.Triangle, Pitch = 220, PitchEnd = 150, Glide = 0.08, Decay = 0.14, Gain = 0.6 },
+            new Layer { Osc = Osc.Triangle, Start = 0.09, Pitch = 165, PitchEnd = 110, Glide = 0.08, Decay = 0.16, Gain = 0.5 },
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.LowPass, Cutoff = 500, Decay = 0.05, Gain = 0.4 }),
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 
