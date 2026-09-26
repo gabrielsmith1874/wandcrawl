@@ -23,14 +23,10 @@ public static class BaseSpells
     private const int Sub = Position.SubCells;
 
     /// <summary>The starting Wand's Wand Stats.</summary>
-    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 10, Spread: WandStats.Degrees(5));
+    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5));
 
-    /// <summary>
-    /// The starting Deck: a Spark Bolt, a Bouncing Burst, a burning Spark Bolt, then a Double Spell whose
-    /// Damage Plus drives a Spark Bolt With Trigger carrying a Bouncing Burst, and wraps to the first
-    /// Spark Bolt. Two places are left free for Spells found.
-    /// </summary>
-    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, BouncingBurst, FireTrail, SparkBolt, DoubleSpell, DamagePlus, SparkBoltWithTrigger, BouncingBurst];
+    /// <summary>The starting Deck: a single Spark Bolt. Four places are left free for Spells found.</summary>
+    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt];
 
     /// <summary>The starting Wand, its Spells read from <paramref name="content"/>, drawing from <paramref name="rng"/>.</summary>
     public static Wand StartingWand(Content content, Rng rng) => Make(content, StartingStats, StartingDeck, rng);

@@ -45,11 +45,11 @@ public class BaseSpellsTests
     }
 
     [Fact]
-    public void The_starting_wand_casts_every_spell_it_holds_in_one_round_and_leaves_room_for_more()
+    public void The_starting_wand_holds_one_spark_bolt_in_five_places()
     {
         var wand = BaseSpells.StartingWand(Content.Base, new Rng(1));
         var casts = new List<string>();
-        for (var tick = 0; tick < 600 && casts.Count < 5; tick++)
+        for (var tick = 0; tick < 600 && casts.Count < 3; tick++)
         {
             if (wand.Step(held: true) is { } result)
             {
@@ -57,16 +57,9 @@ public class BaseSpellsTests
             }
         }
 
-        Assert.Contains(wand.Places, p => p is null);
-        Assert.Equal(
-            [
-                "spark-bolt 3",
-                "bouncing-burst 3",
-                "spark-bolt 3 fire",
-                "spark-bolt-trigger 13 [bouncing-burst 3] + spark-bolt 13",
-                "spark-bolt 3",
-            ],
-            casts);
+        Assert.Equal(5, wand.Places.Count);
+        Assert.Equal(4, wand.Places.Count(p => p is null));
+        Assert.Equal(["spark-bolt 3", "spark-bolt 3", "spark-bolt 3"], casts);
     }
 
     private static string Describe(CastProjectile p) =>
