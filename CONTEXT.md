@@ -157,12 +157,28 @@ _Avoid_: Child spell, sub-spell
 **Room**:
 One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
 
+**Room Kind**:
+One way of building a Room by code, such as a plain hall, a flooded room or an oil storeroom. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
+
 **Door**:
-An opening that joins two Rooms. A Room's Doors close while enemies remain in it.
+An opening in a Room's wall where a Passage leads to another Room. It is open, closed (shut until the Wizard comes up to it) or locked (shut until its Room is cleared).
+
+**Passage**:
+The walled way from a Door of one Room to a Door of another.
+_Avoid_: Hallway
+
+**Guarded**:
+Said of a Room while enemies remain in it. Its Doors lock once the Wizard is inside and open when the last enemy is slain.
 
 **Floor**:
-One level of the dungeon: a set of Rooms joined by Doors, laid out from a seed. Not the ground a Room stands on, which is Ground.
+One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room. Not the ground a Room stands on, which is Ground.
 _Avoid_: Chamber
+
+**Exit Stairs**:
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins.
+
+**Minimap**:
+The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
 ### Play
 
