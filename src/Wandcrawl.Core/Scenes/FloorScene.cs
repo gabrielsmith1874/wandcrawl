@@ -110,6 +110,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly ShotSystem _shots;
     private readonly HealthSystem _health;
     private readonly EncounterSystem _encounters;
+    private readonly WizardSystem _walk;
     private readonly EnemyView _enemyView;
     private readonly HealthHud _hearts;
     private readonly Effects _effects;
@@ -157,7 +158,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Enemy>();
         _run.Register<Shot>();
         _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth));
-        _run.Add(new WizardSystem(_wizard, _layer));
+        _walk = new WizardSystem(_wizard, _layer);
+        _run.Add(_walk);
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
@@ -250,6 +252,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Lights queued for the last frame drawn.</summary>
     public int Lights => _renderer.Lights.LastCount;
 
+    /// <summary>
+    /// Whether the Wizard has Haste: in a Passage or a Room no longer guarded, with no enemy left
+    /// anywhere, so going back over cleared ground is quick. Entering a guarded Room ends it at the Door.
+    /// </summary>
+    public bool Hasted => (Floor.Current < 0 || !Floor.IsGuarded(Floor.Current)) && _run.World.CountEntities(Enemies) == 0;
+
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
 
@@ -307,6 +315,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var before = WizardPosition;
         var health = Health.Points;
         KeepDoors();
+        _walk.Hasted = Hasted;
         _run.Step(_ticks++, stepped);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
