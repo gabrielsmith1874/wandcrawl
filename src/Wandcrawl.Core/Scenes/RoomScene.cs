@@ -19,8 +19,8 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The Wizard walking the hand-built test Room (<see cref="TestRoomScript"/>), lit by its braziers,
 /// the oil set alight at its start and the Wizard's lantern, with the Materials acting all the while. The Wizard
-/// casts its Wand along the Aim at Training Dummies. The scene the shell plays until Rooms are generated; it
-/// proves the pipeline from input to lit frame end to end.
+/// casts its Wand along the Aim at Training Dummies. It stays for the goldens and the bench, and proves the
+/// pipeline from input to lit frame end to end.
 /// </summary>
 public sealed class RoomScene : IPlayScene, IDisposable
 {

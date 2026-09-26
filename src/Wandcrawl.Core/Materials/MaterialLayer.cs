@@ -259,32 +259,14 @@ public sealed class MaterialLayer : IDisposable
     /// (<paramref name="right"/>, <paramref name="bottom"/>), all inclusive, back to how their source
     /// generates them, as a yard is reset. The chunks touched, and those around them, update next tick.
     /// </summary>
-    public void Regenerate(int left, int top, int right, int bottom)
-    {
-        Version++;
-        foreach (var chunk in _activeInOrder)
-        {
-            var (ox, oy) = (chunk.Coord.OriginX, chunk.Coord.OriginY);
-            if (ox > right || oy > bottom || ox + ChunkCoord.Size <= left || oy + ChunkCoord.Size <= top)
-            {
-                continue;
-            }
+    public void Regenerate(int left, int top, int right, int bottom) => Rewrite(left, top, right, bottom, null);
 
-            _source.Generate(Seed, chunk.Coord, _generated);
-            for (var y = Math.Max(top, oy); y <= Math.Min(bottom, oy + ChunkCoord.Mask); y++)
-            {
-                for (var x = Math.Max(left, ox); x <= Math.Min(right, ox + ChunkCoord.Mask); x++)
-                {
-                    chunk.Cells[ChunkCoord.IndexOf(x, y)] = _generated[ChunkCoord.IndexOf(x, y)];
-                }
-            }
-
-            foreach (var around in chunk.Neighbors)
-            {
-                around?.Invalidate();
-            }
-        }
-    }
+    /// <summary>
+    /// Writes <paramref name="cell"/> into every Cell of the Active Chunks from (<paramref name="left"/>,
+    /// <paramref name="top"/>) to (<paramref name="right"/>, <paramref name="bottom"/>), all inclusive,
+    /// Height and Ground included, as a slab shuts a Door. The chunks touched, and those around them, update next tick.
+    /// </summary>
+    public void Fill(int left, int top, int right, int bottom, Cell cell) => Rewrite(left, top, right, bottom, cell);
 
     /// <summary>
     /// Deposits <paramref name="material"/> around (<paramref name="x"/>, <paramref name="y"/>), as a
@@ -425,6 +407,39 @@ public sealed class MaterialLayer : IDisposable
 
         // Nearest first; ties row by row so the order is fixed.
         return [.. offsets.OrderBy(o => (o.Dx * o.Dx) + (o.Dy * o.Dy)).ThenBy(o => o.Dy).ThenBy(o => o.Dx)];
+    }
+
+    /// <summary>Writes <paramref name="fill"/>, or the Cells the source generates when null, into a rectangle of the Active Chunks.</summary>
+    private void Rewrite(int left, int top, int right, int bottom, Cell? fill)
+    {
+        Version++;
+        foreach (var chunk in _activeInOrder)
+        {
+            var (ox, oy) = (chunk.Coord.OriginX, chunk.Coord.OriginY);
+            if (ox > right || oy > bottom || ox + ChunkCoord.Size <= left || oy + ChunkCoord.Size <= top)
+            {
+                continue;
+            }
+
+            if (fill is null)
+            {
+                _source.Generate(Seed, chunk.Coord, _generated);
+            }
+
+            for (var y = Math.Max(top, oy); y <= Math.Min(bottom, oy + ChunkCoord.Mask); y++)
+            {
+                for (var x = Math.Max(left, ox); x <= Math.Min(right, ox + ChunkCoord.Mask); x++)
+                {
+                    var i = ChunkCoord.IndexOf(x, y);
+                    chunk.Cells[i] = fill ?? _generated[i];
+                }
+            }
+
+            foreach (var around in chunk.Neighbors)
+            {
+                around?.Invalidate();
+            }
+        }
     }
 
     private void SimulateChunk(Chunk chunk)

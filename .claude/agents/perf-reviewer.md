@@ -17,17 +17,18 @@ Always in Release; Debug numbers mean nothing.
 ```sh
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench --scene room
+dotnet run -c Release --project src/Wandcrawl.Tools -- bench --scene floor --ticks 1200
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench --ticks 1200 --out artifacts/bench/stress.png
 dotnet run -c Release --project src/Wandcrawl.Tools -- bench --scene stress-heavy --lighting off
 ```
 
-`bench` runs `StressScene` (Core): the test Room with Materials scattered over it every tick, 12 explosions and 150 drifting lights round the Wizard walking a square. It prints mean, p95 and max milliseconds for the simulation tick, the world render of a new tick and the render between ticks, what one tick costs at 144 Hz, the lights queued and the awake chunk count, and exits 1 when the p95 render of a new tick passes 2.5 ms or the tick passes 16.67 ms. `--scene room` times the Room as the shell plays it; `--scene stress-heavy` (40 explosions, 400 lights) is information only. `--lighting high|low|off` isolates the lighting's share; `--workers` the chunk and render workers. Run each two or three times and report the spread. Look at the `--out` frame to confirm the scene shows what was timed.
+`bench` runs `StressScene` (Core): the test Room with Materials scattered over it every tick, 12 explosions and 150 drifting lights round the Wizard walking a square. It prints mean, p95, p99 and max milliseconds for the simulation tick, the world render of a new tick and the render between ticks, what one tick costs at 144 Hz, the lights queued and the awake chunk count, and exits 1 when the p95 render of a new tick passes 2.5 ms, or the tick passes 16.67 ms at p95 or with the p99 simulation (a stall that recurs, such as one per chunk crossed). `--scene room` times the Room as the shell plays it; `--scene floor` the Floor, the Wizard walking from the start Room to the exit stairs and on; `--scene stress-heavy` (40 explosions, 400 lights) is information only. `--lighting high|low|off` isolates the lighting's share; `--workers` the chunk and render workers. Run each two or three times and report the spread. Look at the `--out` frame to confirm the scene shows what was timed.
 
 To split the cost, compare against runs that change one thing (a local edit you revert, never committed): fewer scattered Materials, fewer lights. For a closer look use `dotnet-counters` or `dotnet-trace` when installed; otherwise time sections with `Stopwatch` in Tools, never in Core.
 
 ## Inspect hot paths
 
-Read the per-tick and per-frame code: `MaterialLayer.Step` and `ChunkSimulator`, `WizardSystem` and `Body`, `SpatialHash`, `WorldRenderer` (`CellRenderer`, `SpriteBatch`, `LightList`, `LightField`, `ParticleSystem`, `Weather`, `Vignette`), `StructureView.Queue` and the scene's `DrawWorld`. Once the MVP lands, the Wand, enemy and Projectile systems too. Look for allocation per tick or frame, LINQ in loops, per-pixel work that a table could replace, repeated lookups, work on chunks or pixels that cannot change, and lights or Sprites handled outside the view.
+Read the per-tick and per-frame code: `MaterialLayer.Step` and `ChunkSimulator`, chunk generation when the Active Chunks move (`IChunkSource.Generate`, `FloorChunks`, the Room Scripts), `WizardSystem` and `Body`, `SpatialHash`, `WorldRenderer` (`CellRenderer`, `SpriteBatch`, `LightList`, `LightField`, `ParticleSystem`, `Weather`, `Vignette`), `StructureView.Queue` and the scene's `DrawWorld`. Once the MVP lands, the Wand, enemy and Projectile systems too. Look for allocation per tick or frame, LINQ in loops, per-pixel work that a table could replace, repeated lookups, work on chunks or pixels that cannot change, and lights or Sprites handled outside the view.
 
 ## Constraints on fixes
 

@@ -12,20 +12,20 @@ public class StructureTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(7UL)]
-    public void A_room_graph_joins_every_room_to_every_other(ulong seed)
+    public void A_vault_graph_joins_every_vault_to_every_other(ulong seed)
     {
         var area = new Box(0, 0, 899, 659);
-        var graph = new RoomGraph(new Rng(seed), area, bay: 300, wall: 8, hall: 56, loopPercent: 20, exits: false);
+        var graph = new VaultGraph(new Rng(seed), area, bay: 300, wall: 8, hall: 56, loopPercent: 20, exits: false);
 
-        // Flood the open floor from the first room's middle.
+        // Flood the open floor from the first vault's middle.
         var reached = new bool[area.Width, area.Height];
-        var queue = new Queue<(int X, int Y)>([graph.Rooms[0].Center]);
-        reached[graph.Rooms[0].Center.X, graph.Rooms[0].Center.Y] = true;
+        var queue = new Queue<(int X, int Y)>([graph.Vaults[0].Center]);
+        reached[graph.Vaults[0].Center.X, graph.Vaults[0].Center.Y] = true;
         while (queue.TryDequeue(out var at))
         {
             foreach (var (x, y) in new[] { (at.X + 1, at.Y), (at.X - 1, at.Y), (at.X, at.Y + 1), (at.X, at.Y - 1) })
             {
-                if (area.Contains(x, y) && !reached[x, y] && graph.Classify(x, y, out _) == RoomPart.Inside)
+                if (area.Contains(x, y) && !reached[x, y] && graph.Classify(x, y, out _) == VaultPart.Inside)
                 {
                     reached[x, y] = true;
                     queue.Enqueue((x, y));
@@ -33,36 +33,36 @@ public class StructureTests
             }
         }
 
-        Assert.True(graph.Rooms.Count > 1);
-        Assert.All(graph.Rooms, room => Assert.True(reached[room.Center.X, room.Center.Y], $"Room {room} is cut off."));
+        Assert.True(graph.Vaults.Count > 1);
+        Assert.All(graph.Vaults, vault => Assert.True(reached[vault.Center.X, vault.Center.Y], $"Vault {vault} is cut off."));
     }
 
     [Fact]
-    public void Every_room_lies_inside_its_area_and_is_walled_in()
+    public void Every_vault_lies_inside_its_area_and_is_walled_in()
     {
         var area = new Box(-450, -330, 450, 330);
-        var graph = new RoomGraph(new Rng(3), area, bay: 300, wall: 8, hall: 56, loopPercent: 20, exits: false);
+        var graph = new VaultGraph(new Rng(3), area, bay: 300, wall: 8, hall: 56, loopPercent: 20, exits: false);
 
-        foreach (var room in graph.Rooms)
+        foreach (var vault in graph.Vaults)
         {
-            Assert.True(area.Contains(room.Left, room.Top) && area.Contains(room.Right, room.Bottom), $"Room {room} leaves the area.");
-            Assert.Equal(RoomPart.Inside, graph.Classify(room.Center.X, room.Center.Y, out var index));
-            Assert.Equal(room, graph.Rooms[index]);
+            Assert.True(area.Contains(vault.Left, vault.Top) && area.Contains(vault.Right, vault.Bottom), $"Vault {vault} leaves the area.");
+            Assert.Equal(VaultPart.Inside, graph.Classify(vault.Center.X, vault.Center.Y, out var index));
+            Assert.Equal(vault, graph.Vaults[index]);
         }
 
-        Assert.Equal(RoomPart.Outside, graph.Classify(area.Left - 50, area.Top - 50, out _));
+        Assert.Equal(VaultPart.Outside, graph.Classify(area.Left - 50, area.Top - 50, out _));
     }
 
     [Fact]
-    public void A_room_graph_is_a_pure_function_of_its_rng()
+    public void A_vault_graph_is_a_pure_function_of_its_rng()
     {
         var area = new Box(0, 0, 899, 659);
-        var a = new RoomGraph(new Rng(5), area, 300, 8, 56, 20, exits: true);
-        var b = new RoomGraph(new Rng(5), area, 300, 8, 56, 20, exits: true);
+        var a = new VaultGraph(new Rng(5), area, 300, 8, 56, 20, exits: true);
+        var b = new VaultGraph(new Rng(5), area, 300, 8, 56, 20, exits: true);
 
-        Assert.Equal(a.Rooms, b.Rooms);
+        Assert.Equal(a.Vaults, b.Vaults);
         Assert.Equal(a.Exits, b.Exits);
-        Assert.NotEqual(a.Rooms, new RoomGraph(new Rng(6), area, 300, 8, 56, 20, exits: true).Rooms);
+        Assert.NotEqual(a.Vaults, new VaultGraph(new Rng(6), area, 300, 8, 56, 20, exits: true).Vaults);
     }
 
     [Theory]
@@ -112,7 +112,7 @@ public class StructureTests
     }
 
     [Fact]
-    public void A_flooded_crypt_is_walled_in_masonry_and_its_drowned_rooms_hold_deep_water()
+    public void A_flooded_crypt_is_walled_in_masonry_and_its_drowned_vaults_hold_deep_water()
     {
         var crypt = Crypt(1);
         var counts = Count(crypt);
@@ -120,16 +120,16 @@ public class StructureTests
         Assert.True(counts[MaterialId.Water] > 0.08 * counts.Values.Sum(), "The crypt is drowned.");
         Assert.True(counts[MaterialId.Masonry] > 0 && counts[MaterialId.Flagstone] > 0 && counts[MaterialId.Rubble] > 0);
         Assert.True(counts[MaterialId.Moss] > 0, "No moss grows over the floors.");
-        var (cx, cy) = DrownedRoom(crypt);
+        var (cx, cy) = DrownedVault(crypt);
         Assert.Equal(new Cell(MaterialId.Water, MaterialId.Flagstone, (byte)(crypt.Site.Height - FloodedCryptScript.PoolDepth), 0), crypt.CellAt(cx, cy, default));
     }
 
     [Fact]
-    public void A_flooded_crypt_sets_statues_on_open_flagstone_in_every_dry_room()
+    public void A_flooded_crypt_sets_statues_on_open_flagstone_in_every_dry_vault()
     {
         var crypt = Crypt(1);
         var statues = crypt.Props.Where(p => p.Kind == PropKind.Statue).ToList();
-        var dry = Enumerable.Range(0, crypt.Graph.Rooms.Count).Count(r => !crypt.IsDrowned(r));
+        var dry = Enumerable.Range(0, crypt.Graph.Vaults.Count).Count(r => !crypt.IsDrowned(r));
 
         Assert.Equal(2 * dry, statues.Count);
         Assert.All(statues, s =>
@@ -190,7 +190,7 @@ public class StructureTests
     public void Generated_pools_and_puddles_lie_still()
     {
         var crypt = Crypt(1);
-        var (x, y) = DrownedRoom(crypt);
+        var (x, y) = DrownedVault(crypt);
         using var layer = new MaterialLayer(1, new MaterialLayerOptions { ActiveWidth = 256, ActiveHeight = 256 }, new StructureLayout(new NoiseChunks(), [crypt]));
         layer.SetFocus(x, y);
         layer.Step();
@@ -224,8 +224,8 @@ public class StructureTests
 
     private static FloodedCryptScript Crypt(ulong seed) => new(new StructureSite(0, 0, CryptScene.HalfWidth, CryptScene.HalfHeight, 72, seed, 1));
 
-    private static (int X, int Y) DrownedRoom(FloodedCryptScript crypt) =>
-        crypt.Graph.Rooms[Enumerable.Range(0, crypt.Graph.Rooms.Count).First(crypt.IsDrowned)].Center;
+    private static (int X, int Y) DrownedVault(FloodedCryptScript crypt) =>
+        crypt.Graph.Vaults[Enumerable.Range(0, crypt.Graph.Vaults.Count).First(crypt.IsDrowned)].Center;
 
     private static Dictionary<MaterialId, int> Count(StructureScript script)
     {

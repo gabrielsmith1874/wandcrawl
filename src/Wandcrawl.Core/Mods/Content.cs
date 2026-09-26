@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Wands;
 
@@ -30,6 +31,9 @@ public sealed class Content
 
     public Registry<SpellId, SpellDef> Spells { get; } = new("Spell");
 
+    /// <summary>The kinds of Room a Floor is built from.</summary>
+    public Registry<RoomKindId, RoomKind> RoomKinds { get; } = new("Room kind");
+
     /// <summary>Every Registry, in a fixed order.</summary>
-    public IReadOnlyList<IRegistry> Registries => [Scenes, Spells];
+    public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds];
 }

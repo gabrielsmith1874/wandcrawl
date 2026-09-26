@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Wands;
 
@@ -10,5 +11,6 @@ public sealed class WandcrawlContent : IMod
     {
         SceneFactory.Register(builder);
         BaseSpells.Register(builder);
+        RoomKind.Register(builder);
     }
 }

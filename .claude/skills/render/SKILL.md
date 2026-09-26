@@ -9,7 +9,7 @@ Everything on screen (world, VFX, interface) is drawn by Core into the 480x270 w
 
 ## Steps
 
-1. Pick the scene, seed and tick. Scenes come from `Content.Scenes`; an unknown `--scene` prints the list. Golden ticks, a good default: `room` at 120, `materials` at 600, `crypt` at 120, `test-pattern` at 120. `room` is the scene the game plays.
+1. Pick the scene, seed and tick. Scenes come from `Content.Scenes`; an unknown `--scene` prints the list. Golden ticks, a good default: `floor` at 120, `room` at 120, `materials` at 600, `crypt` at 120, `test-pattern` at 120. `floor` is the scene the game plays; `dotnet run --project src/Wandcrawl.Tools -- floor` draws a whole Floor from above.
 2. Render from the repo root, at 1x for readability and 3x for pixel detail:
 
    ```sh

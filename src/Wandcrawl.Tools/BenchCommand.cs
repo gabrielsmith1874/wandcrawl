@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using Wandcrawl.Art.Bake;
 using Wandcrawl.Art.Output;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -25,7 +26,7 @@ namespace Wandcrawl.Tools;
 /// </summary>
 public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers, string? Out = null, string Scene = StressScene.Name, LightingDetail Lighting = LightingDetail.High)
 {
-    public const string Usage = "bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room] [--lighting high|low|off]";
+    public const string Usage = "bench [--seed <n>] [--warmup <n>] [--ticks <n>] [--workers <n>] [--out <png>] [--scene stress|stress-heavy|room|floor] [--lighting high|low|off]";
 
     /// <summary>Ticks the Wizard walks each side of its square in the Room.</summary>
     public const int SideTicks = 60;
@@ -38,7 +39,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
 
     public const double RenderBudgetMs = 2.5;
 
-    private static readonly string[] Scenes = [StressScene.Name, StressScene.HeavyName, RoomScene.Name];
+    private static readonly string[] Scenes = [StressScene.Name, StressScene.HeavyName, RoomScene.Name, FloorScene.Name];
     private static readonly string[] LightingNames = ["high", "low", "off"];
 
     public static BenchCommand Parse(IReadOnlyList<string> args)
@@ -69,7 +70,8 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     /// <summary>Runs the bench, writes the report and returns the exit code: 0 within budget, 1 over it.</summary>
     public int Run(TextWriter log) => Scene switch
     {
-        RoomScene.Name => RunPlay(log, new RoomScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } }),
+        RoomScene.Name => RunRoom(log),
+        FloorScene.Name => RunFloor(log),
         StressScene.HeavyName => RunStress(log, StressLoad.Heavy),
         _ => RunStress(log, StressLoad.Budgeted),
     };
@@ -113,19 +115,50 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         return report.WithinBudget ? 0 : 1;
     }
 
-    /// <summary>Times the Room as the shell plays it, frames drawn as the shell presents them, the Wizard walking a square and casting all the while, the Aim sweeping round.</summary>
-    private int RunPlay(TextWriter log, RoomScene play)
+    private int RunRoom(TextWriter log)
+    {
+        var play = new RoomScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } };
+        return RunPlay(log, play, play.Layer, () => play.Lights, Square);
+    }
+
+    /// <summary>Times the Floor as the shell plays it, the Wizard walking from the start Room to the exit stairs, Floor after Floor.</summary>
+    private int RunFloor(TextWriter log)
+    {
+        var play = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } };
+        FloorRoute? route = null;
+        var depth = 0;
+        return RunPlay(log, play, play.Layer, () => play.Lights, _ =>
+        {
+            if (play.Floor.Depth != depth)
+            {
+                depth = play.Floor.Depth;
+                route = FloorRoute.Between(play.Floor.Plan, play.Floor.Plan.Start, play.Floor.Plan.Exit);
+            }
+
+            return route!.Next(play.WizardPosition);
+        });
+    }
+
+    /// <summary>The Wizard walking a square, <see cref="SideTicks"/> a side, <paramref name="tick"/> ticks in, and casting all the while, the Aim sweeping round.</summary>
+    private static TickInput Square(int tick)
+    {
+        var turn = tick / SideTicks % 4;
+        return new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.Cast, (short)(tick * 11 % Turns.Whole));
+    }
+
+    /// <summary>Times a play scene as the shell plays it, frames drawn as the shell presents them, the Wizard moved by <paramref name="walk"/> of the tick.</summary>
+    private int RunPlay<TScene>(TextWriter log, TScene play, MaterialLayer layer, Func<int> lights, Func<int, TickInput> walk)
+        where TScene : IPlayScene, IDisposable
     {
         using var host = new SimulationHost(play);
         var frame = Framebuffer.CreateWorld();
         var sim = new double[Ticks];
         var render = new double[Ticks];
         var between = new double[Ticks];
-        long awake = 0, lights = 0;
+        long awake = 0, lit = 0;
         for (var i = -Warmup; i < Ticks; i++)
         {
-            var turn = (i + Warmup) / SideTicks % 4;
-            var input = new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.Cast, (short)((i + Warmup) * 11 % Turns.Whole));
+            var input = walk(i + Warmup);
             var start = Stopwatch.GetTimestamp();
             host.Step(input);
             var stepped = Stopwatch.GetTimestamp();
@@ -137,12 +170,12 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
                 sim[i] = Stopwatch.GetElapsedTime(start, stepped).TotalMilliseconds;
                 render[i] = Stopwatch.GetElapsedTime(stepped, rendered).TotalMilliseconds;
                 between[i] = Stopwatch.GetElapsedTime(rendered).TotalMilliseconds;
-                awake += play.Layer.AwakeChunkCount;
-                lights += play.Lights;
+                awake += layer.AwakeChunkCount;
+                lit += lights();
             }
         }
 
-        var report = new BenchReport(Timing.Of(sim), Timing.Of(render), Timing.Of(between), (double)awake / Ticks, play.Layer.ActiveChunkCount, (double)lights / Ticks);
+        var report = new BenchReport(Timing.Of(sim), Timing.Of(render), Timing.Of(between), (double)awake / Ticks, layer.ActiveChunkCount, (double)lit / Ticks);
         Finish(log, frame, $"scene {Scene} seed {Seed}, {Warmup} warmup + {Ticks} timed ticks, {Workers} chunk worker(s), lighting {LightingNames[(int)Lighting]}, {Configuration}");
         report.Write(log);
         return report.WithinBudget ? 0 : 1;
@@ -165,21 +198,21 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
             : "Release build";
 }
 
-/// <summary>Mean, 95th percentile and worst of a set of timings, in milliseconds.</summary>
-public readonly record struct Timing(double Mean, double P95, double Max)
+/// <summary>Mean, 95th and 99th percentiles and worst of a set of timings, in milliseconds.</summary>
+public readonly record struct Timing(double Mean, double P95, double P99, double Max)
 {
     public static Timing Of(IReadOnlyList<double> samples)
     {
         ArgumentOutOfRangeException.ThrowIfZero(samples.Count);
         var sorted = samples.Order().ToArray();
-        var p95 = sorted[Math.Max(0, (int)Math.Ceiling(sorted.Length * 0.95) - 1)];
-        return new Timing(sorted.Average(), p95, sorted[^1]);
+        double At(double share) => sorted[Math.Max(0, (int)Math.Ceiling(sorted.Length * share) - 1)];
+        return new Timing(sorted.Average(), At(0.95), At(0.99), sorted[^1]);
     }
 
-    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"mean {Mean,6:F2}  p95 {P95,6:F2}  max {Max,6:F2}");
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"mean {Mean,6:F2}  p95 {P95,6:F2}  p99 {P99,6:F2}  max {Max,6:F2}");
 }
 
-/// <summary>What one bench run measured, and whether it held the budget. Budgets are checked on the 95th percentile, so rare spikes do not fail it but steady stutter does.</summary>
+/// <summary>What one bench run measured, and whether it held the budget. Budgets are checked on the 95th percentile, so rare spikes do not fail it but steady stutter does; a stall that recurs in 1% of ticks or more, such as one each time the Wizard crosses a chunk, fails the slow-tick check on the 99th.</summary>
 /// <param name="Render">World renders of a new tick, the first frame after it.</param>
 /// <param name="Between">World renders of the frames after that until the next tick, reusing the shaded Cells.</param>
 /// <param name="Lights">Lights queued per frame, on average.</param>
@@ -193,9 +226,14 @@ public sealed record BenchReport(Timing Sim, Timing Render, Timing Between, doub
 
     public bool TickWithinBudget => TickP95 <= BenchCommand.TickBudgetMs;
 
+    /// <summary>What a slow tick costs: the p99 simulation with the same p95 renders.</summary>
+    public double SlowTick => Sim.P99 + Render.P95 + ((BenchCommand.FramesPerTick - 1) * Between.P95);
+
+    public bool SlowTickWithinBudget => SlowTick <= BenchCommand.TickBudgetMs;
+
     public bool RenderWithinBudget => Render.P95 <= BenchCommand.RenderBudgetMs;
 
-    public bool WithinBudget => !Budgeted || (TickWithinBudget && RenderWithinBudget);
+    public bool WithinBudget => !Budgeted || (TickWithinBudget && SlowTickWithinBudget && RenderWithinBudget);
 
     public void Write(TextWriter log)
     {
@@ -205,6 +243,7 @@ public sealed record BenchReport(Timing Sim, Timing Render, Timing Between, doub
         log.WriteLine(string.Create(inv, $"render: {Render}  ms per frame of a new tick (budget p95 {BenchCommand.RenderBudgetMs:F2})  {Verdict(RenderWithinBudget)}"));
         log.WriteLine($"between: {Between}  ms per frame between ticks");
         log.WriteLine(string.Create(inv, $"tick:   p95 sim + render + {BenchCommand.FramesPerTick - 1:F1} between {TickP95,6:F2} ms (budget {BenchCommand.TickBudgetMs:F2}), {TickP95 / BenchCommand.FramesPerTick:F2} ms per 144 Hz frame  {Verdict(TickWithinBudget)}"));
+        log.WriteLine(string.Create(inv, $"slow:   p99 sim + the same renders {SlowTick,6:F2} ms (budget {BenchCommand.TickBudgetMs:F2})  {Verdict(SlowTickWithinBudget)}"));
         log.WriteLine(!WithinBudget ? "result: OVER BUDGET" : Budgeted ? "result: within budget" : "result: past the budget by design, so the timings are information only");
     }
 

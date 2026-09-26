@@ -3,8 +3,8 @@ using Wandcrawl.Core.Materials;
 namespace Wandcrawl.Core.Generation;
 
 /// <summary>
-/// The example Structure Script: a sunken maze of masonry rooms and corridors in a mossy marsh, laid
-/// out by a <see cref="RoomGraph"/>, with a corridor out through each side. Most rooms are drowned in
+/// The example Structure Script: a sunken maze of masonry vaults and corridors in a mossy marsh, laid
+/// out by a <see cref="VaultGraph"/>, with a corridor out through each side. Most vaults are drowned in
 /// a pool of deep water; the rest are flagstone floors with puddles, frozen in the colder ones, and a
 /// pair of statues by the far wall. Decay breaks walls into rubble, grows moss over floors and leaves
 /// puddles across the marsh. Braziers flank every way in. Corridors and doorways are
@@ -17,7 +17,7 @@ public sealed class FloodedCryptScript : StructureScript
 
     public const int PoolDepth = 8;
 
-    /// <summary>Width of every corridor, and so of every doorway into a room.</summary>
+    /// <summary>Width of every corridor, and so of every doorway into a vault.</summary>
     public const int Hall = 56;
 
     public const int Wall = 8;
@@ -29,7 +29,7 @@ public sealed class FloodedCryptScript : StructureScript
     private const int StatueInset = 20;
     private const int StatueFoot = 8;
 
-    private readonly RoomGraph _graph;
+    private readonly VaultGraph _graph;
     private readonly bool[] _drowned;
     private readonly bool[] _icy;
 
@@ -38,19 +38,19 @@ public sealed class FloodedCryptScript : StructureScript
     {
         var rng = RngFor(site, "crypt");
         var area = new Box(site.Left, site.Top, site.Right, site.Bottom).Inset(Margin);
-        _graph = new RoomGraph(rng, area, Bay, Wall, Hall, loopPercent: 20, exits: true);
-        var rooms = _graph.Rooms;
-        _drowned = [.. rooms.Select(_ => rng.NextInt(100) < DrownedPercent)];
-        _drowned[rng.NextInt(rooms.Count)] = true;
+        _graph = new VaultGraph(rng, area, Bay, Wall, Hall, loopPercent: 20, exits: true);
+        var vaults = _graph.Vaults;
+        _drowned = [.. vaults.Select(_ => rng.NextInt(100) < DrownedPercent)];
+        _drowned[rng.NextInt(vaults.Count)] = true;
 
-        // The first and last rooms stay dry, so every crypt has statues.
+        // The first and last vaults stay dry, so every crypt has statues.
         (_drowned[0], _drowned[^1]) = (false, false);
-        _icy = [.. rooms.Select((_, i) => !_drowned[i] && rng.NextInt(100) < IcyPercent)];
-        for (var i = 0; i < rooms.Count; i++)
+        _icy = [.. vaults.Select((_, i) => !_drowned[i] && rng.NextInt(100) < IcyPercent)];
+        for (var i = 0; i < vaults.Count; i++)
         {
             if (!_drowned[i])
             {
-                var (left, right) = Statues(rooms[i]);
+                var (left, right) = Statues(vaults[i]);
                 Props.Add(new Prop(PropKind.Statue, left.X, left.Y));
                 Props.Add(new Prop(PropKind.Statue, right.X, right.Y));
             }
@@ -63,27 +63,27 @@ public sealed class FloodedCryptScript : StructureScript
         }
     }
 
-    /// <summary>Whether room <paramref name="room"/> is drowned in a pool.</summary>
-    public bool IsDrowned(int room) => _drowned[room];
+    /// <summary>Whether vault <paramref name="vault"/> is drowned in a pool.</summary>
+    public bool IsDrowned(int vault) => _drowned[vault];
 
-    public RoomGraph Graph => _graph;
+    public VaultGraph Graph => _graph;
 
     public override Cell CellAt(int x, int y, Cell land)
     {
         var depth = Site.DepthInside(x, y);
-        var room = -1;
-        var part = depth < Margin - (2 * Wall) ? RoomPart.Outside : _graph.Classify(x, y, out room);
-        if (part == RoomPart.Inside)
+        var vault = -1;
+        var part = depth < Margin - (2 * Wall) ? VaultPart.Outside : _graph.Classify(x, y, out vault);
+        if (part == VaultPart.Inside)
         {
-            return InsideAt(x, y, room);
+            return InsideAt(x, y, vault);
         }
 
-        if (part == RoomPart.Wall)
+        if (part == VaultPart.Wall)
         {
             return Field(1, x, y, 3) > 196 ? Cell.Bare(MaterialId.Rubble, Raise(2)) : Cell.Bare(MaterialId.Masonry, WallTop);
         }
 
-        // The marsh between the rooms; puddles keep clear of the slope, where they would run off.
+        // The marsh between the vaults; puddles keep clear of the slope, where they would run off.
         var marsh = Field(2, x, y, 4) > 150 ? MaterialId.Moss : MaterialId.Grass;
         if (depth < Margin)
         {
@@ -93,29 +93,29 @@ public sealed class FloodedCryptScript : StructureScript
         return depth > Margin + 6 && Field(3, x, y, 4) > 222 ? Sunk(MaterialId.Water, marsh, 2) : Cell.Bare(marsh, Base);
     }
 
-    private Cell InsideAt(int x, int y, int room)
+    private Cell InsideAt(int x, int y, int vault)
     {
-        if (room >= 0 && _drowned[room] && _graph.Rooms[room].Inset(PoolInset).Contains(x, y))
+        if (vault >= 0 && _drowned[vault] && _graph.Vaults[vault].Inset(PoolInset).Contains(x, y))
         {
             return Sunk(MaterialId.Water, MaterialId.Flagstone, PoolDepth);
         }
 
-        if (room >= 0 && Field(4, x, y, 3) > 212 && !IsUnderStatue(_graph.Rooms[room], x, y))
+        if (vault >= 0 && Field(4, x, y, 3) > 212 && !IsUnderStatue(_graph.Vaults[vault], x, y))
         {
-            return _icy[room] ? Sunk(MaterialId.Ice, MaterialId.Flagstone, 1) : Sunk(MaterialId.Water, MaterialId.Flagstone, 2);
+            return _icy[vault] ? Sunk(MaterialId.Ice, MaterialId.Flagstone, 1) : Sunk(MaterialId.Water, MaterialId.Flagstone, 2);
         }
 
         return Field(5, x, y, 3) > 185 ? Cell.Bare(MaterialId.Moss, Base) : Cell.Bare(MaterialId.Flagstone, Base);
     }
 
-    /// <summary>Where the two statues of a dry room stand, by the far wall.</summary>
-    private static ((int X, int Y) Left, (int X, int Y) Right) Statues(Box room) =>
-        ((room.Left + (room.Width / 6), room.Top + StatueInset), (room.Right - (room.Width / 6), room.Top + StatueInset));
+    /// <summary>Where the two statues of a dry vault stand, by the far wall.</summary>
+    private static ((int X, int Y) Left, (int X, int Y) Right) Statues(Box vault) =>
+        ((vault.Left + (vault.Width / 6), vault.Top + StatueInset), (vault.Right - (vault.Width / 6), vault.Top + StatueInset));
 
-    /// <summary>Whether world Cell (x, y) lies under a statue of <paramref name="room"/>, where no puddle forms.</summary>
-    private static bool IsUnderStatue(Box room, int x, int y)
+    /// <summary>Whether world Cell (x, y) lies under a statue of <paramref name="vault"/>, where no puddle forms.</summary>
+    private static bool IsUnderStatue(Box vault, int x, int y)
     {
-        var (left, right) = Statues(room);
+        var (left, right) = Statues(vault);
         return Math.Abs(y - left.Y) <= StatueFoot && (Math.Abs(x - left.X) <= StatueFoot || Math.Abs(x - right.X) <= StatueFoot);
     }
 
@@ -149,5 +149,5 @@ public sealed class FloodedCryptScript : StructureScript
         }
     }
 
-    private bool IsExit(int x, int y) => _graph.Classify(x, y, out _) == RoomPart.Inside;
+    private bool IsExit(int x, int y) => _graph.Classify(x, y, out _) == VaultPart.Inside;
 }

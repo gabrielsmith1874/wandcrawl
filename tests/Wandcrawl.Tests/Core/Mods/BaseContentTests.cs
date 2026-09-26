@@ -9,15 +9,25 @@ public class BaseContentTests
     [Fact]
     public void The_base_game_registers_its_scenes_in_a_fixed_order()
     {
-        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name], Content.Base.SceneNames());
+        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name, FloorScene.Name], Content.Base.SceneNames());
         Assert.All(Content.Base.Scenes.Ids, id => Assert.Equal(NamespacedId.Base, id.Mod));
+    }
+
+    [Fact]
+    public void The_base_game_registers_its_room_kinds_in_a_fixed_order()
+    {
+        Assert.Equal(["hall", "flooded", "oil-store", "pillared-crypt", "cave"], Content.Base.RoomKinds.All.Select(k => k.Id.Key));
+        Assert.Contains(Content.Base.RoomKinds.All, k => k.Quiet);
     }
 
     [Fact]
     public void Every_play_scene_the_shell_can_start_is_registered()
     {
-        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        foreach (var scene in (string[])[RoomScene.Name, FloorScene.Name])
+        {
+            using var host = new SimulationHost(Content.Base.CreateScene(scene, 1));
 
-        Assert.IsAssignableFrom<IPlayScene>(host.Scene);
+            Assert.IsAssignableFrom<IPlayScene>(host.Scene);
+        }
     }
 }
