@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Arch.Core;
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
@@ -20,9 +21,11 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The game as it plays: the Wizard crossing a Floor of generated Rooms joined by Passages, from the
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
-/// without end. Doors open as the Wizard comes up to them; a guarded Room locks its Doors until it is
-/// cleared. The Wizard casts its Wand along the Aim. The camera settles inside the Room the Wizard is in and follows it along the Passages; a
-/// minimap in the corner shows the Rooms discovered so far.
+/// without end. Doors open as the Wizard comes up to them. Every Room but the start and exit Rooms is
+/// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
+/// Wizard casts its Wand along the Aim; when its Health runs out the run is over, and the Game Over
+/// screen waits for the player to ask for the next. The camera settles inside the Room the Wizard is in
+/// and follows it along the Passages; a minimap in the corner shows the Rooms discovered so far.
 /// </summary>
 public sealed class FloorScene : IPlayScene, IDisposable
 {
@@ -30,6 +33,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <summary>Ticks the Floor Cleared screen shows before the next Floor; the world holds still meanwhile.</summary>
     public const int ClearedTicks = 150;
+
+    /// <summary>The Wizard's Health: five Hearts of two points each.</summary>
+    public const int WizardHealth = 10;
+
+    /// <summary>Ticks the Game Over screen shows before a press starts the next run.</summary>
+    public const int GameOverTicks = 60;
 
     /// <summary>Cells the Wizard goes into a Room while the camera settles inside it.</summary>
     public const int Settle = 48;
@@ -48,6 +57,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
+    private static readonly QueryDescription Flying = new QueryDescription().WithAll<Shot, Position>();
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
 
     private readonly Run _run;
@@ -59,6 +69,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly FloorView _view;
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
+    private readonly int[] _wizardHitSprites;
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
     private readonly WandSystem _wand;
@@ -66,8 +77,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly WandView _wandView;
     private readonly WandHud _hud;
     private readonly UiArt _ui;
+    private readonly ShotSystem _shots;
+    private readonly HealthSystem _health;
+    private readonly EncounterSystem _encounters;
+    private readonly EnemyView _enemyView;
+    private readonly HealthHud _hearts;
     private long _ticks;
     private int _cleared;
+    private int _over;
+    private int _slain;
 
     // Presentation only: whether the last tick moved the world.
     private bool _advanced;
@@ -91,13 +109,23 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run = new Run(seed, content);
         _run.Register<Position>();
         _run.Register<Wizard>();
-        _wizard = _run.World.Create(default(Position), default(Wizard));
+        _run.Register<Health>();
+        _run.Register<Enemy>();
+        _run.Register<Shot>();
+        _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth));
         _run.Add(new WizardSystem(_wizard, _layer));
         _run.Register<Projectile>();
         _wand = new WandSystem(_wizard, BaseSpells.StartingWand(content, _run.Stream("wand.wizard")));
         _projectiles = new ProjectileSystem(_layer);
+        _shots = new ShotSystem(_wizard, _layer);
+        _health = new HealthSystem(_wizard, _layer);
+        _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"));
         _run.Add(_wand);
         _run.Add(_projectiles);
+        _run.Add(new EnemySystem(_wizard, _layer, _run.Stream("enemies.brains")));
+        _run.Add(_shots);
+        _run.Add(_health);
+        _run.Add(_encounters);
         Enter(1);
 
         _renderer = new WorldRenderer(atlas);
@@ -107,15 +135,18 @@ public sealed class FloorScene : IPlayScene, IDisposable
             Enumerable.Range(0, SpriteNames.WizardIdleFrames).Select(f => SpriteNames.Wizard(facing, false, f))
                 .Concat(Enumerable.Range(0, SpriteNames.WizardWalkFrames).Select(f => SpriteNames.Wizard(facing, true, f))));
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
+        _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
         _wandView = new WandView(atlas, content.Spells);
         _hud = new WandHud(_ui, content.Spells);
+        _enemyView = new EnemyView(atlas, content.Enemies);
+        _hearts = new HealthHud(_ui);
     }
 
     public SoundCues Cues { get; } = new();
 
-    public MusicMood Mood => new(0, !_advanced);
+    public MusicMood Mood => new(Fighting ? 1 : 0, !_advanced);
 
     public Camera View { get; private set; }
 
@@ -128,7 +159,21 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public MaterialLayer Layer => _layer;
 
-    /// <summary>The Entities: the Wizard and the Projectiles.</summary>
+    /// <summary>The Wizard's Health.</summary>
+    public Health Health => _run.World.Get<Health>(_wizard);
+
+    /// <summary>Whether the Wizard's Health has run out and the Game Over screen shows.</summary>
+    public bool Over => _over > 0;
+
+    /// <summary>Enemies slain this run.</summary>
+    public int Slain => _slain;
+
+    public bool RestartRequested { get; private set; }
+
+    /// <summary>The Floor's Encounters.</summary>
+    public EncounterSystem Encounters => _encounters;
+
+    /// <summary>The Entities: the Wizard, the enemies, their Shots and the Projectiles.</summary>
     public World World => _run.World;
 
     /// <summary>The Wizard's Wand.</summary>
@@ -142,9 +187,21 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Lights queued for the last frame drawn.</summary>
     public int Lights => _renderer.Lights.LastCount;
 
+    /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
+    private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
+
     public void Step(long tick, in TickInput input)
     {
         _motion.Capture(_run.World);
+        if (_over > 0)
+        {
+            _advanced = false;
+            _over = Math.Min(_over + 1, GameOverTicks);
+            RestartRequested = _over >= GameOverTicks && (input.Has(InputActions.Confirm) || input.Has(InputActions.PointerPressed));
+            _ticks++;
+            return;
+        }
+
         if (_cleared > 0)
         {
             _advanced = false;
@@ -159,6 +216,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         var before = WizardPosition;
+        var health = Health.Points;
         _run.Step(_ticks++, input);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
@@ -166,8 +224,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
-        RaiseCues(before);
-        if (Floor.Reached)
+        _enemyView.Record(_health.Events, _shots.Ends, _ticks);
+        _slain += _health.Events.Count(e => e.What == BodyEvent.Slain);
+        RaiseCues(before, health);
+        if (Health.Dead)
+        {
+            _over = 1;
+            Cues.Raise(SoundCue.GameOver);
+        }
+        else if (Floor.Reached)
         {
             _cleared = ClearedTicks;
         }
@@ -198,7 +263,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         hasher.Add(_ticks);
         hasher.Add(_cleared);
+        hasher.Add(_over);
+        hasher.Add(_slain);
         Floor.AddTo(hasher);
+        _encounters.AddTo(hasher);
         _run.HashState(hasher);
         _layer.HashState(hasher);
         Wand.AddTo(hasher);
@@ -209,14 +277,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
-            writer.WriteLine(string.Create(inv, $"room {room.Index}: {_run.Content.RoomKinds[room.Kind].Id.Key} inside=({room.Inside.Left}, {room.Inside.Top})-({room.Inside.Right}, {room.Inside.Bottom}) discovered={Floor.IsDiscovered(room.Index)} doors {doors}"));
+            var enemies = string.Join(',', _encounters.Roster(room.Index).Select(k => _run.Content.Enemies[k].Id.Key));
+            writer.WriteLine(string.Create(inv, $"room {room.Index}: {_run.Content.RoomKinds[room.Kind].Id.Key} inside=({room.Inside.Left}, {room.Inside.Top})-({room.Inside.Right}, {room.Inside.Bottom}) discovered={Floor.IsDiscovered(room.Index)} guarded={Floor.IsGuarded(room.Index)} spawned={_encounters.HasSpawned(room.Index)} enemies={enemies} doors {doors}"));
         }
 
-        writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y}"));
+        var health = Health;
+        writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y} health={health.Points}/{health.Max} grace={health.Grace} burning={health.Burning}"));
         var wand = Wand;
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         _run.DumpState(writer);
@@ -240,12 +310,53 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _layer.SetFocus(x, y);
         (x, y) = Body.NearestFit(_layer, x, y, WizardSystem.Radius);
         _run.World.Get<Position>(_wizard) = Position.FromCells(x, y);
+        _run.World.Get<Health>(_wizard) = new Health(WizardHealth, WizardHealth);
+        _encounters.Begin(Floor, _run.Content);
         Floor.Update(_layer, x, y);
     }
 
-    private void RaiseCues(Position before)
+    private void RaiseCues(Position before, int health)
     {
         var wizard = WizardPosition;
+        if (Health.Points < health)
+        {
+            Cues.Raise(SoundCue.Hurt);
+        }
+
+        if (_encounters.Spawned >= 0)
+        {
+            Cues.Raise(SoundCue.Lock);
+            Cues.Raise(SoundCue.Spawn);
+        }
+
+        if (_encounters.Cleared >= 0)
+        {
+            Cues.Raise(SoundCue.Clear);
+        }
+
+        foreach (var (what, x, y, _) in _health.Events)
+        {
+            Cues.Raise(what switch { BodyEvent.Slain => SoundCue.Slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+        }
+
+        foreach (var (end, x, y) in _shots.Ends)
+        {
+            Cues.Raise(end == ShotEnd.Steam ? SoundCue.Steam : SoundCue.Impact, x - wizard.CellX, y - wizard.CellY);
+        }
+
+        foreach (ref var chunk in _run.World.Query(Flying))
+        {
+            var shots = chunk.GetSpan<Shot>();
+            var at = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (shots[i].Age == 0)
+                {
+                    Cues.Raise(SoundCue.Spit, at[i].CellX - wizard.CellX, at[i].CellY - wizard.CellY);
+                }
+            }
+        }
+
         foreach (var reaction in _layer.Reactions)
         {
             if (MaterialCatalog.RuleFor(reaction.Active, reaction.Other) is { } rule && SoundCues.Of(rule, reaction.Other) is { } cue)
@@ -283,8 +394,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         QueueFloorLights(_renderer.Lights);
 
         var input = _run.Input;
-        var walking = _cleared == 0 && (input.MoveX != 0 || input.MoveY != 0);
-        var facing = _cleared == 0 && input.Has(InputActions.Cast) ? RoomScene.Facing(input.Aim)
+        var still = _cleared > 0 || _over > 0;
+        var walking = !still && (input.MoveX != 0 || input.MoveY != 0);
+        var facing = !still && input.Has(InputActions.Cast) ? RoomScene.Facing(input.Aim)
             : !walking ? WizardFacing.Down
             : Math.Abs((int)input.MoveY) > Math.Abs((int)input.MoveX) ? (input.MoveY > 0 ? WizardFacing.Down : WizardFacing.Up)
             : WizardFacing.Side;
@@ -294,10 +406,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
             : (int)(_ticks / IdleTicks % SpriteNames.WizardIdleFrames);
         var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
         var flip = facing == WizardFacing.Side && facingLeft;
-        _renderer.Sprites.AddWizard(_wizardSprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var grace = Health.Grace;
+        var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
+        _renderer.Sprites.AddWizard(sprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
         AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
         _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks);
+        _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
 
@@ -307,17 +422,23 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
 
+        _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
+        _hearts.Draw(target, Health);
         if (_cleared > 0)
         {
             _view.DrawCleared(target, Floor.Depth);
+        }
+        else if (_over > 0)
+        {
+            _view.DrawGameOver(target, Floor.Depth, _slain, _over >= GameOverTicks);
         }
     }
 
     /// <summary>The Reticle at the pointer and the Wand's corner, over the drawn world and the Floor's interface.</summary>
     private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
     {
-        if (_cleared == 0)
+        if (_cleared == 0 && _over == 0)
         {
             _wandView.DrawReticle(target, _ui, pointerX, pointerY);
             _hud.Draw(target, Wand);
@@ -375,11 +496,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var pixels = MemoryMarshal.Cast<Rgba32, uint>(target.Pixels);
         var marks = _renderer.Drawn;
         var hud = _view.Hud;
+        var hearts = new Box(0, 0, HealthHud.Margin + (5 * WizardHealth), HealthHud.Margin + 12);
         for (var y = 0; y < target.Height; y++)
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || hud.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }

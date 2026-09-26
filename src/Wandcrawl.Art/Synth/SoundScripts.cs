@@ -109,6 +109,61 @@ public static class SoundScripts
         {
             Reverb = new(0.12, 0.35),
         },
+        SoundCue.Hurt => new(
+            -23,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 330, 0.05), PitchEnd = 150, Glide = 0.12, Filter = FilterMode.LowPass, Cutoff = 1800, CutoffEnd = 500, Sweep = 0.15, Decay = 0.22, Drive = 0.6, Gain = 0.6 },
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 900, 0.15), Resonance = 1.1, Decay = 0.08, Gain = 0.6 },
+            new Layer { Pitch = 110, PitchEnd = 70, Glide = 0.08, Decay = 0.18, Gain = 0.4 })
+        {
+            Reverb = new(0.12, 0.35),
+        },
+        SoundCue.Slain => new(
+            -24,
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 900, 0.15), CutoffEnd = 250, Sweep = 0.2, Attack = 0.004, Decay = 0.3, Drive = 0.7, Gain = 0.8 },
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 260, 0.1), PitchEnd = 60, Glide = 0.2, Decay = 0.28, Gain = 0.45 },
+            new Layer { Osc = Osc.Crackle, Pitch = 600, Filter = FilterMode.BandPass, Cutoff = 2400, Decay = 0.35, Gain = 0.4 })
+        {
+            Reverb = new(0.15, 0.4),
+        },
+        SoundCue.Spit => new(
+            -27,
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 700, 0.15), CutoffEnd = 2200, Sweep = 0.06, Resonance = 2, Attack = 0.005, Decay = 0.12, Gain = 0.7 },
+            new Layer { Pitch = Near(r, 180, 0.1), PitchEnd = 420, Glide = 0.05, Decay = 0.1, Gain = 0.4 })
+        {
+            Reverb = new(0.1, 0.3),
+        },
+        SoundCue.Spawn => new(
+            -26,
+            new Layer { Pitch = Near(r, D5 / 2, 0.02), PitchEnd = D5, Glide = 0.8, Vibrato = 20, Attack = 0.3, Hold = 0.3, Decay = 0.4, Gain = 0.4, Unison = 3, Detune = 18 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = 1200, CutoffEnd = 5000, Sweep = 0.9, Resonance = 1.5, Attack = 0.4, Decay = 0.5, Gain = 0.3 })
+        {
+            Reverb = new(0.3, 0.6),
+        },
+        SoundCue.Lock => new(
+            -22,
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 500, 0.1), Attack = 0.003, Decay = 0.45, Drive = 0.8, Gain = 0.9 },
+            new Layer { Pitch = 73.4, PitchEnd = 55, Glide = 0.2, Decay = 0.5, Gain = 0.5 },
+            new Layer { Osc = Osc.Crackle, Pitch = 300, Filter = FilterMode.BandPass, Cutoff = 1500, Decay = 0.3, Gain = 0.4 })
+        {
+            Reverb = new(0.3, 0.7, 0.4),
+        },
+        SoundCue.Clear => new(
+            -24,
+            Bell(0, D5, 0.9, 0.35, 2, 1),
+            Bell(0.08, D5 * 4 / 3, 0.9, 0.3, 2, 1),
+            Bell(0.16, D5 * 3 / 2, 1.2, 0.3, 2, 1),
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = 400, Decay = 0.4, Gain = 0.3 })
+        {
+            Reverb = new(0.3, 0.7),
+        },
+        SoundCue.GameOver => new(
+            -22,
+            Bell(0, D5 / 4, 2.4, 0.5, 1.4, 1.5),
+            new Layer { Pitch = 73.4, PitchEnd = 49, Glide = 1.5, Attack = 0.05, Hold = 0.4, Decay = 1.6, Gain = 0.4, Unison = 2, Detune = 10 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = 300, Attack = 0.1, Decay = 1.5, Gain = 0.4 })
+        {
+            Reverb = new(0.35, 0.8),
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 

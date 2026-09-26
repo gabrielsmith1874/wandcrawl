@@ -1,0 +1,241 @@
+using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Movement;
+
+namespace Wandcrawl.Core.Enemies;
+
+/// <summary>What an enemy knows on a tick: where it and the Wizard stand, its kind, and the enemies' Rng.</summary>
+public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind Kind, Rng Rng)
+{
+    public int ToWizardX => Wizard.X - At.X;
+
+    public int ToWizardY => Wizard.Y - At.Y;
+
+    /// <summary>How far off the Wizard is, in sub-Cells.</summary>
+    public int Distance => Steering.Length(ToWizardX, ToWizardY);
+}
+
+/// <summary>What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, and the Shot it fires, if any.</summary>
+public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
+{
+    public static EnemyAct Still => default;
+}
+
+/// <summary>
+/// How an Enemy Kind fights: each tick it reads its <see cref="EnemySense"/>, moves its <see cref="Enemy"/>
+/// through its own phases (from <see cref="Start"/>) and says what it does. A brain holds only the numbers
+/// it fights by; everything that changes lives on the Enemy, so the State Hash covers it.
+/// </summary>
+public abstract class EnemyBrain
+{
+    /// <summary>The first phase after the spawn Telegraph.</summary>
+    public const byte Start = 1;
+
+    private const int Sub = Position.SubCells;
+
+    // Ticks blocked before an enemy steps aside, and how long it steps aside.
+    private const int StuckTicks = 12;
+    private const int DetourTicks = 30;
+
+    /// <summary>The Cooldown an enemy starts with once spawned.</summary>
+    public virtual (int Least, int Most) Opening => (30, 90);
+
+    public abstract EnemyAct Think(ref Enemy self, in EnemySense sense);
+
+    /// <summary>How far through its attack's Telegraph <paramref name="self"/> is, out of 256; -1 when it is not winding up.</summary>
+    public virtual int Telegraph(in Enemy self) => -1;
+
+    /// <summary>Whether <paramref name="self"/> is rushing along its aim.</summary>
+    public virtual bool Rushing(in Enemy self) => false;
+
+    /// <summary>A step of <paramref name="speed"/> along (dx, dy); blocked a while, a step aside, round the wall in the way.</summary>
+    protected static EnemyAct Walk(ref Enemy self, in EnemySense sense, long dx, long dy, int speed)
+    {
+        if (self.Stuck >= StuckTicks && self.Detour == 0)
+        {
+            self.Detour = DetourTicks;
+            self.Side = sense.Rng.NextBool() ? 1 : -1;
+        }
+
+        if (self.Detour > 0)
+        {
+            self.Detour--;
+
+            // Mostly sideways, a little on: along the wall rather than into it.
+            (dx, dy) = ((dx / 3) - (dy * self.Side), (dy / 3) + (dx * self.Side));
+        }
+
+        var (x, y) = Steering.Toward(dx, dy, speed);
+        return new(x, y);
+    }
+
+    /// <summary>
+    /// A step of <paramref name="speed"/> that keeps the Wizard between <paramref name="near"/> and
+    /// <paramref name="far"/> Cells away: closing in, backing off, or circling it between.
+    /// </summary>
+    protected static EnemyAct Keep(ref Enemy self, in EnemySense sense, int near, int far, int speed)
+    {
+        var (dx, dy) = ((long)sense.ToWizardX, (long)sense.ToWizardY);
+        var distance = sense.Distance;
+        if (distance > far * Sub)
+        {
+            return Walk(ref self, sense, dx, dy, speed);
+        }
+
+        if (distance < near * Sub)
+        {
+            return Walk(ref self, sense, -dx, -dy, speed);
+        }
+
+        if (self.Side == 0 || sense.Rng.NextInt(120) == 0)
+        {
+            self.Side = sense.Rng.NextBool() ? 1 : -1;
+        }
+
+        return Walk(ref self, sense, -dy * self.Side, dx * self.Side, speed * 2 / 3);
+    }
+}
+
+/// <summary>Walks straight at the Wizard.</summary>
+public sealed class ChaseBrain : EnemyBrain
+{
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense) =>
+        Walk(ref self, sense, sense.ToWizardX, sense.ToWizardY, sense.Kind.Speed);
+}
+
+/// <summary>
+/// Circles the Wizard at <see cref="Near"/> to <see cref="Far"/> Cells, then crouches for
+/// <see cref="Windup"/> ticks (its Telegraph: it tracks the Wizard until the last <see cref="Lock"/>
+/// ticks, then holds its line), dashes along that line at <see cref="DashSpeed"/> for up to
+/// <see cref="DashTicks"/> ticks or until a wall stops it, and rests <see cref="RestTicks"/>.
+/// </summary>
+public sealed class DashBrain : EnemyBrain
+{
+    public const byte Stalk = Start;
+    public const byte Crouch = 2;
+    public const byte Dash = 3;
+    public const byte Rest = 4;
+
+    public int Near { get; init; } = 50;
+
+    public int Far { get; init; } = 90;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to crouch.</summary>
+    public int Reach { get; init; } = 130;
+
+    public int Windup { get; init; } = 40;
+
+    public int Lock { get; init; } = 14;
+
+    public int DashSpeed { get; init; } = Position.SubCells * 9 / 4;
+
+    public int DashTicks { get; init; } = 28;
+
+    public int RestTicks { get; init; } = 50;
+
+    public (int Least, int Most) Between { get; init; } = (60, 130);
+
+    public override int Telegraph(in Enemy self) => self.Phase == Crouch ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override bool Rushing(in Enemy self) => self.Phase == Dash;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        switch (self.Phase)
+        {
+            case Crouch:
+                if (self.Timer > Lock)
+                {
+                    (self.AimX, self.AimY) = Steering.Toward((long)sense.ToWizardX * 64, (long)sense.ToWizardY * 64, DashSpeed);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Timer) = (Dash, DashTicks);
+                }
+
+                return EnemyAct.Still;
+            case Dash:
+                if (--self.Timer <= 0 || self.Stuck > 0)
+                {
+                    (self.Phase, self.Timer) = (Rest, RestTicks);
+                    return EnemyAct.Still;
+                }
+
+                return new(self.AimX, self.AimY);
+            case Rest:
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Cooldown) = (Stalk, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+                }
+
+                return EnemyAct.Still;
+            default:
+                if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+                {
+                    (self.Phase, self.Timer, self.Stuck) = (Crouch, Windup, 0);
+                    return EnemyAct.Still;
+                }
+
+                return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+        }
+    }
+}
+
+/// <summary>
+/// Keeps <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard, and when it may, swells for
+/// <see cref="Windup"/> ticks (its Telegraph: it tracks the Wizard until the last <see cref="Lock"/>
+/// ticks, then holds its aim), then fires a Shot along that aim.
+/// </summary>
+public sealed class KeepBrain : EnemyBrain
+{
+    public const byte Wander = Start;
+    public const byte Swell = 2;
+
+    public int Near { get; init; } = 70;
+
+    public int Far { get; init; } = 140;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to fire.</summary>
+    public int Reach { get; init; } = 220;
+
+    public int Windup { get; init; } = 34;
+
+    public int Lock { get; init; } = 8;
+
+    public (int Least, int Most) Between { get; init; } = (80, 150);
+
+    /// <summary>How fast its Shots fly, in sub-Cells per tick.</summary>
+    public int ShotSpeed { get; init; } = Position.SubCells * 5 / 4;
+
+    public int ShotDamage { get; init; } = 1;
+
+    public override int Telegraph(in Enemy self) => self.Phase == Swell ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Phase == Swell)
+        {
+            if (self.Timer > Lock)
+            {
+                (self.AimX, self.AimY) = Steering.Toward((long)sense.ToWizardX * 64, (long)sense.ToWizardY * 64, ShotSpeed);
+            }
+
+            if (--self.Timer > 0)
+            {
+                return EnemyAct.Still;
+            }
+
+            (self.Phase, self.Cooldown) = (Wander, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+            return new(0, 0, new Shot(self.AimX, self.AimY, ShotDamage));
+        }
+
+        if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+        {
+            (self.Phase, self.Timer) = (Swell, Windup);
+            return EnemyAct.Still;
+        }
+
+        return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+    }
+}
