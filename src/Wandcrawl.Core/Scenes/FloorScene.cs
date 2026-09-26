@@ -45,6 +45,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Cells the Wizard goes into a Room while the camera settles inside it.</summary>
     public const int Settle = 48;
 
+    /// <summary>Ticks of Hitstop when an enemy is slain, and when a blow knocks the Wizard.</summary>
+    public const int KillHitstop = 3;
+
+    public const int HurtHitstop = 6;
+
+    /// <summary>Ticks of slow motion when a Room is cleared, the Time Scale climbing back to full from <see cref="ClearSlowPercent"/>.</summary>
+    public const int ClearSlowTicks = 30;
+
+    public const int ClearSlowPercent = 30;
+
     private const int WalkTicks = 7;
     private const int IdleTicks = 36;
     private const int FootstepTicks = 14;
@@ -76,6 +86,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly WandSystem _wand;
     private readonly ProjectileSystem _projectiles;
     private readonly WandView _wandView;
+    private readonly FeelView _feel;
     private readonly WandHud _hud;
     private readonly UiArt _ui;
     private readonly LooseSpellSystem _loose;
@@ -91,6 +102,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _cleared;
     private int _over;
     private int _slain;
+    private int _hitstop;
+    private int _slow;
 
     // Presentation only: whether the last tick moved the world, and the last Tick Input, for a render without a pointer.
     private bool _advanced;
@@ -150,6 +163,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
         _wandView = new WandView(atlas, content.Spells);
+        _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
@@ -160,6 +174,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     public SoundCues Cues { get; } = new();
 
     public MusicMood Mood => new(Fighting ? 1 : 0, !_advanced);
+
+    public TimeScale TimeScale => _slow > 0
+        ? new(ClearSlowPercent + ((TimeScale.FullPercent - ClearSlowPercent) * (ClearSlowTicks - _slow) / ClearSlowTicks))
+        : TimeScale.Normal;
 
     public Camera View { get; private set; }
 
@@ -217,12 +235,22 @@ public sealed class FloorScene : IPlayScene, IDisposable
             _over = Math.Min(_over + 1, GameOverTicks);
             RestartRequested = _over >= GameOverTicks && (input.Has(InputActions.Confirm) || input.Has(InputActions.PointerPressed));
             _ticks++;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
         if (_cleared == 0 && Edit(input))
         {
             _advanced = false;
+            _feel.Step(_ticks, input, false);
+            return;
+        }
+
+        // A Hitstop holds the world as the editing screen does, but keeps drawing between ticks, so the view does not snap.
+        if (_hitstop > 0)
+        {
+            _hitstop--;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
@@ -236,6 +264,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
 
             _ticks++;
+            _feel.Step(_ticks, input, false);
             return;
         }
 
@@ -249,7 +278,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _advanced = true;
         _wandView.Record(_projectiles.Impacts, _ticks);
         _enemyView.Record(_health.Events, _shots.Ends, _ticks);
-        _slain += _health.Events.Count(e => e.What == BodyEvent.Slain);
+        var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
+        _slain += slain;
+        var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
+        _hitstop = knocked ? HurtHitstop : slain > 0 ? KillHitstop : 0;
+        _slow = _encounters.Cleared >= 0 ? ClearSlowTicks : Math.Max(0, _slow - 1);
+        Feel(input, health);
         RaiseCues(before, health);
         if (Health.Dead)
         {
@@ -289,6 +323,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         hasher.Add(_cleared);
         hasher.Add(_over);
         hasher.Add(_slain);
+        hasher.Add(_hitstop);
+        hasher.Add(_slow);
         Floor.AddTo(hasher);
         _encounters.AddTo(hasher);
         _run.HashState(hasher);
@@ -302,7 +338,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} slow={_slow} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
@@ -384,6 +420,30 @@ public sealed class FloorScene : IPlayScene, IDisposable
         return open || _editor.IsOpen;
     }
 
+    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, the enemies slain and a hurt.</summary>
+    private void Feel(in TickInput input, int health)
+    {
+        _feel.Step(_ticks, input, true);
+        if (_wand.LastCast is { Projectiles: [var first, ..] })
+        {
+            _feel.Cast(input.Aim, _wandView.Glow(first.Spell, first.Stats.Trail));
+        }
+
+        _feel.Hit(_projectiles.Impacts);
+        foreach (var (what, _, _, _) in _health.Events)
+        {
+            if (what == BodyEvent.Slain)
+            {
+                _feel.Slain();
+            }
+        }
+
+        if (Health.Points < health)
+        {
+            _feel.Hurt();
+        }
+    }
+
     private void RaiseCues(Position before, int health)
     {
         var wizard = WizardPosition;
@@ -460,7 +520,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         var now = WizardPosition;
         var wizard = _motion.At(_wizard, now, blend);
-        var camera = CameraOn(wizard, target.Width, target.Height);
+        var leaned = _feel.Lean(CameraOn(wizard, target.Width, target.Height), blend);
+        var camera = _feel.Shaken(leaned, blend, Settings.ShakePercent);
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
@@ -482,12 +543,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var flip = facing == WizardFacing.Side && facingLeft;
         var grace = Health.Grace;
         var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
-        _renderer.Sprites.AddWizard(sprites[((int)facing * frames) + frame], wizard.CellX, wizard.CellY, flip, _marker, wizard.CellY - 2);
+        var (rx, ry) = _feel.Recoil();
+        _renderer.Sprites.AddWizard(sprites[((int)facing * frames) + frame], wizard.CellX + rx, wizard.CellY + ry, flip, _marker, wizard.CellY - 2);
         var focus = WandSystem.Focus(wizard, facingLeft);
-        AimOrigin = (camera.ScreenX(focus.CellX), camera.ScreenY(focus.CellY - Projectile.Height));
-        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks);
+        AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
+        _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
+        _wandView.Queue(_renderer, _run.World, _motion, blend, _ticks, Settings.Flashes);
         _looseView.Queue(_renderer, _run.World, _ticks);
-        _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard);
+        _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
         _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
 
@@ -499,6 +562,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
+        _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, camera.ScreenX(focus.CellX + rx), camera.ScreenY(focus.CellY - Projectile.Height + ry), Settings.Flashes);
         _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY);
         _hearts.Draw(target, Health);
         if (_cleared > 0)
@@ -522,6 +586,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (!_editor.IsOpen)
         {
             _wandView.DrawReticle(target, _ui, pointerX, pointerY);
+            _feel.DrawReticle(target, pointerX, pointerY, Wand);
             _hud.Draw(target, Wand);
         }
 

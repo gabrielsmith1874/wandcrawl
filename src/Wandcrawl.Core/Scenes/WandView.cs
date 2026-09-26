@@ -60,8 +60,11 @@ internal sealed class WandView
         }
     }
 
-    /// <summary>Queues the Projectiles, the Training Dummies and the hits' light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>.</summary>
-    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend, long tick)
+    /// <summary>The glow of a Projectile of <paramref name="spell"/>, a fire trail's when it leaves one.</summary>
+    public Rgba32 Glow(SpellId spell, Materials.MaterialId trail) => trail == Materials.MaterialId.None ? _glows[spell.Index] : LightColors.Fire;
+
+    /// <summary>Queues the Projectiles, the Training Dummies and, with <paramref name="flashes"/>, the hits' light for a frame <paramref name="blend"/> of the way to tick <paramref name="tick"/>.</summary>
+    public void Queue(WorldRenderer renderer, World world, Motion motion, int blend, long tick, bool flashes = true)
     {
         var (sprites, lights) = (renderer.Sprites, renderer.Lights);
         foreach (ref var chunk in world.Query(Flying))
@@ -78,8 +81,7 @@ internal sealed class WandView
                     sprites.Add(look[SpriteNames.Direction(p.Vx, p.Vy)], x, y, SpriteLayer.Standing, lift: Projectile.Height);
                 }
 
-                var glow = p.Stats.Trail == Materials.MaterialId.None ? _glows[p.Spell.Index] : LightColors.Fire;
-                lights.Add(x, y - Projectile.Height, GlowRadius, glow, 190);
+                lights.Add(x, y - Projectile.Height, GlowRadius, Glow(p.Spell, p.Stats.Trail), 190);
             }
         }
 
@@ -93,7 +95,7 @@ internal sealed class WandView
             }
         }
 
-        foreach (var (impact, at) in _recent)
+        foreach (var (impact, at) in flashes ? _recent : [])
         {
             var age = (tick - at) * Motion.Full / FlashTicks;
             var strength = LightFlash.Strength(age, Motion.Full, impact.Kind == ImpactKind.Bounce ? 120 : 240);
