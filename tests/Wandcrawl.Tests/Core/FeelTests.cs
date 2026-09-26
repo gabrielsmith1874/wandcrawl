@@ -47,7 +47,7 @@ public class FeelTests
     }
 
     [Fact]
-    public void Clearing_a_room_slows_time_then_it_climbs_back_to_full_speed()
+    public void Clearing_a_room_slows_time_after_its_hitstop_then_it_climbs_back_to_full_speed()
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base));
         var scene = (FloorScene)host.Scene;
@@ -58,10 +58,12 @@ public class FeelTests
         }
 
         host.Step();
+        Assert.Equal(TimeScale.FullPercent, scene.TimeScale.Percent);
+        host.Run(FloorScene.KillHitstop);
         Assert.Equal(FloorScene.ClearSlowPercent, scene.TimeScale.Percent);
 
         var last = scene.TimeScale.Percent;
-        for (var i = 0; i < FloorScene.KillHitstop + FloorScene.ClearSlowTicks; i++)
+        for (var i = 0; i < FloorScene.ClearSlowTicks; i++)
         {
             host.Step();
             Assert.True(scene.TimeScale.Percent >= last, $"The Time Scale fell back to {scene.TimeScale.Percent}%.");
