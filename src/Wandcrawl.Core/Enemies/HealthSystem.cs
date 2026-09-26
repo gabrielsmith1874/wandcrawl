@@ -1,0 +1,146 @@
+using Arch.Core;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Simulation;
+
+namespace Wandcrawl.Core.Enemies;
+
+/// <summary>What happened to a body on the last tick, where, in Cells, and to which Enemy Kind (none for the Wizard).</summary>
+public enum BodyEvent : byte
+{
+    Ignited,
+    Quenched,
+    Slain,
+}
+
+/// <summary>
+/// Tends every body with Health, the Wizard first, then the enemies in Entity order: counts down its
+/// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
+/// sets it Burning; Burning hurts it now and then and sets alight whatever burns underfoot, until it
+/// burns out or water puts it out. An enemy with no Health left is slain and taken out of the world.
+/// </summary>
+public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
+{
+    /// <summary>Ticks the Wizard burns, and every how many it is hurt meanwhile; a whole number of the one in the other.</summary>
+    public const int WizardBurnTicks = 70;
+
+    public const int WizardBurnEvery = 35;
+
+    /// <summary>Ticks an enemy burns, every how many it is hurt meanwhile, and by how much.</summary>
+    public const int EnemyBurnTicks = 140;
+
+    public const int EnemyBurnEvery = 20;
+
+    public const int EnemyBurnDamage = 2;
+
+    // A Burning body sets alight what burns under it every this many ticks.
+    private const int SpreadEvery = 6;
+
+    private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
+
+    private readonly List<Entity> _slain = [];
+    private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
+
+    /// <summary>What happened to bodies on the last tick. Output for sound and sight, never read back.</summary>
+    public IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> Events => _events;
+
+    public void Update(Run run)
+    {
+        var world = run.World;
+        _events.Clear();
+        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 1, EnemySystem.WizardGrace);
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var healths = chunk.GetSpan<Health>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (!enemies[i].Active)
+                {
+                    continue;
+                }
+
+                var kind = enemies[i].Kind;
+                Tend(ref healths[i], ref positions[i], run.Content.Enemies[kind].Radius, kind, EnemyBurnTicks, EnemyBurnEvery, EnemyBurnDamage, 0);
+                if (healths[i].Dead)
+                {
+                    _slain.Add(chunk.Entities[i]);
+                    _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                }
+            }
+        }
+
+        foreach (var entity in _slain)
+        {
+            world.Destroy(entity);
+        }
+
+        _slain.Clear();
+    }
+
+    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace)
+    {
+        if (health.Dead)
+        {
+            return;
+        }
+
+        health.Grace = Math.Max(0, health.Grace - 1);
+        health.Flash = Math.Max(0, health.Flash - 1);
+        if (health.KnockX != 0 || health.KnockY != 0)
+        {
+            at = Body.Walk(layer, at, health.KnockX, health.KnockY, radius);
+
+            // Knockback dies away by a quarter a tick, and stops once under a sixteenth of a Cell.
+            (health.KnockX, health.KnockY) = (health.KnockX * 3 / 4, health.KnockY * 3 / 4);
+            if (Math.Abs(health.KnockX) + Math.Abs(health.KnockY) < Position.SubCells / 16)
+            {
+                (health.KnockX, health.KnockY) = (0, 0);
+            }
+        }
+
+        var (x, y) = (at.CellX, at.CellY);
+        var underfoot = layer.TryGetCell(x, y, out var cell) ? cell.Material : MaterialId.None;
+        if (underfoot is MaterialId.Water or MaterialId.ChargedWater)
+        {
+            if (health.Burning > 0)
+            {
+                health.Burning = 0;
+                _events.Add((BodyEvent.Quenched, x, y, kind));
+            }
+
+            return;
+        }
+
+        if (underfoot == MaterialId.Fire)
+        {
+            if (health.Burning == 0)
+            {
+                _events.Add((BodyEvent.Ignited, x, y, kind));
+                health.Burning = burnTicks;
+            }
+            else if (health.Burning < burnTicks - burnEvery)
+            {
+                // Kept alight by whole steps, so it is still hurt every burnEvery ticks.
+                health.Burning += burnEvery;
+            }
+        }
+
+        if (health.Burning == 0)
+        {
+            return;
+        }
+
+        if (--health.Burning % burnEvery == 0)
+        {
+            health.Hurt(burnDamage, grace);
+        }
+
+        if (health.Burning % SpreadEvery == 0 && underfoot != MaterialId.Fire && MaterialCatalog.Get(underfoot).BurnTicks > 0)
+        {
+            layer.Place(x, y, MaterialId.Fire);
+        }
+    }
+}

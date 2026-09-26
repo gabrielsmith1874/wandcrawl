@@ -1,15 +1,17 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using Arch.Core;
 using Wandcrawl.Art.Bake;
 using Wandcrawl.Art.Output;
-using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Tools;
 
@@ -38,6 +40,10 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     public const double FramesPerTick = 144.0 / SimulationHost.TicksPerSecond;
 
     public const double RenderBudgetMs = 2.5;
+
+    private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
+    private static readonly QueryDescription Projectiles = new QueryDescription().WithAll<Projectile>();
+    private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot>();
 
     private static readonly string[] Scenes = [StressScene.Name, StressScene.HeavyName, RoomScene.Name, FloorScene.Name];
     private static readonly string[] LightingNames = ["high", "low", "off"];
@@ -121,22 +127,21 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
         return RunPlay(log, play, play.Layer, () => play.Lights, Square);
     }
 
-    /// <summary>Times the Floor as the shell plays it, the Wizard walking from the start Room to the exit stairs, Floor after Floor.</summary>
+    /// <summary>Times the Floor as the shell plays it, the Wizard fighting its way from the start Room to the exit stairs, Floor after Floor.</summary>
     private int RunFloor(TextWriter log)
     {
         var play = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } };
-        FloorRoute? route = null;
-        var depth = 0;
-        return RunPlay(log, play, play.Layer, () => play.Lights, _ =>
+        var pilot = new FloorPilot();
+        var (enemies, projectiles, shots) = (0, 0, 0);
+        var result = RunPlay(log, play, play.Layer, () => play.Lights, _ =>
         {
-            if (play.Floor.Depth != depth)
-            {
-                depth = play.Floor.Depth;
-                route = FloorRoute.Between(play.Floor.Plan, play.Floor.Plan.Start, play.Floor.Plan.Exit);
-            }
-
-            return route!.Next(play.WizardPosition);
+            enemies = Math.Max(enemies, play.World.CountEntities(Enemies));
+            projectiles = Math.Max(projectiles, play.World.CountEntities(Projectiles));
+            shots = Math.Max(shots, play.World.CountEntities(Shots));
+            return pilot.Next(play.Floor, play.World, play.WizardPosition);
         });
+        log.WriteLine($"most at once: {enemies} enemies, {projectiles} Projectiles, {shots} Shots; reached Floor {play.Floor.Depth}, {play.Slain} slain{(play.Over ? ", Game Over" : "")}");
+        return result;
     }
 
     /// <summary>The Wizard walking a square, <see cref="SideTicks"/> a side, <paramref name="tick"/> ticks in, and casting all the while, the Aim sweeping round.</summary>

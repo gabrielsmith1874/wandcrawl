@@ -20,6 +20,27 @@ public enum SoundCue : byte
     Impact,
     SpellFound,
     Refused,
+
+    /// <summary>The Wizard is hit.</summary>
+    Hurt,
+
+    /// <summary>An enemy is slain.</summary>
+    Slain,
+
+    /// <summary>A spitter fires its Shot.</summary>
+    Spit,
+
+    /// <summary>A Room's enemies begin to spawn.</summary>
+    Spawn,
+
+    /// <summary>A guarded Room's Doors lock.</summary>
+    Lock,
+
+    /// <summary>A Room is cleared and its Doors open.</summary>
+    Clear,
+
+    /// <summary>The Wizard dies and the run ends.</summary>
+    GameOver,
 }
 
 /// <summary>

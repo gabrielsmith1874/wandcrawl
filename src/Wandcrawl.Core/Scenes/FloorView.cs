@@ -8,7 +8,8 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The Floor's interface, drawn over the world: the minimap in the top right corner, one pixel to every
 /// <see cref="Scale"/> Cells, showing the Rooms discovered so far, the Passages leading from them, the
-/// Room the Wizard is in, the exit once found and where the Wizard stands; and the Floor Cleared screen.
+/// Room the Wizard is in, the exit once found and where the Wizard stands; the Floor Cleared screen;
+/// and the Game Over screen.
 /// </summary>
 internal sealed class FloorView
 {
@@ -93,6 +94,24 @@ internal sealed class FloorView
         UiDraw.Text(target, line, middle - (TinyFont.Width(line, 3) / 2), top - 14, UiDraw.Gold, 3);
         line = UiDraw.Format(text, $"DOWN TO FLOOR {depth + 1}");
         UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
+    }
+
+    /// <summary>The Game Over screen: how far the run got, and once <paramref name="ready"/>, how to try again.</summary>
+    public void DrawGameOver(Framebuffer target, int depth, int slain, bool ready)
+    {
+        UiDraw.Dim(target, 3);
+        Span<char> text = stackalloc char[32];
+        var middle = target.Width / 2;
+        var top = target.Height / 3;
+        const string Title = "GAME OVER";
+        const string Again = "CLICK OR PRESS ENTER TO TRY AGAIN";
+        UiDraw.Text(target, Title, middle - (TinyFont.Width(Title, 3) / 2), top - 14, UiDraw.Danger, 3);
+        var line = UiDraw.Format(text, $"FLOOR {depth}   {slain} SLAIN");
+        UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
+        if (ready)
+        {
+            UiDraw.Text(target, Again, middle - (TinyFont.Width(Again) / 2), top + 24, UiDraw.Faint);
+        }
     }
 
     private static Box Scaled(Box box, int ox, int oy) =>

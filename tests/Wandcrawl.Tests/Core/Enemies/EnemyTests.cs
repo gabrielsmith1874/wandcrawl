@@ -1,0 +1,281 @@
+using Arch.Core;
+using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Enemies;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Rendering;
+using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
+using Wandcrawl.Tests.Core.Materials;
+
+namespace Wandcrawl.Tests.Core.Enemies;
+
+/// <summary>A flagstone yard walled in masonry from x = 60 east, the Wizard standing at the origin, and enemies fighting it there.</summary>
+internal sealed class Arena : IDisposable
+{
+    public const int WallX = 60;
+
+    public Arena(Func<int, int, Cell?>? cellAt = null)
+    {
+        Layer = Layers.Create((x, y) => x >= WallX ? Cell.Bare(MaterialId.Masonry, 90) : cellAt?.Invoke(x, y) ?? Cell.Bare(MaterialId.Flagstone, 50));
+        Run = new Run(1, Content.Base);
+        Run.Register<Position>();
+        Run.Register<Wizard>();
+        Run.Register<Health>();
+        Run.Register<Enemy>();
+        Run.Register<Shot>();
+        Run.Register<Projectile>();
+        TheWizard = World.Create(Position.FromCells(0, 0), default(Wizard), new Health(10, 10));
+        Run.Add(new WizardSystem(TheWizard, Layer));
+        Run.Add(new ProjectileSystem(Layer));
+        Run.Add(new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains")));
+        Shots = new ShotSystem(TheWizard, Layer);
+        Bodies = new HealthSystem(TheWizard, Layer);
+        Run.Add(Shots);
+        Run.Add(Bodies);
+    }
+
+    public MaterialLayer Layer { get; }
+
+    public Run Run { get; }
+
+    public World World => Run.World;
+
+    public Entity TheWizard { get; }
+
+    public ShotSystem Shots { get; }
+
+    public HealthSystem Bodies { get; }
+
+    public ref Health WizardHealth => ref World.Get<Health>(TheWizard);
+
+    public static EnemyKindId Kind(string key) => Content.Base.Enemies.HandleOf(NamespacedId.Of(key));
+
+    /// <summary>An enemy of <paramref name="key"/> past its spawn Telegraph, or still spawning.</summary>
+    public Entity Spawn(string key, int x, int y, bool spawning = false)
+    {
+        var kind = Content.Base.Enemies[Kind(key)];
+        var enemy = new Enemy(Kind(key), 0) { Phase = spawning ? Enemy.Spawning : EnemyBrain.Start, Timer = spawning ? 60 : 0, Cooldown = 20 };
+        return World.Create(Position.FromCells(x, y), new Health(kind.Health, kind.Health), enemy);
+    }
+
+    public void Step(int ticks = 1, TickInput input = default)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            Run.Step(Run.Tick + 1, input);
+            Layer.Step();
+        }
+    }
+
+    public void Dispose()
+    {
+        Run.Dispose();
+        Layer.Dispose();
+    }
+}
+
+public class EnemyTests
+{
+    [Fact]
+    public void Every_base_enemy_kind_is_drawn_with_a_named_enemy_sprite() =>
+        Assert.All(Content.Base.Enemies.All, kind => Assert.Contains(kind.Sprite, SpriteNames.Enemies));
+
+    [Fact]
+    public void A_hit_lands_once_until_grace_runs_out_and_health_never_falls_below_zero()
+    {
+        var health = new Health(3, 10);
+
+        Assert.True(health.Hurt(2, 5, 100, 0));
+        Assert.False(health.Hurt(2, 5));
+        health.Grace = 0;
+        Assert.True(health.Hurt(5, 5));
+
+        Assert.Equal((0, true, 100), (health.Points, health.Dead, health.KnockX));
+        Assert.False(health.Hurt(1, 0));
+    }
+
+    [Fact]
+    public void A_chaser_walks_to_the_wizard_and_its_touch_hurts_once_per_grace_and_knocks_it_away()
+    {
+        using var arena = new Arena();
+        arena.Spawn(EnemyKind.Chaser, 40, 0);
+        var ticks = 0;
+        while (arena.WizardHealth.Points == 10)
+        {
+            Assert.True(++ticks < 300, "The chaser never reached the Wizard.");
+            arena.Step();
+        }
+
+        Assert.Equal(9, arena.WizardHealth.Points);
+        Assert.True(arena.WizardHealth.KnockX < 0, "The touch knocks the Wizard away from the chaser.");
+        arena.Step(EnemySystem.WizardGrace - 2);
+        Assert.Equal(9, arena.WizardHealth.Points);
+    }
+
+    [Fact]
+    public void A_projectile_hurts_and_knocks_an_enemy_but_flies_past_one_still_spawning()
+    {
+        using var arena = new Arena();
+        var spawning = arena.Spawn(EnemyKind.Chaser, 20, -30, spawning: true);
+        var standing = arena.Spawn(EnemyKind.Chaser, 40, 30);
+        var bolt = Content.Base.Spells[Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt))];
+        var shot = new CastProjectile(Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt)), bolt.Projectile, 0, null);
+        ProjectileSystem.Launch(arena.World, Position.FromCells(0, -30), 1024, shot);
+        ProjectileSystem.Launch(arena.World, Position.FromCells(0, 30), 1024, shot);
+
+        for (var i = 0; i < 20 && arena.World.Get<Health>(standing).Points == 18; i++)
+        {
+            arena.Step();
+        }
+
+        var hit = arena.World.Get<Health>(standing);
+        Assert.Equal(18 - bolt.Projectile.Damage, hit.Points);
+        Assert.True(hit.KnockX > 0 && hit.Flash > 0, "The bolt knocks the chaser along its way, and it flashes.");
+        arena.Step(10);
+        Assert.Equal(18, arena.World.Get<Health>(spawning).Points);
+    }
+
+    [Fact]
+    public void Fire_sets_an_enemy_burning_and_water_puts_it_out()
+    {
+        using var arena = new Arena((x, y) => x < -20 ? Cell.Bare(MaterialId.Water, 50) : null);
+        var enemy = arena.Spawn(EnemyKind.Spitter, 10, 30);
+        for (var d = -2; d <= 2; d++)
+        {
+            arena.Layer.Place(10 + d, 30, MaterialId.Fire);
+            arena.Layer.Place(10, 30 + d, MaterialId.Fire);
+        }
+
+        arena.Step();
+        Assert.True(arena.World.Get<Health>(enemy).Burning > 0);
+        Assert.Contains(arena.Bodies.Events, e => e.What == BodyEvent.Ignited);
+        arena.Step(HealthSystem.EnemyBurnEvery * 2);
+        Assert.True(arena.World.Get<Health>(enemy).Points <= 14 - (2 * HealthSystem.EnemyBurnDamage));
+
+        arena.World.Get<Position>(enemy) = Position.FromCells(-40, 30);
+        arena.Step();
+        Assert.Equal(0, arena.World.Get<Health>(enemy).Burning);
+    }
+
+    [Fact]
+    public void A_burning_enemy_sets_the_oil_under_it_alight()
+    {
+        using var arena = new Arena((x, y) => y > 20 ? Cell.Bare(MaterialId.Oil, 50) : null);
+        var enemy = arena.Spawn(EnemyKind.Chaser, 20, 40);
+        ref var health = ref arena.World.Get<Health>(enemy);
+        health.Burning = HealthSystem.EnemyBurnTicks;
+
+        var lit = false;
+        for (var i = 0; i < 20 && !lit; i++)
+        {
+            arena.Step();
+            var at = arena.World.Get<Position>(enemy);
+            lit = Enumerable.Range(-6, 13).Any(d => arena.Layer.At(at.CellX + d, at.CellY).Material == MaterialId.Fire || arena.Layer.At(at.CellX, at.CellY + d).Material == MaterialId.Fire);
+        }
+
+        Assert.True(lit, "Oil under a burning enemy catches.");
+    }
+
+    [Fact]
+    public void An_enemy_with_no_health_left_is_slain_and_leaves_the_world()
+    {
+        using var arena = new Arena();
+        var enemy = arena.Spawn(EnemyKind.Runner, 40, 40);
+        arena.World.Get<Health>(enemy).Points = 0;
+
+        arena.Step();
+
+        Assert.False(arena.World.IsAlive(enemy));
+        Assert.Contains(arena.Bodies.Events, e => e.What == BodyEvent.Slain && e.Kind == Arena.Kind(EnemyKind.Runner));
+    }
+
+    [Fact]
+    public void A_runner_crouches_still_through_its_telegraph_then_dashes_along_the_line_it_held()
+    {
+        using var arena = new Arena();
+        var runner = arena.Spawn(EnemyKind.Runner, 0, 45);
+        var brain = (DashBrain)Content.Base.Enemies[Arena.Kind(EnemyKind.Runner)].Brain;
+        var crouched = 0;
+        var before = arena.World.Get<Position>(runner);
+        while (arena.World.Get<Enemy>(runner).Phase != DashBrain.Dash)
+        {
+            Assert.True(arena.Run.Tick < 400, "The runner never dashed.");
+            var enemy = arena.World.Get<Enemy>(runner);
+            if (enemy.Phase == DashBrain.Crouch)
+            {
+                crouched++;
+                Assert.True(brain.Telegraph(enemy) >= 0);
+                Assert.Equal(before, arena.World.Get<Position>(runner));
+            }
+
+            before = arena.World.Get<Position>(runner);
+            arena.Step();
+        }
+
+        Assert.Equal(brain.Windup, crouched);
+        var aim = arena.World.Get<Enemy>(runner);
+        var from = arena.World.Get<Position>(runner);
+        arena.Step(4);
+        var to = arena.World.Get<Position>(runner);
+        Assert.True(((long)(to.X - from.X) * aim.AimX) + ((long)(to.Y - from.Y) * aim.AimY) > 0, "It dashes along the line it held.");
+        Assert.True(Math.Abs(to.Y - from.Y) + Math.Abs(to.X - from.X) > 3 * Content.Base.Enemies[Arena.Kind(EnemyKind.Runner)].Speed * 4);
+    }
+
+    [Fact]
+    public void A_spitter_swells_before_it_fires_a_shot_that_hurts_the_wizard()
+    {
+        using var arena = new Arena();
+        var spitter = arena.Spawn(EnemyKind.Spitter, 50, 50);
+        var swelled = 0;
+        while (arena.World.CountEntities(new QueryDescription().WithAll<Shot>()) == 0)
+        {
+            Assert.True(arena.Run.Tick < 400, "The spitter never fired.");
+            swelled += arena.World.Get<Enemy>(spitter).Phase == KeepBrain.Swell ? 1 : 0;
+            arena.Step();
+        }
+
+        Assert.Equal(((KeepBrain)Content.Base.Enemies[Arena.Kind(EnemyKind.Spitter)].Brain).Windup, swelled);
+        for (var i = 0; i < 200 && arena.WizardHealth.Points == 10; i++)
+        {
+            arena.Step();
+        }
+
+        Assert.Equal(9, arena.WizardHealth.Points);
+        Assert.Contains(arena.Shots.Ends, e => e.End == ShotEnd.Wizard);
+    }
+
+    [Fact]
+    public void Steam_dissolves_a_shot_and_a_wall_stops_one()
+    {
+        using var arena = new Arena((x, y) => y == -20 && x == 20 ? Cell.Bare(MaterialId.Steam, 50) : null);
+        arena.World.Create(Position.FromCells(0, -20), new Shot(Position.SubCells, 0, 1));
+        arena.World.Create(Position.FromCells(40, 20), new Shot(Position.SubCells, 0, 1));
+        var ends = new List<(ShotEnd End, int X, int Y)>();
+
+        for (var i = 0; i < 40; i++)
+        {
+            arena.Layer.Place(20, -20, MaterialId.Steam);
+            arena.Step();
+            ends.AddRange(arena.Shots.Ends);
+        }
+
+        Assert.Equal([(ShotEnd.Wall, Arena.WallX, 20), (ShotEnd.Steam, 20, -20)], ends.OrderBy(e => e.End));
+        Assert.Equal(10, arena.WizardHealth.Points);
+    }
+
+    [Fact]
+    public void A_shot_passes_the_wizard_in_grace()
+    {
+        using var arena = new Arena();
+        arena.WizardHealth.Grace = 100;
+        arena.World.Create(Position.FromCells(-20, 0), new Shot(Position.SubCells, 0, 1));
+
+        arena.Step(30);
+
+        Assert.Equal(10, arena.WizardHealth.Points);
+        Assert.Equal(1, arena.World.CountEntities(new QueryDescription().WithAll<Shot>()));
+    }
+}

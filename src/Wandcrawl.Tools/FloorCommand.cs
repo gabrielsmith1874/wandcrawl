@@ -1,6 +1,7 @@
 using System.Globalization;
 using Wandcrawl.Art.Bake;
 using Wandcrawl.Art.Output;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -16,13 +17,14 @@ namespace Wandcrawl.Tools;
 /// from the start Room by the Doors to that Room of the first Floor (down the stairs, for the exit Room,
 /// to the Floor Cleared screen), and writes the lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
-/// <c>--guard</c> marks a Room as holding enemies, so its Doors lock once the Wizard is inside;
 /// <c>--deck</c> gives the Wand those Spells (keys, comma-separated) in place of the starting Deck;
 /// <c>--edit</c> presses the edit input on arrival and steps the highlight to that place.
+/// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
+/// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
 /// </summary>
-public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, int Guard = -1, IReadOnlyList<string>? Deck = null, int Edit = -1)
+public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, IReadOnlyList<string>? Deck = null, int Edit = -1, bool Fight = false)
 {
-    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--guard <i>] [--deck <keys>] [--edit <place>]] [--scale <k>]";
+    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>]] [--scale <k>]";
 
     // Ticks the Wand Editing Screen shows before the frame is written.
     private const int EditTicks = 10;
@@ -34,7 +36,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
     public static FloorCommand Parse(IReadOnlyList<string> args)
     {
-        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "guard", "deck", "edit");
+        var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "mode", "deck", "edit");
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
@@ -42,9 +44,14 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             cli.OptionalInt("room", fallback: -1, min: 0),
             cli.OptionalInt("every", fallback: 0, min: 1),
             cli.OptionalInt("scale", fallback: 1, min: 1),
-            cli.OptionalInt("guard", fallback: -1, min: 0),
             cli.Optional("deck")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            cli.OptionalInt("edit", fallback: -1, min: 0));
+            cli.OptionalInt("edit", fallback: -1, min: 0),
+            (cli.Optional("mode") ?? "walk") switch
+            {
+                "walk" => false,
+                "fight" => true,
+                var mode => throw new UsageException($"Unknown mode '{mode}'. Known modes: walk, fight."),
+            });
     }
 
     public void Run(TextWriter log)
@@ -69,26 +76,22 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         using var host = new SimulationHost(made);
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
-        if (Room >= plan.Rooms.Count || Guard >= plan.Rooms.Count)
+        if (Room >= plan.Rooms.Count)
         {
-            throw new UsageException($"'--room' and '--guard' must be below {plan.Rooms.Count}, the Rooms of the Floor.");
-        }
-
-        if (Guard >= 0)
-        {
-            scene.Floor.Guard(Guard);
+            throw new UsageException($"'--room' must be below {plan.Rooms.Count}, the Rooms of the Floor.");
         }
 
         var route = FloorRoute.Between(plan, plan.Start, Room);
+        var pilot = new FloorPilot(Room);
         var frame = Framebuffer.CreateWorld();
-        while (!route.Done && scene.Cleared == 0)
+        while ((Fight ? !pilot.Done : !route.Done || Locked(scene.Floor)) && scene.Cleared == 0 && !scene.Over)
         {
             if (host.Tick >= MostTicks)
             {
                 throw new InvalidOperationException($"The walk to Room {Room} stuck at {scene.WizardPosition}.");
             }
 
-            host.Step(route.Next(scene.WizardPosition));
+            host.Step(Fight ? pilot.Next(scene.Floor, scene.World, scene.WizardPosition) : route.Next(scene.WizardPosition));
             if (Every > 0 && host.Tick % Every == 0)
             {
                 host.Render(frame);
@@ -97,8 +100,9 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         // Stand a moment, drawing each tick as the game does, so the Light Field rebakes what changed
-        // since the last frame (a few Chunks a tick); down the exit stairs, the Floor Cleared screen shows.
-        for (var i = 0; i < ArrivalTicks; i++)
+        // since the last frame (a few Chunks a tick); down the exit stairs, the Floor Cleared screen
+        // shows, and once the Wizard dies, the Game Over screen, ready for the next run.
+        for (var i = 0; i < (scene.Over ? FloorScene.GameOverTicks : ArrivalTicks); i++)
         {
             host.Step();
             host.Render(frame);
@@ -119,6 +123,10 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
         Write(frame, Out, log);
     }
+
+    /// <summary>Whether the Wizard stands in a Room whose Doors are locked, which a walk that does not fight never leaves.</summary>
+    private static bool Locked(Floor floor) =>
+        floor.Current >= 0 && floor.Plan.Rooms[floor.Current].Doors.Any(d => floor.DoorAt(d) == DoorState.Locked);
 
     private void Write(Framebuffer frame, string path, TextWriter log)
     {

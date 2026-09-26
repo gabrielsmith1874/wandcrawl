@@ -11,7 +11,8 @@ namespace Wandcrawl.Core.Scenes;
 /// The game as the shell plays it: one play scene made by name from the <see cref="Content"/>, with
 /// the <see cref="Menu"/> over it and the Settings kept in a store. Pause opens the menu, which
 /// freezes the scene completely: no tick runs while it is open (ADR 0006). Its Settings are saved as
-/// they change; its Restart makes the scene again on the next seed.
+/// they change; its Restart, or a scene whose run is over asking for the next, makes the scene again
+/// on the next seed.
 /// </summary>
 public sealed class PlaySession : IDisposable
 {
@@ -95,6 +96,10 @@ public sealed class PlaySession : IDisposable
 
         Host.AdvanceFrame(input);
         played?.Invoke(scene);
+        if (scene.RestartRequested)
+        {
+            Restart();
+        }
     }
 
     /// <summary>Draws the scene as <see cref="IPlayScene.Present"/> does, or the open menu over the frame it froze.</summary>
@@ -129,14 +134,19 @@ public sealed class PlaySession : IDisposable
         switch (action)
         {
             case MenuAction.Restart:
-                Seed++;
-                Host.Dispose();
-                Host = Start();
+                Restart();
                 break;
             case MenuAction.QuitGame:
                 QuitRequested = true;
                 break;
         }
+    }
+
+    private void Restart()
+    {
+        Seed++;
+        Host.Dispose();
+        Host = Start();
     }
 
     private SimulationHost Start()

@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
@@ -27,20 +28,23 @@ public class FloorSceneTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(3UL)]
-    public void Walking_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room(ulong seed)
+    public void Fighting_through_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room(ulong seed)
     {
         using var host = new SimulationHost(new FloorScene(seed, Content.Base));
         var scene = (FloorScene)host.Scene;
         var first = scene.Floor.Plan;
-        var route = FloorRoute.Between(first, first.Start, first.Exit);
+        var pilot = new FloorPilot();
 
         while (scene.Cleared == 0)
         {
-            Assert.True(host.Tick < 20_000, $"The walk to the exit stuck at {scene.WizardPosition}.");
-            host.Step(route.Next(scene.WizardPosition));
+            Assert.True(host.Tick < 20_000, $"The run to the exit stuck at {scene.WizardPosition}.");
+            Assert.False(scene.Over, $"The Wizard died in Room {scene.Floor.Current} after {host.Tick} ticks.");
+            host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
         }
 
-        Assert.All(FloorRoute.Between(first, first.Start, first.Exit).Points.Select(p => first.RoomAt(p.X, p.Y)).Where(r => r >= 0), r => Assert.True(scene.Floor.IsDiscovered(r)));
+        var rooms = FloorRoute.Between(first, first.Start, first.Exit).Points.Select(p => first.RoomAt(p.X, p.Y)).Where(r => r >= 0).Distinct().ToList();
+        Assert.All(rooms, r => Assert.True(scene.Floor.IsDiscovered(r) && !scene.Floor.IsGuarded(r)));
+        Assert.True(scene.Slain >= 3 * (rooms.Count - 2), $"{scene.Slain} slain in {rooms.Count} Rooms.");
         var stood = scene.WizardPosition;
         host.Run(FloorScene.ClearedTicks - 1);
         Assert.Equal(1, scene.Floor.Depth);
@@ -53,6 +57,7 @@ public class FloorSceneTests
         Assert.NotEqual(first.Seed, next.Seed);
         Assert.Equal(next.Start, next.RoomAt(at.CellX, at.CellY));
         Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
+        Assert.Equal(FloorScene.WizardHealth, scene.Health.Points);
     }
 
     [Fact]
@@ -98,7 +103,7 @@ public class FloorSceneTests
     }
 
     [Fact]
-    public void Presenting_a_frame_marks_the_minimap_and_the_wands_corner_still_and_changes_no_state()
+    public void Presenting_a_frame_marks_the_minimap_the_hearts_and_the_wands_corner_still_and_changes_no_state()
     {
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
@@ -110,8 +115,10 @@ public class FloorSceneTests
 
         Assert.Equal(hash, host.StateHash());
         Assert.Equal(255, frame[frame.Width - 10, 10].A);
+        Assert.Equal(255, frame[10, 10].A);
         Assert.Equal(255, frame[10, frame.Height - 10].A);
         Assert.Equal(0, frame[frame.Width / 2, frame.Height - 10].A);
+        Assert.Equal(0, frame[frame.Width - 10, frame.Height - 10].A);
     }
 
     [Fact]

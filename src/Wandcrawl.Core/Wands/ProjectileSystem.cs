@@ -1,5 +1,6 @@
 using Arch.Core;
 using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
@@ -7,13 +8,14 @@ using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Wands;
 
-/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, or water putting its trail out.</summary>
+/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, water putting its trail out, or an enemy.</summary>
 public enum ImpactKind : byte
 {
     Wall,
     Bounce,
     Dummy,
     Quench,
+    Enemy,
 }
 
 /// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells. Output for sound and light, never read back.</summary>
@@ -22,7 +24,9 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// <summary>
 /// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
 /// off walls while it has Bounces left, else a wall stops it; it hits the first Training Dummy it comes
-/// within <see cref="Dummy.Radius"/> of; a Trigger releases its Payload where it hits, around the way it
+/// within <see cref="Dummy.Radius"/> of, or the first enemy past its spawn Telegraph it comes within
+/// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
+/// sets it Burning); a Trigger releases its Payload where it hits, around the way it
 /// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; and a
 /// Projectile past its lifetime is gone without a hit.
 /// </summary>
@@ -30,10 +34,18 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 {
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
+    private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
+
+    /// <summary>How far past an enemy's body a Projectile's ground point may pass and still hit it, in Cells.</summary>
+    public const int EnemyReach = 2;
+
+    /// <summary>How hard a Projectile knocks an enemy, in sub-Cells per tick at first.</summary>
+    public const int EnemyKnock = Position.SubCells * 2;
 
     private readonly List<Entity> _gone = [];
     private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
     private readonly List<(Entity Entity, Position At)> _dummies = [];
+    private readonly List<(Entity Entity, Position At, int Reach)> _enemies = [];
     private readonly List<Impact> _impacts = [];
 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
@@ -53,6 +65,20 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
         var world = run.World;
         _impacts.Clear();
         _dummies.Clear();
+        _enemies.Clear();
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var at = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                if (enemies[i].Active)
+                {
+                    _enemies.Add((chunk.Entities[i], at[i], run.Content.Enemies[enemies[i].Kind].Radius + EnemyReach));
+                }
+            }
+        }
+
         foreach (ref var chunk in world.Query(Dummies))
         {
             var dummies = chunk.GetSpan<Dummy>();
@@ -137,6 +163,23 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
                 {
                     world.Get<Dummy>(entity).Hit(p.Stats.Damage);
                     Hit(ImpactKind.Dummy, p, at);
+                    return false;
+                }
+            }
+
+            foreach (var (entity, foot, reach) in _enemies)
+            {
+                ref var health = ref world.Get<Health>(entity);
+                if (!health.Dead && Steering.Within(at, foot, reach))
+                {
+                    var (kx, ky) = Steering.Toward((long)p.Vx * 64, (long)p.Vy * 64, EnemyKnock);
+                    health.Hurt(p.Stats.Damage, 0, kx, ky);
+                    if (p.Stats.Trail == MaterialId.Fire)
+                    {
+                        health.Burning = Math.Max(health.Burning, HealthSystem.EnemyBurnTicks);
+                    }
+
+                    Hit(ImpactKind.Enemy, p, at);
                     return false;
                 }
             }

@@ -24,6 +24,9 @@ public interface IPlayScene : IScene
     /// <summary>Whether the Wand Editing Screen is open, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
     bool Editing => false;
 
+    /// <summary>Whether the run is over and the player has asked for the next, which the session starts on a new seed.</summary>
+    bool RestartRequested => false;
+
     /// <summary>The Settings the game feel is drawn by. Presentation only.</summary>
     Settings Settings { get; set; }
 
