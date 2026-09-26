@@ -67,7 +67,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         var route = FloorRoute.Between(plan, plan.Start, Room);
         var pilot = new FloorPilot(Room);
         var frame = Framebuffer.CreateWorld();
-        while (!(Fight ? pilot.Done : route.Done) && scene.Cleared == 0 && !scene.Over)
+        while ((Fight ? !pilot.Done : !route.Done || Locked(scene.Floor)) && scene.Cleared == 0 && !scene.Over)
         {
             if (host.Tick >= MostTicks)
             {
@@ -93,6 +93,10 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
         Write(frame, Out, log);
     }
+
+    /// <summary>Whether the Wizard stands in a Room whose Doors are locked, which a walk that does not fight never leaves.</summary>
+    private static bool Locked(Floor floor) =>
+        floor.Current >= 0 && floor.Plan.Rooms[floor.Current].Doors.Any(d => floor.DoorAt(d) == DoorState.Locked);
 
     private void Write(Framebuffer frame, string path, TextWriter log)
     {
