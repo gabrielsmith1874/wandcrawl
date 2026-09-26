@@ -70,7 +70,7 @@ public class FloorSceneTests
     [InlineData(3UL)]
     public void Fighting_through_to_the_exit_stairs_clears_the_floor_and_the_next_floor_starts_in_its_start_room(ulong seed)
     {
-        using var host = new SimulationHost(new FloorScene(seed, Content.Base));
+        using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: TestDecks.Fighting));
         var scene = (FloorScene)host.Scene;
         var first = scene.Floor.Plan;
         var pilot = new FloorPilot();

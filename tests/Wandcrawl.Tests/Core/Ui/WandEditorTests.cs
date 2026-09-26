@@ -15,7 +15,14 @@ public class WandEditorTests
     private static readonly TickInput Left = new(-TickInput.MoveMax, 0, 0, 0, InputActions.None);
     private static readonly TickInput Confirm = new(0, 0, 0, 0, InputActions.Confirm);
 
-    private static Wand Starting() => BaseSpells.StartingWand(Content.Base, new Rng(1));
+    // Ten places, eight of them filled, so moves, swaps and the drop well have room to act.
+    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 10 };
+
+    private static Wand Filled() => BaseSpells.Make(
+        Content.Base,
+        Stats,
+        [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.FireTrail, BaseSpells.SparkBolt, BaseSpells.DoubleSpell, BaseSpells.DamagePlus, BaseSpells.SparkBoltWithTrigger, BaseSpells.BouncingBurst],
+        new Rng(1));
 
     private static string?[] Keys(Wand wand) => [.. wand.Places.Select(p => p is { } id ? Content.Base.Spells[id].Id.Key : null)];
 
@@ -36,14 +43,14 @@ public class WandEditorTests
 
     private static TickInput Pointer(int place, InputActions actions)
     {
-        var (x, y) = WandEditor.SlotCenter(place, BaseSpells.StartingStats.Capacity);
+        var (x, y) = WandEditor.SlotCenter(place, Stats.Capacity);
         return new TickInput(0, 0, (short)x, (short)y, actions);
     }
 
     [Fact]
     public void Edit_opens_the_editor_on_the_first_place_and_again_closes_it()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = Opened(wand);
 
         Assert.Equal(0, editor.Highlight);
@@ -59,7 +66,7 @@ public class WandEditorTests
     [InlineData(EditRefusal.NotInRoom)]
     public void A_refused_edit_stays_closed_and_says_why_for_a_while(EditRefusal refusal)
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = new WandEditor();
 
         editor.Step(Edit, wand, refusal);
@@ -78,7 +85,7 @@ public class WandEditorTests
     [Fact]
     public void Keys_pick_a_spell_up_carry_it_along_and_swap_it_into_place()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = Opened(wand);
 
@@ -96,7 +103,7 @@ public class WandEditorTests
     [Fact]
     public void A_held_move_steps_the_highlight_once_and_it_wraps_through_the_drop_well()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = Opened(wand);
 
         editor.Step(Left, wand, EditRefusal.None);
@@ -110,7 +117,7 @@ public class WandEditorTests
     [Fact]
     public void A_spell_carried_to_the_drop_well_leaves_the_wand()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = Opened(wand);
         Press(editor, wand, Right);
 
@@ -128,7 +135,7 @@ public class WandEditorTests
     [Fact]
     public void Confirm_on_an_empty_place_picks_nothing_up()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = Opened(wand);
         Press(editor, wand, Left);
         Press(editor, wand, Left);
@@ -142,7 +149,7 @@ public class WandEditorTests
     [Fact]
     public void The_mouse_drags_a_spell_onto_another_place_to_swap_them()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = Opened(wand);
 
@@ -157,7 +164,7 @@ public class WandEditorTests
     [Fact]
     public void A_click_holds_a_spell_and_a_click_on_another_place_puts_it_there()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = Opened(wand);
 
@@ -175,7 +182,7 @@ public class WandEditorTests
     [Fact]
     public void Pad_A_after_a_stick_step_acts_on_the_highlight_not_the_slot_under_the_resting_cursor()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = new WandEditor();
         editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
@@ -196,7 +203,7 @@ public class WandEditorTests
     [Fact]
     public void A_mouse_click_on_a_slot_acts_there_even_if_the_pointer_has_not_moved_since_opening()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = new WandEditor();
         editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
 
@@ -209,7 +216,7 @@ public class WandEditorTests
     [Fact]
     public void A_drag_onto_the_drop_well_drops_and_a_release_elsewhere_puts_the_spell_back()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = Opened(wand);
         var well = WandEditor.Well(wand);
@@ -228,7 +235,7 @@ public class WandEditorTests
     [Fact]
     public void Closing_with_a_spell_held_changes_nothing_and_the_state_is_hashed()
     {
-        var wand = Starting();
+        var wand = Filled();
         var before = Keys(wand);
         var editor = Opened(wand);
         Press(editor, wand, Confirm);
@@ -244,7 +251,7 @@ public class WandEditorTests
     [Fact]
     public void The_screen_draws_the_whole_wand_and_the_refusal_within_the_frame()
     {
-        var wand = Starting();
+        var wand = Filled();
         var editor = Opened(wand);
         var target = Framebuffer.CreateWorld();
         var view = new WandEditorView(new UiArt(PlaceholderAtlas.Create()), Content.Base.Spells);
