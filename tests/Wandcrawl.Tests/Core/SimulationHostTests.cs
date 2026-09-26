@@ -53,8 +53,8 @@ public class SimulationHostTests
         host.Step(Toggle);
         host.Step();
 
-        Assert.Equal([Toggle, default], scene.Inputs);
-        Assert.Equal([Toggle, default], host.Inputs);
+        Assert.Equal([Toggle, TickInput.Idle], scene.Inputs);
+        Assert.Equal([Toggle, TickInput.Idle], host.Inputs);
     }
 
     [Fact]

@@ -148,7 +148,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     private static TickInput Square(int tick)
     {
         var turn = tick / SideTicks % 4;
-        return new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), 0, 0, InputActions.Cast, (short)(tick * 11 % Turns.Whole));
+        return new TickInput((sbyte)(turn == 0 ? TickInput.MoveMax : turn == 2 ? -TickInput.MoveMax : 0), (sbyte)(turn == 1 ? TickInput.MoveMax : turn == 3 ? -TickInput.MoveMax : 0), TickInput.Idle.PointerX, TickInput.Idle.PointerY, InputActions.Cast, (short)(tick * 11 % Turns.Whole));
     }
 
     /// <summary>Times a play scene as the shell plays it, frames drawn as the shell presents them, the Wizard moved by <paramref name="walk"/> of the tick.</summary>

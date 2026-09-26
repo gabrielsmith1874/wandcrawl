@@ -42,6 +42,9 @@ public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX
 {
     public const int MoveMax = 127;
 
+    /// <summary>No movement and no actions, with the pointer resting at the center of the framebuffer.</summary>
+    public static readonly TickInput Idle = new(0, 0, Raster.Framebuffer.WorldWidth / 2, Raster.Framebuffer.WorldHeight / 2, InputActions.None);
+
     /// <summary>Actions that fire once and must not repeat when one input covers several ticks.</summary>
     public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause | InputActions.Edit | InputActions.Dodge | InputActions.Map;
 

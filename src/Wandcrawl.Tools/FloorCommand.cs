@@ -139,7 +139,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             host.Step(new TickInput(0, 0, 0, 0, InputActions.Edit));
             for (var i = 0; i < Edit; i++)
             {
-                host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
+                host.Step(TickInput.Idle with { MoveX = TickInput.MoveMax });
                 host.Step();
             }
 

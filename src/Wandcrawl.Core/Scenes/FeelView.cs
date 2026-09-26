@@ -12,7 +12,7 @@ using Wandcrawl.Core.Wands;
 namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
-/// Game feel over a play scene: the view leaning along the Aim while the Wizard casts, screen shake on
+/// Game feel over a play scene: the view leaning toward the pointer, screen shake on
 /// hits, kills and hurts and a kick at every cast, the Wizard's recoil and its held focus's Light
 /// Flash, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
 /// Wizard is hurt. Presentation only: never hashed, never read by a system. The scene tells it what
@@ -20,9 +20,6 @@ namespace Wandcrawl.Core.Scenes;
 /// </summary>
 internal sealed class FeelView(WandView wand)
 {
-    /// <summary>How far the view leans along the Aim while the Wizard casts, in Cells.</summary>
-    public const int LeanCells = 14;
-
     /// <summary>Ticks the Wizard's sprite recoils and its focus flares after a cast.</summary>
     public const int RecoilTicks = 3;
 
@@ -34,7 +31,9 @@ internal sealed class FeelView(WandView wand)
     private const float KillTrauma = 0.45f;
     private const float HurtTrauma = 0.7f;
 
-    // The lean closes this share of its gap each tick; the kick at a cast, in 1/256 Cells, halves every tick.
+    // The view leans 1/LeanShare of the way from its center to the pointer, closing 1/LeanEase of the gap each tick;
+    // the kick at a cast, in 1/256 Cells, halves every tick.
+    private const int LeanShare = 8;
     private const int LeanEase = 6;
     private const int Kick = 384;
     private const int MuzzleTicks = 5;
@@ -88,8 +87,7 @@ internal sealed class FeelView(WandView wand)
             return;
         }
 
-        (int X, int Y) target = input.Has(InputActions.Cast) ? IntMath.Around(0, 0, LeanCells * Motion.Full, input.Aim) : (0, 0);
-        _lean = (Ease(_lean.X, target.X), Ease(_lean.Y, target.Y));
+        _lean = (Ease(_lean.X, Toward(input.PointerX, Framebuffer.WorldWidth)), Ease(_lean.Y, Toward(input.PointerY, Framebuffer.WorldHeight)));
         _kick = (_kick.X / 2, _kick.Y / 2);
         _numbers.RemoveAll(n => tick - n.Last >= NumberTicks);
         _dust.RemoveAll(d => tick - d.Tick >= DustTicks);
@@ -186,12 +184,15 @@ internal sealed class FeelView(WandView wand)
         _shake.Add(HurtTrauma);
     }
 
-    /// <summary><paramref name="camera"/> leaned along the Aim, <paramref name="blend"/> of the way to the latest tick, in sub-Cells so it glides.</summary>
+    /// <summary>
+    /// <paramref name="camera"/> leaned toward the pointer, <paramref name="blend"/> of the way to the latest tick, in whole
+    /// Cells: a sub-Cell part would shift the floor under the Wizard, whom the shell draws unshifted, so it would jitter.
+    /// </summary>
     public Camera Lean(Camera camera, int blend)
     {
-        var x = ((long)camera.Left * Position.SubCells) + camera.SubX + Blend(_leanBefore.X, _lean.X, blend);
-        var y = ((long)camera.Top * Position.SubCells) + camera.SubY + Blend(_leanBefore.Y, _lean.Y, blend);
-        return new Camera((int)(x >> Position.SubCellShift), (int)(y >> Position.SubCellShift), (int)(x & (Position.SubCells - 1)), (int)(y & (Position.SubCells - 1)));
+        var x = (Blend(_leanBefore.X, _lean.X, blend) + (Position.SubCells / 2)) >> Position.SubCellShift;
+        var y = (Blend(_leanBefore.Y, _lean.Y, blend) + (Position.SubCells / 2)) >> Position.SubCellShift;
+        return camera with { Left = camera.Left + x, Top = camera.Top + y };
     }
 
     /// <summary><paramref name="camera"/> shaken and kicked by whole Cells at <paramref name="percent"/> of full shake.</summary>
@@ -312,6 +313,9 @@ internal sealed class FeelView(WandView wand)
             : a >= Turns.Whole * 3 / 8 && a <= Turns.Whole * 5 / 8 ? WizardFacing.Down
             : WizardFacing.Side;
     }
+
+    /// <summary>The lean on one axis, in 1/256 Cells, that <paramref name="pointer"/> in a view <paramref name="view"/> wide asks for; measured from the view's center, not the Wizard, so leaning never moves its own target.</summary>
+    private static int Toward(int pointer, int view) => (Math.Clamp(pointer, 0, view - 1) - (view / 2)) * Motion.Full / LeanShare;
 
     private static int Ease(int from, int to)
     {

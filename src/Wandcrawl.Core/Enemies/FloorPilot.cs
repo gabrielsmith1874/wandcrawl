@@ -75,7 +75,7 @@ public sealed class FloorPilot
         else
         {
             var (mx, my, roll) = Evade(world, wizard, target);
-            walk = new TickInput(Clamp(mx - (ox * 2)), Clamp(my - (oy * 2)), 0, 0, roll ? InputActions.Dodge : InputActions.None);
+            walk = TickInput.Idle with { MoveX = Clamp(mx - (ox * 2)), MoveY = Clamp(my - (oy * 2)), Actions = roll ? InputActions.Dodge : InputActions.None };
         }
 
         if (target is not { } t)

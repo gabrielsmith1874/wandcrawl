@@ -27,7 +27,7 @@ public sealed class SimulationHost(IScene scene) : IDisposable
     /// <summary>The input of every tick run so far, in order: the body of an Input Log.</summary>
     public IReadOnlyList<TickInput> Inputs => _inputs;
 
-    public void Step() => Step(default);
+    public void Step() => Step(TickInput.Idle);
 
     public void Step(in TickInput input)
     {
