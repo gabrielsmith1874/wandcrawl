@@ -129,7 +129,7 @@ public sealed class WandEditorView
             UiDraw.Frame(target, x, y, Size, Size, UiDraw.Edge);
         }
 
-        TinyFont.DrawCentered(target, Invariant($"{place + 1}"), x + (Size / 2), y + Size + 2, UiDraw.Edge);
+        TinyFont.DrawCentered(target, Invariant($"{place + 1}"), x + (Size / 2), y + Size + 2, UiDraw.Faint);
         if (place == editor.Highlight)
         {
             UiDraw.Frame(target, x - 2, y - 2, Size + 4, Size + 4, UiDraw.Gold);

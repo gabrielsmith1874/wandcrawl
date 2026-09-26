@@ -28,7 +28,8 @@ public record struct LooseSpell(SpellId Spell, bool OnPedestal, bool Armed) : IS
 /// </summary>
 public sealed class LooseSpellSystem(Entity wizard, Wand wand) : ISystem
 {
-    private static readonly QueryDescription Lying = new QueryDescription().WithAll<LooseSpell, Position>();
+    /// <summary>Every Loose Spell lying in the world.</summary>
+    public static readonly QueryDescription Lying = new QueryDescription().WithAll<LooseSpell, Position>();
 
     private readonly List<Entity> _gone = [];
     private readonly List<SpellId> _taken = [];

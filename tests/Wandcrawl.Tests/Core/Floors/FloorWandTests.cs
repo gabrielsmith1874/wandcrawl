@@ -3,6 +3,7 @@ using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
@@ -13,7 +14,6 @@ namespace Wandcrawl.Tests.Core.Floors;
 /// <summary>The Wand on a Floor: Pedestals found, and the Wand Editing Screen opened, refused, and holding the world.</summary>
 public sealed class FloorWandTests : IDisposable
 {
-    private static readonly QueryDescription Loose = new QueryDescription().WithAll<LooseSpell, Position>();
     private static readonly TickInput Edit = new(0, 0, 0, 0, InputActions.Edit);
     private static readonly TickInput Confirm = new(0, 0, 0, 0, InputActions.Confirm);
     private static readonly TickInput Right = new(TickInput.MoveMax, 0, 0, 0, InputActions.None);
@@ -28,7 +28,7 @@ public sealed class FloorWandTests : IDisposable
     private List<(LooseSpell Spell, Position At)> Lying()
     {
         var lying = new List<(LooseSpell, Position)>();
-        foreach (ref var chunk in Scene.World.Query(Loose))
+        foreach (ref var chunk in Scene.World.Query(LooseSpellSystem.Lying))
         {
             for (var i = 0; i < chunk.Count; i++)
             {
@@ -88,6 +88,34 @@ public sealed class FloorWandTests : IDisposable
         Assert.Equal(Pedestal.PerFloor - 1, Lying().Count);
         Assert.Contains(SoundCue.SpellFound, Heard());
     }
+
+    [Fact]
+    public void A_full_wand_in_reach_of_a_pedestal_says_wand_full_and_leaves_the_spell()
+    {
+        var plan = Scene.Floor.Plan;
+        var pedestal = Pedestal.Of(plan, Content.Base.Spells)[0];
+        var at = Position.FromCells(pedestal.X, pedestal.Y);
+        while (!Scene.Wand.IsFull)
+        {
+            Scene.Wand.Put(pedestal.Spell);
+        }
+
+        var route = FloorRoute.Between(plan, plan.Start, pedestal.Room);
+        WalkUntil(() => route.Done, () => route.Next(Scene.WizardPosition));
+        WalkUntil(() => LooseSpellSystem.InReach(Scene.WizardPosition, at), () => new TickInput(0, -TickInput.MoveMax / 2, 0, 0, InputActions.None));
+        _host.Step();
+        Assert.Equal(Pedestal.PerFloor, Lying().Count);
+
+        var full = Framebuffer.CreateWorld();
+        Scene.Render(full);
+        Scene.Wand.Take(0);
+        var free = Framebuffer.CreateWorld();
+        Scene.Render(free);
+
+        Assert.True(Danger(full) > Danger(free), "WAND FULL shows only while the Wand is full.");
+    }
+
+    private static int Danger(Framebuffer target) => target.Pixels.ToArray().Count(p => p == UiDraw.Danger);
 
     [Fact]
     public void The_editing_screen_holds_the_world_still_while_its_changes_reach_the_wand()

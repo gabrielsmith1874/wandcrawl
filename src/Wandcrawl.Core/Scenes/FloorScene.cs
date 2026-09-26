@@ -43,10 +43,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
 
-    /// <summary>How far along the Aim a render without a pointer draws the Reticle, in Cells.</summary>
-    private const int ReticleReach = 56;
-
-    private static readonly QueryDescription Loose = new QueryDescription().WithAll<LooseSpell, Position>();
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile>();
 
     private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
@@ -201,11 +197,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
     }
 
-    /// <summary>Draws the latest tick with the Reticle <see cref="ReticleReach"/> along the Aim, where a pad puts it, or the editing screen's pointer where the last Tick Input put it.</summary>
+    /// <summary>Draws the latest tick with the Reticle <see cref="WandView.ReticleReach"/> along the Aim, where a pad puts it, or the editing screen's pointer where the last Tick Input put it.</summary>
     public void Render(Framebuffer target)
     {
         DrawWorld(target, Motion.Full);
-        var (x, y) = _editor.IsOpen ? (_input.PointerX, _input.PointerY) : IntMath.Around(AimOrigin.X, AimOrigin.Y, ReticleReach, _input.Aim);
+        var (x, y) = _editor.IsOpen ? (_input.PointerX, _input.PointerY) : IntMath.Around(AimOrigin.X, AimOrigin.Y, WandView.ReticleReach, _input.Aim);
         DrawOverlay(target, x, y);
     }
 
@@ -250,7 +246,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var places = string.Join(',', wand.Places.Select(s => s is { } id ? _run.Content.Spells[id].Id.Key : "-"));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
-        foreach (ref var chunk in _run.World.Query(Loose))
+        foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
         {
             var spells = chunk.GetSpan<LooseSpell>();
             var positions = chunk.GetSpan<Position>();
@@ -275,7 +271,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
         _chunks.Release(depth - 1);
-        _run.World.Destroy(Loose);
+        _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {

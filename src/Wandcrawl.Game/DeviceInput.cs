@@ -20,7 +20,7 @@ public sealed class DeviceInput
     /// <summary>Framebuffer cells per second the pad cursor moves at full tilt.</summary>
     private const float PadCursorSpeed = 240f;
 
-    /// <summary>How far from the Wizard the right stick puts the pointer while it aims, in framebuffer cells.</summary>
+    /// <summary>How far from the Wizard the right stick puts the pointer while it aims, in framebuffer cells; as far as Core's scenes draw the Reticle.</summary>
     private const float PadAimReach = 56f;
 
     private const float TriggerThreshold = 0.35f;
