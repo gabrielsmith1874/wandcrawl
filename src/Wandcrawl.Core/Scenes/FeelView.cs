@@ -290,17 +290,17 @@ internal sealed class FeelView(WandView wand)
 
     private static int Blend(int before, int now, int blend) => before + ((now - before) * blend / Motion.Full);
 
-    /// <summary>A streak of light fading back from a Projectile at screen (x, y) along the way it came, about three ticks of its flight.</summary>
+    /// <summary>A streak of light fading back from a Projectile at screen (x, y) along the way it came, about four ticks of its flight.</summary>
     private static void Trail(Framebuffer target, int x, int y, in Projectile p, Rgba32 glow)
     {
-        var length = Math.Min(14, 3 * Math.Max(Math.Abs(p.Vx), Math.Abs(p.Vy)) / Position.SubCells);
+        var length = Math.Min(18, 4 * Math.Max(Math.Abs(p.Vx), Math.Abs(p.Vy)) / Position.SubCells);
         var back = IntMath.Angle(-p.Vx, -p.Vy);
         for (var r = 2; r <= length; r++)
         {
-            // A white-hot core near the Projectile, two Cells wide over its first half, cooling to its glow.
-            var fade = 256 * (length + 1 - r) / length;
+            // White hot by the Projectile, cooling to its glow, two Cells wide over its first half and fading only over its last third.
+            var fade = Math.Min(256, 384 * (length + 1 - r) / length);
             var (tx, ty) = IntMath.Around(x, y, r, back);
-            target.Add(tx, ty, r <= 4 ? WhiteHot : glow, fade);
+            target.Add(tx, ty, Rgba32.Lerp(WhiteHot, glow, Math.Min(256, r * 512 / length)), fade);
             if (r <= length / 2)
             {
                 var (sx, sy) = IntMath.Around(tx, ty, 1, back + (Turns.Whole / 4));
