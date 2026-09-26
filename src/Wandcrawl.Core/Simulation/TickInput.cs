@@ -2,7 +2,7 @@ namespace Wandcrawl.Core.Simulation;
 
 /// <summary>Discrete actions in one Tick Input. Edges fire once; <see cref="PointerHeld"/> holds while the button is down.</summary>
 [Flags]
-public enum InputActions : byte
+public enum InputActions : ushort
 {
     None = 0,
     PointerPressed = 1 << 0,
@@ -23,6 +23,9 @@ public enum InputActions : byte
 
     /// <summary>Starts a Dodge Roll.</summary>
     Dodge = 1 << 7,
+
+    /// <summary>Opens the Travel Map, or closes it.</summary>
+    Map = 1 << 8,
 }
 
 /// <summary>
@@ -40,7 +43,7 @@ public readonly record struct TickInput(sbyte MoveX, sbyte MoveY, short PointerX
     public const int MoveMax = 127;
 
     /// <summary>Actions that fire once and must not repeat when one input covers several ticks.</summary>
-    public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause | InputActions.Edit | InputActions.Dodge;
+    public const InputActions Edges = InputActions.PointerPressed | InputActions.PointerReleased | InputActions.Confirm | InputActions.Pause | InputActions.Edit | InputActions.Dodge | InputActions.Map;
 
     public bool Has(InputActions action) => (Actions & action) == action;
 

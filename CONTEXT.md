@@ -209,6 +209,10 @@ _Avoid_: Altar, chest
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
+**Travel Map**:
+The Floor's map drawn large, opened where the Wizard has Haste, on which picking a cleared Room takes the Wizard there at once.
+_Avoid_: Fast travel, teleport
+
 ### Combat
 
 **Enemy**:
