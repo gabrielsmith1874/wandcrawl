@@ -1,3 +1,4 @@
+using Arch.Core;
 using Wandcrawl.Core.Determinism;
 
 namespace Wandcrawl.Core.Wands;
@@ -5,15 +6,13 @@ namespace Wandcrawl.Core.Wands;
 /// <summary>
 /// A Projectile in the world: the Spell that launched it, its stats (Bounces, Chains and Pierces counting down, a Trail
 /// that fire lights and water puts out), its velocity in sub-Cells per tick, its age in ticks, the
-/// Payload a Trigger gave it to release on a hit and the id of the Entity it passed through or split from last, which it
-/// does not hit (<see cref="Spared"/>, -1 for none). Its <see cref="Entities.Position"/> is the point on the ground under it.
+/// Payload a Trigger gave it to release on a hit, and the body it passes through until it is clear of it: the one a
+/// Payload was released on, a Fork split on, or it pierced last. Its <see cref="Entities.Position"/> is the point on the ground under it.
 /// </summary>
-public record struct Projectile(SpellId Spell, ProjectileStats Stats, int Vx, int Vy, int Age, IReadOnlyList<CastProjectile>? Payload) : IStateHashed
+public record struct Projectile(SpellId Spell, ProjectileStats Stats, int Vx, int Vy, int Age, IReadOnlyList<CastProjectile>? Payload, Entity? Passing = null) : IStateHashed
 {
     /// <summary>How high above its ground point a Projectile flies and is drawn: the height the Wand floats at by the Wizard's chest, in Cells.</summary>
     public const int Height = 10;
-
-    public int Spared { get; set; } = -1;
 
     public readonly void AddTo(StateHasher hasher)
     {
@@ -23,7 +22,8 @@ public record struct Projectile(SpellId Spell, ProjectileStats Stats, int Vx, in
         hasher.Add(Vy);
         hasher.Add(Age);
         CastProjectile.AddAll(hasher, Payload);
-        hasher.Add(Spared);
+        hasher.Add(Passing?.Id ?? -1);
+        hasher.Add(Passing?.Version ?? -1);
     }
 }
 

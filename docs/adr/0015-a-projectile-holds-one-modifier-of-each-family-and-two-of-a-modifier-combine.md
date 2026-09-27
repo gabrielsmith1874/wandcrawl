@@ -2,7 +2,7 @@
 
 Status: proposed
 
-Amends [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md). Adds no package and changes no layering.
+Amends [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md) and [ADR 0014](0014-a-payload-takes-its-projectiles-modifiers-and-flies-on-through-the-body-it-is-released-on.md). Adds no package and changes no layering.
 
 ## Context
 
@@ -16,8 +16,9 @@ The owner chose, in order: combining by putting one Modifier down on the same Mo
 - **Two of a Modifier combine.** A Modifier put down on the same Modifier in another Socket of the Wand makes that Socket hold the Modifier the two combine into, and empties the Socket it came from. Which Modifier a Modifier combines into, and the Family of a stronger form, are typed data on its definition (ADR 0008), so a Mod adds its own. A stronger form combines into nothing, so combining stops at "++"; one put on another swaps as any Spells do.
 - **Stronger forms are excluded from random pools**, so no Pedestal holds one: only combining makes them.
 - **Double Spell is renamed Projectile+**, a Modifier of this kind; Damage Plus is renamed Damage+. Neither changes what it does.
-- **Hit behavior is data on the Projectile's stats**, hashed with them: Chains, Pierces, Forks, Homing, a Blast radius, whether it ignites, and Area. Modifiers add to them and Projectiles may start with them, so no code asks which Spell it is. Presentation follows from the hits: an arc for each Chain and an explosion for each Blast.
-- **Two Triggers on one Projectile are no longer possible**, as ADR 0013 and the vision allowed.
+- **Hit behavior is data on the Projectile's stats**, hashed with them: Chains, Pierces, Forks, Homing, a Blast radius (at most 24 Cells however grown), whether it ignites, and Area. Modifiers add to them and Projectiles may start with them, so no code asks which Spell it is. Since every Modifier of a place reaches its Payloads (ADR 0014), a Payload carries them too. Presentation follows from the hits: an arc for each Chain and an explosion for each Blast.
+- **One way through a body.** A Projectile that pierces a body, and the Forks it splits into there, pass through that body as a Payload released on it does (ADR 0014): not again until out of its reach and flying away. Forks carry no Payload and split no more.
+- **Two Triggers on one Projectile are no longer possible**, as ADR 0013 and the vision allowed; with ADR 0014 a Payload still takes every other Modifier of its place.
 
 ## Considered Options
 

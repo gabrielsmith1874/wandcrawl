@@ -181,7 +181,7 @@ public static class BaseSpells
         Add(new(builder.Id(Trigger), SpellKind.Modifier)
         {
             Name = "TRIGGER",
-            Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD.",
+            Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD, WITH THE SAME MODIFIERS.",
             ManaMultiplier = 110,
             Trigger = true,
         });
@@ -193,7 +193,7 @@ public static class BaseSpells
             Modify = p => p with { Trail = MaterialId.Fire },
         });
 
-        // Each combining Modifier (tier 1) and its stronger form (tier 2); only tier 1 lies on Pedestals.
+        // Each combining Modifier (strength 1) and its stronger form (strength 2); only the first lies on Pedestals.
         void Pair(string key, string name, (int One, int Two) mana, (string One, string Two) description, Func<int, ProjectileStats, ProjectileStats>? modify, int castDelay = 0, int copies = 0)
         {
             var (id, into) = (builder.Id(key), builder.Id(Stronger(key)));
@@ -204,15 +204,15 @@ public static class BaseSpells
         }
 
         Pair(ProjectilePlus, "PROJECTILE", (170, 200), ("THE PROJECTILE FIRES ONE MORE COPY OF ITSELF.", "THE PROJECTILE FIRES TWO MORE COPIES OF ITSELF."), null, copies: 1);
-        Pair(DamagePlus, "DAMAGE", (140, 160), ("THE PROJECTILE DEALS 10 MORE DAMAGE.", "THE PROJECTILE DEALS 15 MORE DAMAGE."), (tier, p) => p with { Damage = p.Damage + 5 + (5 * tier) }, castDelay: 5);
-        Pair(AreaPlus, "AREA", (130, 145), ("THE PROJECTILE HITS FROM 50% FARTHER AND ITS BLAST REACHES 50% WIDER.", "THE PROJECTILE HITS FROM 75% FARTHER AND ITS BLAST REACHES 75% WIDER."), (tier, p) => p with { Area = p.Area + 25 + (25 * tier) });
-        Pair(ChainPlus, "CHAIN", (140, 160), ("WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 1 MORE ENEMY.", "WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 2 MORE ENEMIES."), (tier, p) => p with { Chains = p.Chains + tier });
-        Pair(RicochetPlus, "RICOCHET", (115, 125), ("THE PROJECTILE BOUNCES OFF 2 MORE WALLS.", "THE PROJECTILE BOUNCES OFF 3 MORE WALLS."), (tier, p) => p with { Bounces = p.Bounces + 1 + tier });
-        Pair(ForkPlus, "FORK", (150, 170), ("WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 2.", "WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 3."), (tier, p) => p with { Forks = Math.Max(p.Forks, 1 + tier) });
-        Pair(HomingPlus, "HOMING", (130, 145), ("THE PROJECTILE TURNS TOWARD THE NEAREST ENEMY.", "THE PROJECTILE TURNS HARD TOWARD THE NEAREST ENEMY."), (tier, p) => p with { Homing = p.Homing + (Turns.Whole * tier / 60) });
-        Pair(ExplodePlus, "EXPLODE", (150, 170), ("THE PROJECTILE EXPLODES WHERE IT HITS, HURTING ALL NEAR IT.", "THE PROJECTILE EXPLODES WIDER WHERE IT HITS, HURTING ALL NEAR IT."), (tier, p) => p with { Blast = p.Blast + 6 + (4 * tier) });
-        Pair(PiercePlus, "PIERCE", (120, 135), ("THE PROJECTILE PASSES THROUGH 1 ENEMY.", "THE PROJECTILE PASSES THROUGH 2 ENEMIES."), (tier, p) => p with { Pierces = p.Pierces + tier });
-        Pair(SpeedPlus, "SPEED", (110, 115), ("THE PROJECTILE FLIES 40% FASTER.", "THE PROJECTILE FLIES 60% FASTER."), (tier, p) => p with { Speed = p.Speed * (120 + (20 * tier)) / 100 });
-        Pair(DurationPlus, "DURATION", (110, 115), ("THE PROJECTILE FLIES 50% LONGER.", "THE PROJECTILE FLIES 75% LONGER."), (tier, p) => p with { Lifetime = p.Lifetime * (125 + (25 * tier)) / 100 });
+        Pair(DamagePlus, "DAMAGE", (140, 160), ("THE PROJECTILE DEALS 10 MORE DAMAGE.", "THE PROJECTILE DEALS 15 MORE DAMAGE."), (strength, p) => p with { Damage = p.Damage + 5 + (5 * strength) }, castDelay: 5);
+        Pair(AreaPlus, "AREA", (130, 145), ("THE PROJECTILE HITS FROM 50% FARTHER AND ITS BLAST REACHES 50% WIDER.", "THE PROJECTILE HITS FROM 75% FARTHER AND ITS BLAST REACHES 75% WIDER."), (strength, p) => p with { Area = p.Area + 25 + (25 * strength) });
+        Pair(ChainPlus, "CHAIN", (140, 160), ("WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 1 MORE ENEMY.", "WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 2 MORE ENEMIES."), (strength, p) => p with { Chains = p.Chains + strength });
+        Pair(RicochetPlus, "RICOCHET", (115, 125), ("THE PROJECTILE BOUNCES OFF 2 MORE WALLS.", "THE PROJECTILE BOUNCES OFF 3 MORE WALLS."), (strength, p) => p with { Bounces = p.Bounces + 1 + strength });
+        Pair(ForkPlus, "FORK", (150, 170), ("WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 2.", "WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 3."), (strength, p) => p with { Forks = Math.Max(p.Forks, 1 + strength) });
+        Pair(HomingPlus, "HOMING", (130, 145), ("THE PROJECTILE TURNS TOWARD THE NEAREST ENEMY.", "THE PROJECTILE TURNS HARD TOWARD THE NEAREST ENEMY."), (strength, p) => p with { Homing = p.Homing + (Turns.Whole * strength / 60) });
+        Pair(ExplodePlus, "EXPLODE", (150, 170), ("THE PROJECTILE EXPLODES WHERE IT HITS, HURTING ALL NEAR IT.", "THE PROJECTILE EXPLODES WIDER WHERE IT HITS, HURTING ALL NEAR IT."), (strength, p) => p with { Blast = p.Blast + 6 + (4 * strength) });
+        Pair(PiercePlus, "PIERCE", (120, 135), ("THE PROJECTILE PASSES THROUGH 1 ENEMY.", "THE PROJECTILE PASSES THROUGH 2 ENEMIES."), (strength, p) => p with { Pierces = p.Pierces + strength });
+        Pair(SpeedPlus, "SPEED", (110, 115), ("THE PROJECTILE FLIES 40% FASTER.", "THE PROJECTILE FLIES 60% FASTER."), (strength, p) => p with { Speed = p.Speed * (120 + (20 * strength)) / 100 });
+        Pair(DurationPlus, "DURATION", (110, 115), ("THE PROJECTILE FLIES 50% LONGER.", "THE PROJECTILE FLIES 75% LONGER."), (strength, p) => p with { Lifetime = p.Lifetime * (125 + (25 * strength)) / 100 });
     }
 }

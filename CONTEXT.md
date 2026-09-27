@@ -147,13 +147,13 @@ The kind of Spell that sits in a place of the Wand and puts something into the w
 _Avoid_: Bullet
 
 **Modifier**:
-The kind of Spell that sits in a Socket and changes only the Projectile of its place, such as more damage, and raises that Projectile's cost by its Mana Multiplier.
+The kind of Spell that sits in a Socket and changes only the Projectile of its place and that Projectile's Payloads, such as more damage, and raises their cost by its Mana Multiplier.
 
 **Socket**:
 Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
 
 **Mana Multiplier**:
-The percent a Modifier multiplies the Mana cost of its Projectile by.
+The percent a Modifier multiplies the Mana cost of its Projectile and that Projectile's Payloads by.
 
 **Trigger**:
 A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, carries the Payload and releases it when it hits something.
@@ -192,7 +192,7 @@ A straw figure on a post that Projectiles hit and that counts the damage they de
 _Avoid_: Target dummy, test enemy
 
 **Payload**:
-The Projectile in a Trigger's Payload Socket, paid for during the cast and released where the Trigger's Projectile hits. No Modifier reaches it.
+The Projectile in a Trigger's Payload Socket, paid for during the cast and released where the Trigger's Projectile hits. Every Modifier of that Projectile reaches it too. Released on a body, it flies on through that body.
 _Avoid_: Child spell, sub-spell
 
 **Aim**:
@@ -413,10 +413,13 @@ _Avoid_: Lightmap
 The light the Wizard carries, cast from its feet so what stands round it throws shadows; it swings behind when the Wizard sets off and ahead when it stops. Presentation only.
 
 **Spell Effect**:
-How a Spell's Projectile looks in the world beyond its Sprite: the colors of its glow and flashes, the motes it trails, the sparks its hits throw and whether it blasts where it hits. Presentation only.
+How a Spell's Projectile looks in the world beyond its Sprite: the colors of its glow and flashes, the motes it trails, the sparks its hits throw. Presentation only.
 
-**Blast**:
-The VFX of an explosion: a white-hot core, a ring racing out over the ground, sparks, embers, stone chips and smoke, with a Light Flash casting shadows. Presentation only; it hurts nothing.
+**Explosion**:
+The VFX of a Blast, or of an enemy slain: a white-hot core, a ring racing out over the ground, sparks, embers, stone chips and smoke, with a Light Flash casting shadows. Presentation only; it hurts nothing.
+
+**Arc**:
+The VFX of a Chain: a jagged bolt of lightning from one body to the next, flickering into a new shape each tick, flashing where it strikes. Presentation only.
 
 **Light Flash**:
 The short flare of light at a hit or an explosion: bright at once, then fading like a cooling fireball, casting shadows while it lasts. Presentation only.
