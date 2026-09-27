@@ -27,7 +27,6 @@ public sealed class EffectsScene : IScene, IDisposable
     public const int Period = 60;
 
     private const int Columns = 6;
-    private const int Rows = 4;
     private const int Inset = 14;
     private const int Sub = Position.SubCells;
     private const int East = Turns.Whole / 4;
@@ -98,7 +97,19 @@ public sealed class EffectsScene : IScene, IDisposable
                 _enemies.Body(BodyEvent.Quenched, x, y, null);
             }
         });
+
+        // In as many rows as the pens need, so a new Spell or Enemy Kind never pushes one out of the view.
+        var rows = (_pens.Count + Columns - 1) / Columns;
+        var (wide, high) = (Framebuffer.WorldWidth / Columns, Framebuffer.WorldHeight / rows);
+        for (var i = 0; i < _pens.Count; i++)
+        {
+            var (column, row) = (i % Columns, i / Columns);
+            _pens[i] = _pens[i] with { Box = new Generation.Box(column * wide, row * high, ((column + 1) * wide) - 1, ((row + 1) * high) - 1) };
+        }
     }
+
+    /// <summary>The rectangle of the view each pen plays in, in order.</summary>
+    internal IEnumerable<Generation.Box> Pens => _pens.Select(p => p.Box);
 
     public void Step(long tick, in TickInput input)
     {
@@ -147,7 +158,12 @@ public sealed class EffectsScene : IScene, IDisposable
 
             var box = pen.Box;
             UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, PenEdge);
-            UiDraw.Text(target, pen.Label, box.Left + 4, box.Bottom - 8, UiDraw.Faint);
+            // A label too long for its pen wraps upward from the bottom.
+            var lines = UiDraw.Wrap(pen.Label, box.Width - 5);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                UiDraw.Text(target, lines[i], box.Left + 4, box.Bottom - 8 - ((lines.Count - 1 - i) * (TinyFont.Height + 2)), UiDraw.Faint);
+            }
         }
     }
 
@@ -261,9 +277,7 @@ public sealed class EffectsScene : IScene, IDisposable
 
     private void Add(string label, Action<int, int, int> play)
     {
-        var (column, row) = (_pens.Count % Columns, _pens.Count / Columns);
-        var (wide, high) = (Framebuffer.WorldWidth / Columns, Framebuffer.WorldHeight / Rows);
-        _pens.Add(new Pen(label, new Generation.Box(column * wide, row * high, ((column + 1) * wide) - 1, ((row + 1) * high) - 1), play));
+        _pens.Add(new Pen(label, default, play));
     }
 
     /// <summary>One pen: its label, its rectangle of the view, what it plays at each tick of a period from its middle, and the Projectile, Shot or Lob flying in it now, if any.</summary>

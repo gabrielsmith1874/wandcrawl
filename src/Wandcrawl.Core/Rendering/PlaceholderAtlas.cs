@@ -26,9 +26,13 @@ public static class PlaceholderAtlas
             ["chaser"] = new("", 12, 8, 9, 8, 4, 7),
             ["runner"] = new("", 22, 9, 7, 7, 3, 6),
 
-            // The chaser's drawing stands in for the spitter and the Brood Mother too.
+            // The chaser's drawing stands in for every other enemy.
             ["spitter"] = new("", 12, 8, 9, 8, 4, 7),
             ["brood-mother"] = new("", 12, 8, 9, 8, 4, 7),
+            ["cinderling"] = new("", 12, 8, 9, 8, 4, 7),
+            ["slag-brute"] = new("", 12, 8, 9, 8, 4, 7),
+            ["ash-wraith"] = new("", 12, 8, 9, 8, 4, 7),
+            ["cinder-colossus"] = new("", 12, 8, 9, 8, 4, 7),
         };
         var cursor = (X: 0, Y: GeneratedTop, Row: 0);
         var sprites = new List<SpriteRect>();

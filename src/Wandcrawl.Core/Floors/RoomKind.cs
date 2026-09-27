@@ -13,17 +13,24 @@ public readonly record struct RoomKindId(int Index) : IHandle<RoomKindId>
 /// One kind of Room: the code that builds a Room of it from its <see cref="RoomShape"/>. A
 /// <see cref="Quiet"/> kind holds no hazard, so a Floor may start and end in it. Its
 /// <see cref="Mood"/> is the ambient light the view settles into inside it. A kind with an
-/// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>.
+/// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>. A Floor rolls only
+/// the kinds of its own <see cref="Floor"/>.
 /// </summary>
 public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build) : IDefinition
 {
     /// <summary>The Brood Mother's arena, never rolled: a Floor builds it only as the Boss Room of a Boss that names it.</summary>
     public const string BroodNest = "brood-nest";
 
+    /// <summary>The Cinder Colossus's arena, never rolled, as the Brood Nest.</summary>
+    public const string Crucible = "crucible";
+
     /// <summary>The ambient light of the dungeon between Rooms, and of a Room kind that names no mood of its own: a deep cool dark, so every flame reads as a pool of light.</summary>
     public static AmbientLight Dungeon { get; } = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
 
     public bool Quiet { get; init; }
+
+    /// <summary>The Floor a Room of this kind is rolled on.</summary>
+    public int Floor { get; init; } = 1;
 
     /// <summary>How loud water drips in a Room of this kind, 0 to 100: its Ambience.</summary>
     public int Drips { get; init; }
@@ -34,17 +41,21 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
     public (int Width, int Height)? Inside { get; init; }
 
-    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest.</summary>
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest and the Crucible.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
         foreach (var map in RoomMaps.All())
         {
-            kinds.Register(new RoomKind(NamespacedId.Of(map.Name), s => new MappedRoomScript(s, map)) { Quiet = map.Quiet, Mood = map.Mood, Drips = map.Drips, Inside = map.Size });
+            kinds.Register(new RoomKind(NamespacedId.Of(map.Name), s => new MappedRoomScript(s, map)) { Quiet = map.Quiet, Mood = map.Mood, Drips = map.Drips, Inside = map.Size, Floor = map.Floor });
         }
 
         // The nest a sickly violet.
         kinds.Register(new RoomKind(NamespacedId.Of(BroodNest), s => new BroodNestScript(s)) { Mood = AmbientLight.Even(new(88, 78, 112), new(190, 188, 206)), Drips = 30 });
         kinds.Exclude(NamespacedId.Of(BroodNest));
+
+        // The Crucible a dim ember red.
+        kinds.Register(new RoomKind(NamespacedId.Of(Crucible), s => new CrucibleScript(s)) { Floor = 2, Mood = AmbientLight.Even(new(112, 80, 70), new(206, 190, 180)), Drips = 5 });
+        kinds.Exclude(NamespacedId.Of(Crucible));
     }
 }

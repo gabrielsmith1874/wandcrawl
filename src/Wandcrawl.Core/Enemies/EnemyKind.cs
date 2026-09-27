@@ -16,9 +16,9 @@ public readonly record struct EnemyKindId(int Index) : IHandle<EnemyKindId>
 /// One Enemy Kind: how it fights (its <see cref="EnemyBrain"/>), its Health, its walking
 /// <see cref="Speed"/> in sub-Cells per tick, its body's <see cref="Radius"/> in Cells, the Health the
 /// Wizard loses touching it, its Sprite, its sounds, and how often an encounter picks it (<see cref="Weight"/>,
-/// at most <see cref="MostPerRoom"/> in one Room). A Boss (<see cref="BossOf"/>) is excluded from random
-/// pools, so never rolled into an Encounter; it guards the exit Room of its Floor alone. Values are
-/// working values; balance is the owner's QA.
+/// at most <see cref="MostPerRoom"/> in one Room) on its <see cref="Floor"/>. A Boss (<see cref="BossOf"/>)
+/// is excluded from random pools, so never rolled into an Encounter; it guards the exit Room of its Floor
+/// alone. Values are working values; balance is the owner's QA.
 /// </summary>
 public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 {
@@ -26,6 +26,10 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string Runner = "runner";
     public const string Spitter = "spitter";
     public const string BroodMother = "brood-mother";
+    public const string Cinderling = "cinderling";
+    public const string SlagBrute = "slag-brute";
+    public const string AshWraith = "ash-wraith";
+    public const string CinderColossus = "cinder-colossus";
 
     public int Health { get; init; } = 10;
 
@@ -54,8 +58,8 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
         init => field = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(RiseTicks), value, "An enemy rises for at least one tick.");
     } = EncounterSystem.SpawnTicks;
 
-    /// <summary>Whether it rises by dropping from the ceiling on a thread of silk, not up out of its spawn sigils. Presentation only.</summary>
-    public bool Descends { get; init; }
+    /// <summary>How it shows as it rises behind its spawn Telegraph. Presentation only.</summary>
+    public Arrival Arrival { get; init; }
 
     /// <summary>The color of its Telegraphs: the glow as it winds up and the line it will strike along.</summary>
     public Rgba32 Telegraph { get; init; } = new(230, 70, 60);
@@ -70,6 +74,12 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public SoundCue SlainCue { get; init; } = SoundCue.Slain;
 
     public int Weight { get; init; } = 1;
+
+    /// <summary>The Floor whose Encounters roll it.</summary>
+    public int Floor { get; init; } = 1;
+
+    /// <summary>Whether it is always Burning, unhurt by it, and sets alight what burns under it; water puts it out only while it stands in it.</summary>
+    public bool Aflame { get; init; }
 
     public int MostPerRoom { get; init; } = int.MaxValue;
 
@@ -99,7 +109,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Name = "THE BROOD MOTHER",
             Epithet = "MATRON OF THE DEEP NEST",
             RiseTicks = 210,
-            Descends = true,
+            Arrival = Arrival.Descend,
             Telegraph = new(190, 110, 255),
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.BossRoar,
@@ -108,5 +118,40 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.BroodNest),
         });
         kinds.Exclude(builder.Id(BroodMother));
+
+        // The Ember Depths, Floor 2.
+        kinds.Register(new EnemyKind(builder.Id(Cinderling), new WeaveBrain()) { Health = 10, Speed = Sub * 11 / 20, Radius = 3, Sprite = Cinderling, Weight = 5, Floor = 2, Aflame = true, Telegraph = new(255, 150, 50) });
+        kinds.Register(new EnemyKind(builder.Id(SlagBrute), new LobBrain()) { Health = 34, Speed = Sub / 4, Radius = 6, KnockPercent = 40, Sprite = SlagBrute, Weight = 3, MostPerRoom = 2, Floor = 2, Telegraph = new(255, 110, 40) });
+        kinds.Register(new EnemyKind(builder.Id(AshWraith), new PulseBrain()) { Health = 16, Speed = Sub * 7 / 20, Sprite = AshWraith, Weight = 3, MostPerRoom = 2, Floor = 2, Telegraph = new(255, 200, 120) });
+
+        // Floor 2's Boss.
+        kinds.Register(new EnemyKind(builder.Id(CinderColossus), new ColossusBrain())
+        {
+            Health = 750,
+            Speed = Sub * 3 / 10,
+            Radius = 10,
+            KnockPercent = 5,
+            Sprite = CinderColossus,
+            Name = "THE CINDER COLOSSUS",
+            Epithet = "WARDEN OF THE CRUCIBLE",
+            RiseTicks = 210,
+            Arrival = Arrival.Emerge,
+            Telegraph = new(255, 140, 40),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.ColossusRoar,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 2,
+            BossOf = 2,
+            Arena = builder.Id(RoomKind.Crucible),
+        });
+        kinds.Exclude(builder.Id(CinderColossus));
     }
+}
+
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, or bursting up through the floor.</summary>
+public enum Arrival : byte
+{
+    Rise,
+    Descend,
+    Emerge,
 }

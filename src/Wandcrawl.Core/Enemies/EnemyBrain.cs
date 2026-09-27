@@ -21,7 +21,7 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
 /// <summary>
 /// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
 /// if any, and a Boss's greater acts: a ring of Shots, adds summoned, Lobs thrown. <see cref="Windup"/>
-/// marks the tick an attack's Telegraph starts.
+/// marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a charging body slams into a wall.
 /// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
@@ -34,6 +34,8 @@ public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
     public Lobbing? Lob { get; init; }
 
     public bool Windup { get; init; }
+
+    public bool Impact { get; init; }
 }
 
 /// <summary>
@@ -67,9 +69,10 @@ public readonly record struct Summoning(IReadOnlyList<NamespacedId> Kinds, int M
 
 /// <summary>
 /// <paramref name="Count"/> Lobs thrown at once: the first at the Wizard's feet, the rest up to
-/// <paramref name="Spread"/> Cells round it, each landing after <paramref name="Flight"/> ticks.
+/// <paramref name="Spread"/> Cells round it, each landing after <paramref name="Flight"/> ticks; with
+/// <paramref name="AlightEvery"/> above 0, every that many Cells of its splash land alight.
 /// </summary>
-public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage);
+public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage, int AlightEvery = 0);
 
 /// <summary>
 /// How an Enemy Kind fights: each tick it reads its <see cref="EnemySense"/>, moves its <see cref="Enemy"/>
@@ -100,6 +103,9 @@ public abstract class EnemyBrain
 
     /// <summary>Whether <paramref name="self"/> is rushing along its aim.</summary>
     public virtual bool Rushing(in Enemy self) => false;
+
+    /// <summary>Whether <paramref name="self"/> stands stunned, open to the Wizard.</summary>
+    public virtual bool Stunned(in Enemy self) => false;
 
     /// <summary>A step of <paramref name="speed"/> along (dx, dy); blocked a while, a step aside, round the wall in the way.</summary>
     protected static EnemyAct Walk(ref Enemy self, in EnemySense sense, long dx, long dy, int speed)
@@ -291,4 +297,157 @@ public sealed class KeepBrain : EnemyBrain
 
         return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
     }
+}
+
+/// <summary>
+/// Scuttles at the Wizard weaving from side to side, a full weave every <see cref="Beat"/> ticks, leaning
+/// aside at most <see cref="Lean"/> out of 256 of its step, and runs straight in over the last
+/// <see cref="Straight"/> Cells. <see cref="Enemy.Timer"/> counts through the beat.
+/// </summary>
+public sealed class WeaveBrain : EnemyBrain
+{
+    public int Beat { get; init; } = 48;
+
+    public int Lean { get; init; } = 220;
+
+    public int Straight { get; init; } = 36;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        var (dx, dy) = ((long)sense.ToWizardX, (long)sense.ToWizardY);
+        if (sense.Distance <= Straight * Position.SubCells)
+        {
+            return Walk(ref self, sense, dx, dy, sense.Kind.Speed);
+        }
+
+        // A triangle wave from -Lean to Lean over one beat, turned across the way to the Wizard.
+        self.Timer = (self.Timer + 1) % Beat;
+        var lean = Math.Abs((self.Timer * 4 * Lean / Beat) - (2 * Lean)) - Lean;
+        return Walk(ref self, sense, (dx * 256) - (dy * lean), (dy * 256) + (dx * lean), sense.Kind.Speed);
+    }
+}
+
+/// <summary>
+/// Keeps <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard, and when it may, heaves for
+/// <see cref="Windup"/> ticks (its Telegraph) and lobs <see cref="Count"/> globs of <see cref="Material"/>:
+/// the first at the Wizard's feet, the rest up to <see cref="Spread"/> Cells round it, landing after
+/// <see cref="Flight"/> ticks.
+/// </summary>
+public sealed class LobBrain : EnemyBrain
+{
+    public const byte Lumber = Start;
+    public const byte Heave = 2;
+
+    public int Near { get; init; } = 80;
+
+    public int Far { get; init; } = 150;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to lob.</summary>
+    public int Reach { get; init; } = 200;
+
+    public int Windup { get; init; } = 40;
+
+    public (int Least, int Most) Between { get; init; } = (110, 180);
+
+    public int Count { get; init; } = 2;
+
+    public int Spread { get; init; } = 30;
+
+    public int Flight { get; init; } = 44;
+
+    public MaterialId Material { get; init; } = MaterialId.Fire;
+
+    /// <summary>Cells of <see cref="Material"/> each glob splashes.</summary>
+    public int Amount { get; init; } = 40;
+
+    public int Damage { get; init; } = 1;
+
+    public override int Telegraph(in Enemy self) => self.Phase == Heave ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Phase == Heave)
+        {
+            if (--self.Timer > 0)
+            {
+                return EnemyAct.Still;
+            }
+
+            (self.Phase, self.Cooldown) = (Lumber, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+            return EnemyAct.Still with { Lob = new Lobbing(Count, Spread, Flight, Material, Amount, Damage) };
+        }
+
+        if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+        {
+            (self.Phase, self.Timer) = (Heave, Windup);
+            return EnemyAct.Still;
+        }
+
+        return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+    }
+}
+
+/// <summary>
+/// Drifts <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard, and when it may, flares for
+/// <see cref="Windup"/> ticks (its Telegraph: the spokes of its ring drawn round it, turned to follow the
+/// Wizard until the last <see cref="Lock"/>), then bursts a ring of <see cref="Shots"/> Shots all round, one
+/// of them flying at where the Wizard stood. <see cref="Enemy.AimX"/> holds the angle of that Shot.
+/// </summary>
+public sealed class PulseBrain : EnemyBrain
+{
+    public const byte Drift = Start;
+    public const byte Flare = 2;
+
+    public int Near { get; init; } = 60;
+
+    public int Far { get; init; } = 120;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to flare.</summary>
+    public int Reach { get; init; } = 180;
+
+    public int Windup { get; init; } = 42;
+
+    public int Lock { get; init; } = 10;
+
+    public (int Least, int Most) Between { get; init; } = (110, 180);
+
+    public int Shots { get; init; } = 8;
+
+    public int ShotSpeed { get; init; } = Position.SubCells * 7 / 8;
+
+    public int ShotDamage { get; init; } = 1;
+
+    public override int Telegraph(in Enemy self) => self.Phase == Flare ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override RingOfShots? RingAhead(in Enemy self) => self.Phase == Flare ? Ring(self) : null;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Phase == Flare)
+        {
+            if (self.Timer > Lock)
+            {
+                self.AimX = IntMath.Angle(sense.ToWizardX, sense.ToWizardY);
+            }
+
+            if (--self.Timer > 0)
+            {
+                return EnemyAct.Still;
+            }
+
+            (self.Phase, self.Cooldown) = (Drift, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+            return EnemyAct.Still with { Ring = Ring(self) };
+        }
+
+        if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+        {
+            (self.Phase, self.Timer, self.AimX) = (Flare, Windup, IntMath.Angle(sense.ToWizardX, sense.ToWizardY));
+            return EnemyAct.Still;
+        }
+
+        return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+    }
+
+    // No gap: every Shot of the ring flies.
+    private RingOfShots Ring(in Enemy self) => new(Shots, self.AimX, 0, 0, ShotSpeed, ShotDamage);
 }

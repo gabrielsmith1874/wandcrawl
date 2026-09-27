@@ -172,6 +172,20 @@ public class EffectsTests
     }
 
     [Fact]
+    public void A_ring_asked_wider_than_any_circle_draws_through_its_whole_life()
+    {
+        var effects = new Effects(1);
+        effects.Burst(EffectLook.Dust, 0, 0, 0, 200, 20, BurstParts.Ring | BurstParts.Flat);
+        effects.Burst(EffectLook.Fire, 0, 0, 0, 200, 20, BurstParts.Core | BurstParts.Ring);
+
+        for (var t = 0; t < 20; t++)
+        {
+            Assert.True(Lit(Draw(effects, new Camera(-240, -135))) > 0);
+            effects.Step();
+        }
+    }
+
+    [Fact]
     public void A_mote_is_drawn_where_the_camera_sees_it()
     {
         var effects = new Effects(1);

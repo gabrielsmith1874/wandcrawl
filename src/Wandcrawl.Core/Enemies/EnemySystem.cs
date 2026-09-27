@@ -8,13 +8,14 @@ using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Enemies;
 
-/// <summary>What an enemy did on the last tick that is heard or seen: started a Telegraph, fired, summoned adds or lobbed.</summary>
+/// <summary>What an enemy did on the last tick that is heard or seen: started a Telegraph, fired, summoned adds, lobbed or slammed into a wall.</summary>
 public enum EnemyEvent : byte
 {
     Windup,
     Fired,
     Summoned,
     Lobbed,
+    Impact,
 }
 
 /// <summary>
@@ -130,6 +131,11 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
             _events.Add((EnemyEvent.Windup, at, enemy.Kind));
         }
 
+        if (act.Impact)
+        {
+            _events.Add((EnemyEvent.Impact, at, enemy.Kind));
+        }
+
         if (act.Fire is { } shot)
         {
             _fired.Add((at, shot));
@@ -159,7 +165,7 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
             {
                 // The first lands at the Wizard's feet, the rest round it.
                 var (dx, dy) = i == 0 ? (0, 0) : IntMath.Around(0, 0, rng.NextInt(lob.Spread / 2, lob.Spread + 1), (rng.NextInt(Turns.Whole / lob.Count) + (i * Turns.Whole / lob.Count)) % Turns.Whole);
-                _lobbed.Add((at, new Lob(target.X + (dx * Sub), target.Y + (dy * Sub), lob.Flight, lob.Material, lob.Amount, lob.Damage)));
+                _lobbed.Add((at, new Lob(target.X + (dx * Sub), target.Y + (dy * Sub), lob.Flight, lob.Material, lob.Amount, lob.Damage, lob.AlightEvery)));
             }
 
             _events.Add((EnemyEvent.Lobbed, at, enemy.Kind));

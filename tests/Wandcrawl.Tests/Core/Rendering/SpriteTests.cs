@@ -135,6 +135,48 @@ public class SpriteTests
     }
 
     [Fact]
+    public void A_clipped_sprite_draws_nothing_on_or_below_its_clip_row()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 10, SpriteLayer.Scenery, clip: 9);
+        batch.Draw(frame, atlas, default);
+
+        Assert.Equal(Red, frame[10, 8]);
+        Assert.NotEqual(Red, frame[10, 9]);
+        Assert.NotEqual(Red, frame[10, 10]);
+    }
+
+    [Fact]
+    public void A_standing_sprite_clipped_above_its_foot_leaves_no_shadow()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 16, SpriteLayer.Standing, clip: 12);
+        batch.Draw(frame, atlas, default);
+
+        Assert.All(frame.Pixels.ToArray(), p => Assert.Equal(default, p));
+    }
+
+    [Fact]
+    public void A_standing_sprite_clipped_just_below_its_foot_casts_no_shadow_on_the_clip_row()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 11, SpriteLayer.Standing, clip: 12);
+        batch.Draw(frame, atlas, default);
+
+        Assert.NotEqual(default, frame[10, 11]);
+        Assert.All(Enumerable.Range(0, 20), x => Assert.Equal(default, frame[x, 12]));
+    }
+
+    [Fact]
     public void Sprites_lower_on_screen_draw_over_those_behind_whatever_the_add_order()
     {
         var atlas = TwoSquares();
