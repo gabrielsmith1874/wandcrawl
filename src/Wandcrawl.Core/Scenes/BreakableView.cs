@@ -15,14 +15,13 @@ namespace Wandcrawl.Core.Scenes;
 /// </summary>
 internal sealed class BreakableView(StructureView props, Effects effects)
 {
-    /// <summary>Every Breakable standing in the world.</summary>
-    public static readonly QueryDescription Standing = new QueryDescription().WithAll<Breakable, Position>();
+    // Every Breakable standing in the world.
+    private static readonly QueryDescription Standing = new QueryDescription().WithAll<Breakable, Position>();
 
     private const int Sub = Position.SubCells;
 
-    // The Palette's Rust and Wood Ramps, which the Sprites are painted in, so the shards match them.
-    private static readonly EffectLook Clay = new(Ramp.Of(0x24120e, 0x4a2216, 0x76381e, 0xa6582a, 0xd08a44, 0xf0c078), Rgba32.Black);
-    private static readonly EffectLook Wood = new(Ramp.Of(0x1e1218, 0x3a2220, 0x5e3a28, 0x8a5a36, 0xb4804c), Rgba32.Black);
+    // What each look breaks into, by PropKind: the Ramp its Sprite is painted in.
+    private readonly EffectLook[] _shards = Shards();
 
     private readonly List<Prop> _standing = [];
 
@@ -49,10 +48,18 @@ internal sealed class BreakableView(StructureView props, Effects effects)
         foreach (var (look, x, y) in broken)
         {
             var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
-            var shards = look == PropKind.Urn ? Clay : Wood;
+            var shards = _shards[(int)look];
             effects.Burst(shards, sx, sy, 0, 7, 10, BurstParts.Ring | BurstParts.Flat);
             effects.Spray(MoteKind.Debris, shards, sx, sy, Sub * 5, 20, 260, 0, Turns.Whole, 40, lift: 170, size: 2);
             effects.Spray(MoteKind.Smoke, EffectLook.Dust, sx, sy, Sub * 2, 5, 60, 0, Turns.Whole, 28, lift: 40, size: 3);
         }
+    }
+
+    private static EffectLook[] Shards()
+    {
+        var shards = new EffectLook[Enum.GetValues<PropKind>().Length];
+        Array.Fill(shards, EffectLook.Wood);
+        shards[(int)PropKind.Urn] = EffectLook.Clay;
+        return shards;
     }
 }

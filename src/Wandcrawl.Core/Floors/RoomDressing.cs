@@ -22,9 +22,6 @@ public abstract partial class RoomScript
     // A Breakable's reach round the Cell it stands on, the widest as it is drawn: a stack of crates.
     private const int BreakableHalf = 7;
 
-    // The Breakables, one in three a barrel of oil.
-    private static readonly Breakable[] BreakableKinds = [new(PropKind.Urn, MaterialId.None), new(PropKind.Crates, MaterialId.None), new(PropKind.Barrel, MaterialId.Oil)];
-
     /// <summary>Where the Breakables stand, in a fixed order.</summary>
     public List<(Breakable Breakable, int X, int Y)> Breakables { get; } = [];
 
@@ -45,9 +42,11 @@ public abstract partial class RoomScript
     /// <summary>Stands up to <see cref="MostBreakables"/> Breakables near the walls, scattered as props are, clear of every prop.</summary>
     protected void ScatterBreakables()
     {
+        // One in three a barrel of oil.
+        Breakable[] kinds = [new(PropKind.Urn, MaterialId.None), new(PropKind.Crates, MaterialId.None), new(PropKind.Barrel, MaterialId.Oil)];
         foreach (var (x, y) in Spots(BreakableSalt, 28, 16, BreakableHalf, (x, y) => NearWall(x, y, 22) && !NearDoorway(x, y)))
         {
-            Breakables.Add((BreakableKinds[Roll(BreakableSalt + 3, x, y) * BreakableKinds.Length / 100], x, y));
+            Breakables.Add((kinds[Roll(BreakableSalt + 3, x, y) * kinds.Length / 100], x, y));
             if (Breakables.Count == MostBreakables)
             {
                 return;

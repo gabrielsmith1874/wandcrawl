@@ -99,6 +99,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
     private static readonly QueryDescription Bodies = new QueryDescription().WithAll<Enemy, Health>();
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob>();
+    private static readonly QueryDescription Breakables = new QueryDescription().WithAll<Breakable, Position>();
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
 
     private readonly Run _run;
@@ -541,7 +542,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
-        foreach (ref var chunk in _run.World.Query(BreakableView.Standing))
+        foreach (ref var chunk in _run.World.Query(Breakables))
         {
             var breakables = chunk.GetSpan<Breakable>();
             var positions = chunk.GetSpan<Position>();
@@ -571,7 +572,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
         _run.World.Destroy(Lobs);
-        _run.World.Destroy(BreakableView.Standing);
+        _run.World.Destroy(Breakables);
         _effects.Clear();
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
