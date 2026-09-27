@@ -150,7 +150,7 @@ _Avoid_: Bullet
 The kind of Spell that sits in a Socket and changes only the Projectile of its place and that Projectile's Payloads, such as more damage, and raises their cost by its Mana Multiplier.
 
 **Socket**:
-Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
+Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place starts with; combining two of a Projectile grows a place by one, twice at most.
 
 **Mana Multiplier**:
 The percent a Modifier multiplies the Mana cost of its Projectile and that Projectile's Payloads by.
@@ -162,7 +162,7 @@ A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, c
 The Modifiers that count as one under a Projectile: a Modifier and its stronger form, such as Damage+ and Damage++. A Projectile holds at most one Modifier of each Family.
 
 **Combine**:
-To put a Modifier down on the same Modifier in the Wand, which turns the two into its stronger form, written with a second "+", and frees a Socket. A stronger form combines no further.
+To put a Spell down on the same Spell in the Wand. Two of a Modifier turn into its stronger form, written with a second "+", and free a Socket; a stronger form combines no further. Two of a Projectile become one, and the place it was put on grows by a Socket, at most twice.
 _Avoid_: Fuse, upgrade
 
 **Chain**:
@@ -212,7 +212,7 @@ _Avoid_: Crosshair
 One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
 
 **Room Kind**:
-One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
+One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. Each belongs to one Floor, the only one that rolls it. A quiet Room Kind holds no hazard, so a Floor may start and end in it. No two Rooms of a Floor are of one Room Kind.
 
 **Room Map**:
 A Room Kind drawn by hand as rows of glyphs, each glyph a square of Cells: its floors, pools, walls, props and Vents. The Room's walls, Doors and exit stairs are laid round it as for any Room.
@@ -234,11 +234,11 @@ _Avoid_: Hallway
 Said of a Room while enemies remain in it. Its Doors lock once the Wizard is inside and open when the last enemy is slain.
 
 **Floor**:
-One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room. Not the ground a Room stands on, which is Ground.
+One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room, its Rooms and enemies its own. The run is won at the foot of the last Floor's Exit Stairs. Not the ground a Room stands on, which is Ground.
 _Avoid_: Chamber
 
 **Exit Stairs**:
-The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Descent plays, the Floor Cleared screen shows, then the next Floor begins with the Arrival. In a Boss Room they lead nowhere until the Boss has fallen.
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Descent plays, the Floor Cleared screen shows, then the next Floor begins with the Arrival, or on the last Floor the Victory screen shows. In a Boss Room they lead nowhere until the Boss has fallen.
 
 **Stairwell**:
 How the Exit Stairs look: a well of steps going down into the dark inside a rim of stone cut with sigils, a stone post at each top corner. Its sigils pulse and its posts' crystals burn while the stairs lead down; before that a red ward bars it, and shatters when the Boss falls.
@@ -248,6 +248,9 @@ The Wizard going down the Exit Stairs: it walks down the steps and out of sight 
 
 **Arrival**:
 The Wizard coming onto a Floor: the view opens on it dropping into the start Room, landing in a burst of frost.
+
+**Ember Depths**:
+Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brimstone and cooled flows under a red light, and Enemy Kinds of its own.
 
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
@@ -275,7 +278,7 @@ _Avoid_: Fast travel, teleport
 An Entity that fights the Wizard in a Room, of one Enemy Kind. It spawns when its Room's Doors lock and is slain when its Health runs out.
 
 **Enemy Kind**:
-One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots.
+One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots. Each belongs to one Floor, whose Encounters alone roll it.
 _Avoid_: Enemy type, monster class
 
 **Boss**:
@@ -311,7 +314,7 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, a Boss rearing with the spokes of the ring of Shots it will burst, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, a Boss rearing with the spokes of the ring of Shots it will burst, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
@@ -323,8 +326,15 @@ A glob of a Material an enemy throws in an arc over everything, landing where it
 **Burning**:
 Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
+**Aflame**:
+Said of an Enemy Kind that is always Burning yet never hurt by it, such as the cinderling, so it sets alight what burns under its feet. Water puts it out only while it stands in it.
+
 **Game Over**:
 The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
+
+**Victory**:
+The screen shown when the Wizard reaches the foot of the last Floor's Exit Stairs. The run is won; the next begins, on a new seed, when the player asks.
+_Avoid_: Win screen
 
 ### Play
 

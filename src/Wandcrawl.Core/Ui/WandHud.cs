@@ -124,7 +124,7 @@ public sealed class WandHud
         }
 
         var modifiers = 0;
-        for (var s = 0; s < wand.Stats.Sockets; s++)
+        for (var s = 0; s < wand.SocketsOf(place); s++)
         {
             modifiers += wand.Slots[wand.SocketSlot(place, s)] is null ? 0 : 1;
         }

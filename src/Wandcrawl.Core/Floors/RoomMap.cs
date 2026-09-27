@@ -12,7 +12,7 @@ public readonly record struct VentPlan(char Mark, MaterialId Material, int Perio
 /// <summary>
 /// A Room Map: a Room kind drawn by hand as rows of glyphs of equal length, each a square of
 /// <see cref="Glyph"/> Cells, the whole map the Room's Inside; the Room's walls, Doors and exit stairs
-/// are laid round it as for any Room. The glyphs: <c>#</c> a masonry wall, <c>.</c> the map's
+/// are laid round it as for any Room, of its <see cref="Wall"/>. The glyphs: <c>#</c> a wall of its <see cref="Wall"/>, <c>.</c> the map's
 /// <see cref="Ground"/>, <c>+</c> flagstone, <c>,</c> moss, <c>'</c> grass, <c>:</c> sand, <c>;</c> ash,
 /// <c>=</c> glass, <c>%</c> a low heap of rubble, <c>~</c> deep water over sand, <c>-</c> a shallow puddle,
 /// <c>o</c> a shallow slick of oil, <c>O</c> a deep pit of oil, <c>*</c> ice, <c>_</c> a chasm; and marks,
@@ -31,6 +31,12 @@ public sealed record RoomMap(string Name, string Map, MaterialId Ground)
     public const string DryGlyphs = ".+,':;=";
 
     public IReadOnlyList<VentPlan> Vents { get; init; } = [];
+
+    /// <summary>The Floor a Room of it is rolled on.</summary>
+    public int Floor { get; init; } = 1;
+
+    /// <summary>What its walls, and the Room's round it, are built of.</summary>
+    public MaterialId Wall { get; init; } = MaterialId.Masonry;
 
     /// <summary>Moss grows over the Ground where a noise field passes this, out of 255; above it, none does.</summary>
     public int Moss { get; init; } = 256;

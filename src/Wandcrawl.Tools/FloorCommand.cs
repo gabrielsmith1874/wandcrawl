@@ -17,10 +17,11 @@ namespace Wandcrawl.Tools;
 /// run, every Cell as generated. With <c>--room</c> it plays the <c>floor</c> scene, walking the Wizard
 /// from the start Room by the Doors to that Room of Floor <c>--depth</c> (a <see cref="FloorPilot"/> first
 /// fights down to it; down the stairs, for the exit Room, through the Floor Cleared screen onto the next
-/// Floor), and writes the lit frame half a second after it gets there (a second into the next Floor, for the exit Room);
+/// Floor, or to the Victory screen on the last), and writes the lit frame half a second after it gets there
+/// (a second into the next Floor, for the exit Room);
 /// <c>--every</c> also writes a frame every that many ticks of the walk and of that half second, the tick in each file name;
-/// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key with its Modifiers after "+"
-/// and a Trigger's Payload after "/") in place of the starting Deck;
+/// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key, "*" and how many Sockets its place
+/// grew by when any, its Modifiers after "+" and a Trigger's Payload after "/") in place of the starting Deck;
 /// <c>--edit</c> presses the edit input on arrival and points at that slot, so its tooltip shows.
 /// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
 /// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
@@ -51,10 +52,16 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             throw new UsageException("'--log' needs '--room': the Floor overview plays nothing to log.");
         }
 
+        var depth = cli.OptionalInt("depth", fallback: 1, min: 1);
+        if (depth > Content.Base.LastFloor)
+        {
+            throw new UsageException($"'--depth' is at most {Content.Base.LastFloor}, the last Floor of a run.");
+        }
+
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
-            cli.OptionalInt("depth", fallback: 1, min: 1),
+            depth,
             cli.OptionalInt("room", fallback: -1, min: 0),
             cli.OptionalInt("every", fallback: 0, min: 1),
             cli.OptionalInt("scale", fallback: 1, min: 1),
