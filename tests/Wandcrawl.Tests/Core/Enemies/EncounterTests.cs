@@ -8,6 +8,7 @@ using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 using Wandcrawl.Tests.Core.Materials;
 
 namespace Wandcrawl.Tests.Core.Enemies;
@@ -20,14 +21,14 @@ public class EncounterTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(3UL)]
-    public void The_start_room_is_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
+    public void The_start_room_and_the_shop_are_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
     {
-        using var scene = new FloorScene(seed, Content.Base);
+        using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck);
         var plan = scene.Floor.Plan;
 
         foreach (var room in plan.Rooms.Where(r => r.Index != plan.Exit))
         {
-            var safe = room.Index == plan.Start;
+            var safe = room.Index == plan.Start || room.Index == plan.Shop;
             Assert.Equal(!safe, scene.Floor.IsGuarded(room.Index));
             Assert.InRange(scene.Encounters.Roster(room.Index).Count, safe ? 0 : 3, safe ? 0 : 8);
         }
@@ -39,7 +40,7 @@ public class EncounterTests
     [Fact]
     public void Entering_a_guarded_room_locks_its_doors_and_spawns_its_enemies_behind_a_telegraph_at_open_cells_away_from_the_wizard()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var room = WalkIntoFirstGuardedRoom(host, scene);
         var plan = scene.Floor.Plan;
@@ -65,7 +66,7 @@ public class EncounterTests
     [Fact]
     public void Slaying_the_last_enemy_opens_the_doors_gives_back_health_and_the_room_stays_cleared()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var room = WalkIntoFirstGuardedRoom(host, scene);
         host.Run(EncounterSystem.SpawnTicks);
@@ -108,7 +109,7 @@ public class EncounterTests
     [Fact]
     public void When_the_wizard_dies_the_world_holds_still_and_a_press_after_the_game_over_screen_asks_for_the_hub()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         host.Step();
         scene.World.Get<Health>(Wizard(scene.World)).Points = 0;
@@ -133,7 +134,7 @@ public class EncounterTests
     [Fact]
     public void Space_mashed_to_dodge_does_not_restart_from_the_game_over_screen_but_enter_does()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         host.Step();
         scene.World.Get<Health>(Wizard(scene.World)).Points = 0;
@@ -151,7 +152,7 @@ public class EncounterTests
     public void The_session_returns_to_the_hub_on_a_new_seed_when_the_run_is_over()
     {
         using var session = new PlaySession(new MemorySettingsStore(), new Settings(), FloorScene.Name, 7, Content.Base);
-        session.AdvanceFrame(default);
+        session.AdvanceFrame(new TickInput(0, 0, 0, 0, InputActions.Confirm));
         var scene = (FloorScene)session.Scene;
         scene.World.Get<Health>(Wizard(scene.World)).Points = 0;
         for (var i = 0; i <= FloorScene.GameOverTicks; i++)
@@ -169,8 +170,8 @@ public class EncounterTests
     [Fact]
     public void A_fight_is_the_same_on_any_worker_count()
     {
-        using var one = new SimulationHost(new FloorScene(2, Content.Base, workers: 1));
-        using var four = new SimulationHost(new FloorScene(2, Content.Base, workers: 4));
+        using var one = new SimulationHost(new FloorScene(2, Content.Base, workers: 1, deck: BaseSpells.StartingDeck));
+        using var four = new SimulationHost(new FloorScene(2, Content.Base, workers: 4, deck: BaseSpells.StartingDeck));
         var (a, b) = ((FloorScene)one.Scene, (FloorScene)four.Scene);
         var (pilotA, pilotB) = (new FloorPilot(), new FloorPilot());
         for (var i = 0; i < 1500; i++)
@@ -188,10 +189,10 @@ public class EncounterTests
     }
 
     /// <summary>Walks from the start Room into its first neighbor, not fighting, until that Room's enemies spawn; returns the Room.</summary>
-    private static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
+    internal static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
     {
         var plan = scene.Floor.Plan;
-        var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
+        var room = FirstGuarded(scene.Floor);
         var route = FloorRoute.Between(plan, plan.Start, room);
         while (!scene.Encounters.HasSpawned(room))
         {
@@ -209,7 +210,32 @@ public class EncounterTests
         return all;
     }
 
-    private static Entity Wizard(World world)
+    /// <summary>The guarded Room, not the exit, found first going out from the start through Rooms that are not guarded, such as the shop.</summary>
+    private static int FirstGuarded(Floor floor)
+    {
+        var plan = floor.Plan;
+        var seen = new HashSet<int> { plan.Start };
+        var queue = new Queue<int>([plan.Start]);
+        while (queue.TryDequeue(out var at))
+        {
+            foreach (var next in plan.Rooms[at].Doors.Select(plan.Beyond).Where(seen.Add))
+            {
+                if (floor.IsGuarded(next) && next != plan.Exit)
+                {
+                    return next;
+                }
+
+                if (!floor.IsGuarded(next))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No guarded Room is reachable through Rooms that are not.");
+    }
+
+    internal static Entity Wizard(World world)
     {
         var found = new List<Entity>();
         world.Query(new QueryDescription().WithAll<Wizard>(), entity => found.Add(entity));

@@ -10,7 +10,7 @@ namespace Wandcrawl.Art.Scripts;
 /// place. On the north wall a crimson banner and a torch in its bracket; on the floor candles, an urn,
 /// a stone coffin, a barrel and stacked crates, a spire of rock, glowing mushrooms and reeds; flat on
 /// the ground bones, a crack, a rug, pebbles, a sheet of silk and a cobweb in the corner; the Brood
-/// Mother's egg sacs; and a shut Door's iron gate,
+/// Mother's egg sacs; the Shop's Stall and its Shopkeeper, cowering behind it; and a shut Door's iron gate,
 /// across or along its doorway, with the red sigil that seals a locked one.
 /// </summary>
 internal static class DressingScripts
@@ -33,6 +33,11 @@ internal static class DressingScripts
         yield return new Sprite(SpriteNames.Mushrooms, Mushrooms(), 5, 9);
         yield return new Sprite(SpriteNames.Reeds, Reeds(), 6, 15);
         yield return new Sprite(SpriteNames.EggSac, EggSac(), 7, 11);
+        yield return new Sprite(SpriteNames.Stall, Stall(), StallHalf + 1, 17);
+        for (var f = 0; f < SpriteNames.ShopkeeperFrames; f++)
+        {
+            yield return new Sprite(SpriteNames.Shopkeeper(f), Shopkeeper(f), 7, 16);
+        }
         yield return new Sprite(SpriteNames.Web, Web(), 12, 8);
         yield return new Sprite(SpriteNames.Bones, Bones(), 6, 4);
         yield return new Sprite(SpriteNames.Crack, Crack(rng), 9, 4);
@@ -280,6 +285,97 @@ internal static class DressingScripts
     }
 
     /// <summary>A crate with a smaller one in front of it, planked and nailed.</summary>
+    // Half the Stall's width, as wide as its row of Wares with room at either end.
+    private const int StallHalf = Shop.Apart + 16;
+
+    /// <summary>
+    /// The Shop's Stall seen from above at a slant: a planked counter top lit from the top left, a gold
+    /// trim along its front edge, a striped crimson drape hanging below it in scallops, and a stout leg at
+    /// either end.
+    /// </summary>
+    private static Canvas Stall()
+    {
+        const int Wide = (2 * StallHalf) + 1;
+        var c = new Canvas(Wide + 2, 19);
+        for (var x = 0; x < Wide; x++)
+        {
+            var fall = 0.0015 * x;
+            for (var y = 0; y < 4; y++)
+            {
+                c.Put(x + 1, y + 1, Palette.Wood, (y == 0 ? 0.82 : 0.7) - fall - (x % 12 == 11 ? 0.18 : 0));
+            }
+
+            c.Put(x + 1, 5, Palette.Gold, 0.7 - fall);
+            var hem = x % 8 is >= 2 and <= 5 ? 15 : 14;
+            for (var y = 6; y <= hem; y++)
+            {
+                c.Put(x + 1, y, Palette.Blood, (x / 4 % 2 == 0 ? 0.62 : 0.46) - fall - (0.012 * y));
+            }
+        }
+
+        foreach (var left in (int[])[2, Wide - 5])
+        {
+            for (var y = 15; y <= 17; y++)
+            {
+                for (var x = left; x < left + 3; x++)
+                {
+                    c.Put(x + 1, y, Palette.Wood, x == left ? 0.3 : 0.18);
+                }
+            }
+        }
+
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
+    /// <summary>
+    /// The Shopkeeper, crouched and cowering: hands clasped over a green cap, wide eyes glancing about, mouth
+    /// agape and a bead of sweat, a green tunic belted in gold. Frame <paramref name="frame"/> trembles a pixel
+    /// aside and glances the other way.
+    /// </summary>
+    private static Canvas Shopkeeper(int frame)
+    {
+        string[] rows =
+        [
+            "....sSsSs....",
+            "...sSSSSSs...",
+            "..cccCCCCCc..",
+            ".sCcCCCCCCCs.",
+            ".sSsSSSSSSdS.",
+            frame == 0 ? ".SspwSSSpwdS." : ".SswpSSSwpdS.",
+            ".SSwwSSSwwdS.",
+            "..SSSSoSSSd..",
+            "..TSSSoSSdT..",
+            ".TTTSSSSdTTT.",
+            "TTtTTTTTTTtTT",
+            "TtttTTTTTttTT",
+            "TtttgggggttTT",
+            "TtttTTTTTttTT",
+            ".TTTTTTTTTTT.",
+            ".dd.......dd.",
+        ];
+        var c = new Canvas(16, 18);
+        c.Stamp(1 + frame, 1, rows, ch => ch switch
+        {
+            's' => Palette.Skin[3],
+            'S' => Palette.Skin[2],
+            'd' => Palette.Skin[1],
+            'o' => Palette.Skin[0],
+            'c' => Palette.Moss[4],
+            'C' => Palette.Moss[3],
+            'w' => Palette.Bone[4],
+            'p' => Palette.Outline,
+            't' => Palette.Moss[3],
+            'g' => Palette.Gold[3],
+            _ => Palette.Moss[2],
+        });
+        c.Outline(Palette.Outline);
+
+        // A bead of sweat off the brow, clear of the outline.
+        c.Set(13 + frame, 3 + frame, Palette.Frost[^1]);
+        return c;
+    }
+
     private static Canvas Crates()
     {
         var c = new Canvas(17, 17);
@@ -298,7 +394,8 @@ internal static class DressingScripts
             {
                 var onTop = row < top;
                 var plank = onTop ? column % 4 == 3 : row % 3 == 2;
-                c.Put(x + column, y + row, Palette.Wood, (onTop ? 0.72 : 0.42) - (0.015 * column) - (plank ? 0.14 : 0));
+                // The front stays a step above a dark floor, so a crate reads whole, not as a lid alone.
+                c.Put(x + column, y + row, Palette.Wood, (onTop ? 0.72 : 0.56) - (0.015 * column) - (plank ? (onTop ? 0.14 : 0.08) : 0));
             }
         }
 

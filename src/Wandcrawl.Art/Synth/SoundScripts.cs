@@ -270,6 +270,34 @@ public static class SoundScripts
         {
             Reverb = new(0.35, 0.8, 0.4),
         },
+        // The Cinder Colossus: a deep grinding bellow, its furnace roaring up under it.
+        SoundCue.ColossusRoar => new(
+            -24,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 44, 0.05), PitchEnd = 58, Glide = 0.6, Vibrato = 15, Unison = 3, Detune = 18, Filter = FilterMode.LowPass, Cutoff = Near(r, 420, 0.1), CutoffEnd = 900, Sweep = 0.5, Resonance = 1.2, Attack = 0.15, Hold = 0.4, Decay = 0.4, Drive = 0.9, Gain = 0.75 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.BandPass, Cutoff = Near(r, 500, 0.1), CutoffEnd = 1400, Sweep = 0.6, Attack = 0.2, Hold = 0.35, Decay = 0.4, Tremolo = 0.4, TremoloRate = 9, Gain = 0.6 },
+            new Layer { Osc = Osc.Crackle, Pitch = Near(r, 240, 0.1), Filter = FilterMode.BandPass, Cutoff = 1800, Attack = 0.15, Hold = 0.4, Decay = 0.4, Gain = 0.4 })
+        {
+            Reverb = new(0.35, 0.7),
+        },
+        // The Rime Lich: a hollow keening wail over a howl of icy wind, glass ringing in it.
+        SoundCue.LichWail => new(
+            -25,
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 220, 0.05), PitchEnd = 150, Glide = 0.9, Vibrato = 35, Unison = 3, Detune = 22, Filter = FilterMode.LowPass, Cutoff = 2400, CutoffEnd = 900, Sweep = 0.9, Attack = 0.2, Hold = 0.35, Decay = 0.5, Gain = 0.7 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 900, 0.1), CutoffEnd = 2600, Sweep = 0.8, Resonance = 1.4, Attack = 0.25, Hold = 0.3, Decay = 0.5, Tremolo = 0.3, TremoloRate = 5, Gain = 0.45 },
+            Bell(0.1, Near(r, 1320, 0.03), 0.9, 0.2, 2.7, 1.2))
+        {
+            Reverb = new(0.45, 0.85),
+        },
+        // A charging body slamming into stone: a heavy thud, an iron clang ringing off and chips skittering.
+        SoundCue.Slam => new(
+            -23,
+            new Layer { Pitch = Near(r, 64, 0.05), PitchEnd = 30, Glide = 0.2, Attack = 0.002, Decay = 0.55, Drive = 0.9, Gain = 0.9 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 900, 0.1), CutoffEnd = 150, Sweep = 0.4, Attack = 0.002, Decay = 0.6, Drive = 0.7, Gain = 0.8 },
+            Bell(0.005, Near(r, 220, 0.03), 0.9, 0.35, 2.7, 1.1),
+            new Layer { Start = 0.03, Osc = Osc.Crackle, Pitch = 400, Filter = FilterMode.BandPass, Cutoff = 2400, Decay = 0.4, Gain = 0.4 })
+        {
+            Reverb = new(0.3, 0.7, 0.4),
+        },
         // Lightning: a buzzing crack, a sizzle of static and a bright zing falling away.
         SoundCue.Zap => new(
             -28,
@@ -289,6 +317,23 @@ public static class SoundScripts
             new Layer { Start = 0.05, Osc = Osc.Crackle, Pitch = 320, Filter = FilterMode.BandPass, Cutoff = 2400, Decay = 0.6, Gain = 0.4 })
         {
             Reverb = new(0.3, 0.7, 0.4),
+        },
+        // A Coin picked up: two small high bells a fifth apart, bright and short.
+        SoundCue.Coin => new(
+            -28,
+            Bell(0, Near(r, D5 * 4, 0.02), 0.18, 0.4, 3.5, 1.3),
+            Bell(0.045, Near(r, D5 * 4 * 1.4983, 0.02), 0.3, 0.35, 3.5, 1.1),
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = 7000, Decay = 0.03, Gain = 0.2 }),
+
+        // A Ware bought: a bag of Coins set down and a rising run of three bells on the pentatonic.
+        SoundCue.Buy => new(
+            -24,
+            new Layer { Osc = Osc.Crackle, Pitch = 500, Filter = FilterMode.BandPass, Cutoff = Near(r, 4200, 0.1), Decay = 0.18, Gain = 0.45 },
+            Bell(0.03, D5 * 2, 0.35, 0.35, 3.5, 1.2),
+            Bell(0.1, D5 * 2 * 1.1892, 0.35, 0.35, 3.5, 1.1),
+            Bell(0.17, D5 * 2 * 1.4983, 0.7, 0.4, 3.5, 1))
+        {
+            Reverb = new(0.25, 0.5),
         },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };

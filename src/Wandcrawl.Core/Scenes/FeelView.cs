@@ -14,7 +14,7 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// Game feel over a play scene: the view leaning toward the pointer, screen shake on
 /// hits, kills and hurts, the Wizard's recoil, the Wand floating beside it and the Light
-/// Flash of its orb, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
+/// Flash of its orb, Projectiles trailing light, the damage an enemy takes, from a hit or Burning, rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
 /// Wizard is hurt. Presentation only: never hashed, never read by a system. The scene tells it what
 /// each tick did and it steps with the ticks, so a headless render of a tick is exact.
 /// </summary>
@@ -151,9 +151,9 @@ internal sealed class FeelView(WandView wand)
 
             _hit = _tick;
             _shake.Add(HitTrauma);
-            if (impact.Kind == ImpactKind.Enemy && impact.Damage > 0)
+            if (impact.Kind == ImpactKind.Enemy)
             {
-                Number(impact);
+                Wounded(impact.X, impact.Y, impact.Damage);
             }
         }
     }
@@ -386,20 +386,28 @@ internal sealed class FeelView(WandView wand)
         }
     }
 
-    /// <summary>Adds a hit's damage to a number still showing near it, which follows the hits, or starts one.</summary>
-    private void Number(Impact impact)
+    /// <summary>
+    /// An enemy standing at world Cell (<paramref name="x"/>, <paramref name="y"/>) lost <paramref name="damage"/> on this tick,
+    /// to a hit or to Burning: added to a number still showing near it, which follows the enemy, or a new one.
+    /// </summary>
+    public void Wounded(int x, int y, int damage)
     {
+        if (damage <= 0)
+        {
+            return;
+        }
+
         for (var i = _numbers.Count - 1; i >= 0; i--)
         {
-            var (damage, x, y, first, _) = _numbers[i];
-            if (Math.Abs(x - impact.X) <= MergeCells && Math.Abs(y - impact.Y) <= MergeCells)
+            var (shown, nx, ny, first, _) = _numbers[i];
+            if (Math.Abs(nx - x) <= MergeCells && Math.Abs(ny - y) <= MergeCells)
             {
-                _numbers[i] = (damage + impact.Damage, impact.X, impact.Y, first, _tick);
+                _numbers[i] = (shown + damage, x, y, first, _tick);
                 return;
             }
         }
 
-        _numbers.Add((impact.Damage, impact.X, impact.Y, _tick, _tick));
+        _numbers.Add((damage, x, y, _tick, _tick));
     }
 
     /// <summary>Reddens the edge of the view, <paramref name="strength"/> out of 256 at the very edge, fading inward.</summary>

@@ -14,7 +14,9 @@ namespace Wandcrawl.Core.Enemies;
 /// Doors are locked it fights. It aims
 /// at the nearest enemy past its spawn Telegraph and casts, and holds the clear middle of the Room:
 /// stepping out from under a Lob about to land, stepping aside from the nearest Shot coming at it
-/// (blinking away from one about to hit), backing off from an enemy too close, circling otherwise. A careful
+/// (blinking away from one about to hit), backing off from an enemy too close, circling otherwise; when no
+/// enemy has fallen for <see cref="StallTicks"/>, as when the last stands past a chasm its casts cannot cross,
+/// it comes at the target from one side after another, by way of the middle, and back to the middle once the Room opens. A careful
 /// player's stand-in, so a run with a capable Wand shows the game can be won. It does not seek Spells
 /// on Pedestals, so with the lone starting Spark Bolt it cannot clear Floor 1.
 /// </summary>
@@ -29,6 +31,15 @@ public sealed class FloorPilot
 
     private const int CircleTicks = 150;
 
+    /// <summary>Ticks of a fight with no enemy slain after which it leaves the middle and comes at the target.</summary>
+    public const int StallTicks = 600;
+
+    // Ticks without moving after which a stalled approach gives up for the next.
+    private const int StuckTicks = 20;
+
+    // Where a stalled fight comes at the target from, in Cells from it, in turn.
+    private static readonly (int X, int Y)[] Approaches = [(0, 0), (64, 0), (-64, 0), (0, 64), (0, -64)];
+
     // Cells within which a Shot about to hit is blinked away from, and round a Lob's landing that it keeps out of.
     private const int Blink = 10;
     private const int LobMargin = 8;
@@ -41,6 +52,18 @@ public sealed class FloorPilot
     private FloorRoute? _route;
     private int _depth;
     private long _ticks;
+
+    // The enemies at the last tick of a fight, and the ticks since their count changed.
+    private int _left;
+    private int _stall;
+
+    // A stalled fight's approach, whether it heads back to the middle first, the ticks it has not moved and where it stood,
+    // and whether it has left the lanes, so walks back to the middle before its route goes on.
+    private int _approach;
+    private bool _toMiddle;
+    private int _still;
+    private Position _last;
+    private bool _strayed;
 
     /// <param name="to">The Room of the first Floor to walk to, in place of the exit.</param>
     public FloorPilot(int? to = null) => _to = to;
@@ -61,14 +84,26 @@ public sealed class FloorPilot
         var locked = room >= 0 && floor.Plan.Rooms[room].Doors.Any(d => floor.DoorAt(d) == DoorState.Locked);
         if (!locked)
         {
+            if (_strayed && room >= 0 && !Near(wizard, floor.Plan.ShapeOf(room).Center))
+            {
+                return Toward(wizard, floor.Plan.ShapeOf(room).Center);
+            }
+
+            _strayed = false;
             return _route.Next(wizard);
         }
 
         var target = Nearest(world, wizard);
+        var left = world.CountEntities(Enemies);
+        (_stall, _left) = (left != _left ? 0 : _stall + 1, left);
         var center = floor.Plan.ShapeOf(room).Center;
         var (ox, oy) = (wizard.CellX - center.X, wizard.CellY - center.Y);
         TickInput walk;
-        if (Math.Abs(ox) > Hold || Math.Abs(oy) > Hold)
+        if (_stall > StallTicks && target is { } hiding)
+        {
+            walk = Approach(wizard, hiding, center);
+        }
+        else if (Math.Abs(ox) > Hold || Math.Abs(oy) > Hold)
         {
             walk = _route.Next(wizard);
         }
@@ -86,6 +121,34 @@ public sealed class FloorPilot
         // Aimed from the Wizard, the Wand's orb lies on the line to the target, so the cast flies along it.
         return walk with { Actions = walk.Actions | InputActions.Cast, Aim = (short)IntMath.Angle(t.X - wizard.X, t.Y - wizard.Y) };
     }
+
+    /// <summary>
+    /// Comes at the target standing at <paramref name="target"/> from the side of the approach in turn, back through the middle
+    /// at <paramref name="center"/> between approaches, taking the next when it stops moving or has tried a while.
+    /// </summary>
+    private TickInput Approach(Position wizard, Position target, (int X, int Y) center)
+    {
+        _strayed = true;
+        (_still, _last) = (wizard == _last ? _still + 1 : 0, wizard);
+        if (_toMiddle)
+        {
+            _toMiddle = !Near(wizard, center);
+            return Toward(wizard, center);
+        }
+
+        if (_still > StuckTicks || _stall % CircleTicks == 0)
+        {
+            (_approach, _toMiddle, _still) = ((_approach + 1) % Approaches.Length, true, 0);
+        }
+
+        var (dx, dy) = Approaches[_approach];
+        return Toward(wizard, (target.CellX + dx, target.CellY + dy));
+    }
+
+    private static bool Near(Position wizard, (int X, int Y) at) => Math.Abs(wizard.CellX - at.X) <= Hold && Math.Abs(wizard.CellY - at.Y) <= Hold;
+
+    private static TickInput Toward(Position wizard, (int X, int Y) at) =>
+        TickInput.Idle with { MoveX = Clamp(2 * (at.X - wizard.CellX)), MoveY = Clamp(2 * (at.Y - wizard.CellY)) };
 
     /// <summary>The nearest enemy past its spawn Telegraph, if any.</summary>
     private static Position? Nearest(World world, Position wizard)

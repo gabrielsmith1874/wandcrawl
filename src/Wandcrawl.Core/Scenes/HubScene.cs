@@ -19,7 +19,7 @@ namespace Wandcrawl.Core.Scenes;
 /// The Hub: the Wizard's throne hall (<see cref="ThroneRoomScript"/>), where the Hero beat it, looted its hoards and
 /// took its power. The game starts here with the Prologue (<see cref="Prologue"/>), which shows it, and a run over
 /// returns here without it. The Wizard walks the hall and casts its starting Wand, and sets off down after what it
-/// lost by the Trapdoor: coming up to it starts the way down (<see cref="Descent"/>), which holds the Wizard while it
+/// lost by the Trapdoor: coming up to it starts the way down (<see cref="TrapdoorDrop"/>), which holds the Wizard while it
 /// walks to the rim as the lid swings up, hops onto the hole and drops through, until the view has faded to black, and
 /// then asks for the run.
 /// </summary>
@@ -127,7 +127,7 @@ public sealed class HubScene : IPlayScene, IDisposable
         _kneeling = atlas.IndexOf(SpriteNames.WizardKneeling);
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
-        _bars = new FloorView(_ui);
+        _bars = new FloorView(_ui, content.RoomKinds);
         _effects = new Effects(seed);
         _wandView = new WandView(atlas, content.Spells, _effects);
         _feel = new FeelView(_wandView);
@@ -200,7 +200,7 @@ public sealed class HubScene : IPlayScene, IDisposable
         _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Orb(WizardPosition, stepped.Aim), stepped.Aim, _ticks, Settings.Flashes);
         _feel.Advance(_ticks, stepped, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         RaiseCues(before);
-        if (_descent > Descent.Ticks)
+        if (_descent > TrapdoorDrop.Ticks)
         {
             NextScene = FloorScene.Name;
         }
@@ -315,7 +315,7 @@ public sealed class HubScene : IPlayScene, IDisposable
             case Prologue.Down:
                 Cues.Raise(SoundCue.DoorOpen, tx - start.X, ty - start.Y);
                 break;
-            case Prologue.Down + Descent.Open + Descent.Hop:
+            case Prologue.Down + TrapdoorDrop.Open + TrapdoorDrop.Hop:
                 Cues.Raise(SoundCue.Blink, tx - start.X, ty - start.Y);
                 break;
             case Prologue.Slam:
@@ -415,11 +415,11 @@ public sealed class HubScene : IPlayScene, IDisposable
         {
             Cues.Raise(SoundCue.DoorOpen);
         }
-        else if (beat == Descent.Open)
+        else if (beat == TrapdoorDrop.Open)
         {
             Cues.Raise(SoundCue.FootstepHard);
         }
-        else if (beat == Descent.Open + Descent.Hop)
+        else if (beat == TrapdoorDrop.Open + TrapdoorDrop.Hop)
         {
             Cues.Raise(SoundCue.Blink);
         }
@@ -457,7 +457,7 @@ public sealed class HubScene : IPlayScene, IDisposable
         QueueHoard(ThroneRoomScript.HoardEast, Prologue.Left(told));
 
         var (tx, ty) = ThroneRoomScript.Trapdoor;
-        _renderer.Sprites.Add(_trapdoorSprites[_descent > 0 ? Descent.Trapdoor(at) : InPrologue ? Prologue.Trapdoor(told) : 0], tx, ty, SpriteLayer.Ground);
+        _renderer.Sprites.Add(_trapdoorSprites[_descent > 0 ? TrapdoorDrop.Trapdoor(at) : InPrologue ? Prologue.Trapdoor(told) : 0], tx, ty, SpriteLayer.Ground);
         if (InPrologue)
         {
             QueueHero(told);
@@ -503,24 +503,24 @@ public sealed class HubScene : IPlayScene, IDisposable
             _renderer.Sprites.AddWithWizard(kneeling ? _kneeling : _wizardSprites[0], now.CellX, y, 0, kneeling ? SpriteBatch.FullScale : sx, kneeling ? SpriteBatch.FullScale : sy);
             drawn = Position.FromCells(now.CellX, y);
         }
-        else if (_descent > 0 && Descent.Below(at) > 0)
+        else if (_descent > 0 && TrapdoorDrop.Below(at) > 0)
         {
             // Through the hole, shown only above its front edge, so it drops out of sight.
-            _renderer.Sprites.AddCut(_wizardSprites[0], tx, ty, -Descent.Below(at), int.MinValue, ty + Descent.Rim);
-            drawn = Position.FromCells(tx, ty + Descent.Below(at));
+            _renderer.Sprites.Add(_wizardSprites[0], tx, ty, SpriteLayer.Standing, lift: -TrapdoorDrop.Below(at), clip: ty + TrapdoorDrop.Rim + 1);
+            drawn = Position.FromCells(tx, ty + TrapdoorDrop.Below(at));
         }
         else if (_descent > 0)
         {
             // Walking up to the rim as the lid swings up, then a crouch, a hop in an arc onto the hole, and a crouch on it.
-            var (rx, ry) = (tx, ty - Descent.Edge);
-            var walked = Descent.Approach(at);
-            var hopped = Descent.Hopped(at);
+            var (rx, ry) = (tx, ty - TrapdoorDrop.Edge);
+            var walked = TrapdoorDrop.Approach(at);
+            var hopped = TrapdoorDrop.Hopped(at);
             var (x, y) = hopped == 0
                 ? (now.CellX + ((rx - now.CellX) * walked / 256), now.CellY + ((ry - now.CellY) * walked / 256))
                 : (rx + ((tx - rx) * hopped / 256), ry + ((ty - ry) * hopped / 256));
-            var (sx, sy) = Descent.HopSquash(at);
+            var (sx, sy) = TrapdoorDrop.HopSquash(at);
             var pose = walked < 256 ? SpriteNames.WizardIdleFrames + (int)(at / Motion.Full / 4 % SpriteNames.WizardWalkFrames) : hopped is > 0 and < 256 ? Striding : 0;
-            _renderer.Sprites.AddWithWizard(_wizardSprites[pose], x, y, Descent.HopLift(at), sx, sy);
+            _renderer.Sprites.AddWithWizard(_wizardSprites[pose], x, y, TrapdoorDrop.HopLift(at), sx, sy);
             drawn = Position.FromCells(x, y);
         }
         else if (!world.Get<Wizard>(_wizard).Vanished)
@@ -577,7 +577,7 @@ public sealed class HubScene : IPlayScene, IDisposable
 
         if (_descent > 0)
         {
-            UiDraw.Fade(target, Descent.Dark(at));
+            UiDraw.Fade(target, TrapdoorDrop.Dark(at));
         }
     }
 
@@ -607,7 +607,7 @@ public sealed class HubScene : IPlayScene, IDisposable
         if (hero.Below > 0)
         {
             var (tx, ty) = ThroneRoomScript.Trapdoor;
-            _renderer.Sprites.AddCut(sprite, tx, ty, -hero.Below, int.MinValue, ty + Descent.Rim);
+            _renderer.Sprites.Add(sprite, tx, ty, SpriteLayer.Standing, lift: -hero.Below, clip: ty + TrapdoorDrop.Rim + 1);
             return;
         }
 

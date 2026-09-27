@@ -1,5 +1,7 @@
 using Arch.Core;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Simulation;
@@ -23,6 +25,8 @@ internal sealed class Range : IDisposable
         Run.Register<Position>();
         Run.Register<Projectile>();
         Run.Register<Dummy>();
+        Run.Register<Breakable>();
+        Run.Register<Coin>();
         _system = new ProjectileSystem(Layer, braziers);
         Run.Add(_system);
     }
@@ -34,6 +38,8 @@ internal sealed class Range : IDisposable
     public World World => Run.World;
 
     public List<Impact> Impacts { get; } = [];
+
+    public List<(PropKind Look, int X, int Y)> Broken { get; } = [];
 
     public static SpellId Spell(string name) => Content.Base.Spells.HandleOf(NamespacedId.Of(name));
 
@@ -49,6 +55,8 @@ internal sealed class Range : IDisposable
 
     public Entity Dummy(int x, int y) => World.Create(Position.FromCells(x, y), default(Dummy));
 
+    public Entity Breakable(int x, int y, MaterialId spill = MaterialId.None, int gold = 0) => World.Create(Position.FromCells(x, y), new Breakable(PropKind.Urn, spill) { Gold = gold });
+
     public void Step(int ticks = 1)
     {
         for (var i = 0; i < ticks; i++)
@@ -56,6 +64,7 @@ internal sealed class Range : IDisposable
             Run.Step(i, default);
             Layer.Step();
             Impacts.AddRange(_system.Impacts);
+            Broken.AddRange(_system.Broken);
         }
     }
 
@@ -75,6 +84,9 @@ internal sealed class Range : IDisposable
 
 public class ProjectileTests
 {
+    // A chasm across the way east of the launch point.
+    internal static Cell? Chasm(int x, int y) => x is >= 10 and < 20 ? Cell.Bare(MaterialId.Stone, 0) : null;
+
     [Fact]
     public void A_projectile_flies_along_its_angle_at_its_speed()
     {
@@ -106,6 +118,34 @@ public class ProjectileTests
         Assert.Empty(range.Flying());
         Assert.True(farthest < Range.WallX);
         Assert.Equal([new Impact(ImpactKind.Wall, Range.Spell(BaseSpells.SparkBolt), Range.WallX - 1, 0)], range.Impacts);
+    }
+
+    [Fact]
+    public void A_projectile_flies_over_a_chasm_without_bouncing_and_hits_what_stands_beyond()
+    {
+        using var range = new Range(Chasm);
+        var dummy = range.Dummy(30, 0);
+        var bolt = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(bolt with { Stats = bolt.Stats with { Bounces = 1 } });
+
+        range.Step(20);
+
+        Assert.True(range.World.Get<Dummy>(dummy).Taken > 0);
+        Assert.DoesNotContain(range.Impacts, i => i.Kind is ImpactKind.Wall or ImpactKind.Bounce);
+    }
+
+    [Fact]
+    public void A_fire_trail_over_a_chasm_lays_nothing_in_it()
+    {
+        using var range = new Range(Chasm);
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } });
+
+        range.Step(10);
+
+        var cells = range.Layer.Cells();
+        Assert.Contains(cells, c => c.Cell.Material == MaterialId.Fire && c.X > 20);
+        Assert.All(cells.Where(c => Chasm(c.X, c.Y) is not null), c => Assert.Equal(MaterialId.Stone, c.Cell.Material));
     }
 
     [Fact]

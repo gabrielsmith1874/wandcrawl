@@ -19,7 +19,10 @@ namespace Wandcrawl.Core.Scenes;
 /// winds up to (the gap among them left open), and lies fallen a while when slain; its Lobs arc through
 /// the air over a ring on the ground where they will land, and splash there. A Boss that descends
 /// drops through its Boss Intro on a thread of silk over its sigils, lands in a cloud of dust and rears
-/// with a roar. Presentation only.
+/// with a roar; one that emerges glows up through its sigils, bursts out of the floor in fire and rubble
+/// and rears with a roar; one that gathers condenses out of a swirl of frost and mist over its sigils and
+/// rears with a roar. A charging body slams into a wall in a ring of dust and chips, and one stunned
+/// sags and sways, sparks circling over it. Presentation only.
 /// </summary>
 internal sealed class EnemyView
 {
@@ -60,9 +63,14 @@ internal sealed class EnemyView
     private const int Crown = 26;
     private const int Whip = 14;
 
-    // Ticks a landed Boss squashes.
+    // Ticks a landed Boss squashes, and an emerging one takes to burst up to its full height.
     private const int LandSquash = 8;
+    private const int EmergeTicks = 8;
+
+    // Ticks a gathering Boss takes to swell to its full size once it has formed.
+    private const int GatherTicks = 12;
     private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
+    private static readonly EffectLook Slag = EffectLook.Of(new Rgba32(255, 130, 50));
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob, Position>();
     private static readonly Rgba32[] Flames = [Rgba32.FromRgb(0xfff6c8), Rgba32.FromRgb(0xffe07a), Rgba32.FromRgb(0xffb24a), Rgba32.FromRgb(0xf07a34), Rgba32.FromRgb(0xc8442a)];
 
@@ -122,11 +130,17 @@ internal sealed class EnemyView
             Splash(end, x, y);
         }
 
-        foreach (var (x, y, _) in splashes ?? [])
+        foreach (var (x, y, material) in splashes ?? [])
         {
             var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
-            _effects.Burst(Oil, sx, sy, Sub, 10, 12, BurstParts.Core | BurstParts.Ring, 20, 160);
-            _effects.Spray(MoteKind.Debris, Oil, sx, sy, Sub * 2, 14, 220, 0, Turns.Whole, 28, lift: 120);
+            var look = material switch
+            {
+                MaterialId.Fire => Slag,
+                MaterialId.Ice => EffectLook.Crystal,
+                _ => Oil,
+            };
+            _effects.Burst(look, sx, sy, Sub, 10, 12, BurstParts.Core | BurstParts.Ring, 20, 160);
+            _effects.Spray(MoteKind.Debris, look, sx, sy, Sub * 2, 14, 220, 0, Turns.Whole, 28, lift: 120);
         }
 
         Shed(world, tick);
@@ -201,9 +215,17 @@ internal sealed class EnemyView
                     var size = Size(enemy.Kind);
                     sprites.Add(_sigil, x, y, SpriteLayer.Ground, scaleX: (128 + (grown / 2)) * size / 4, scaleY: (128 + (grown / 2)) * size / 4);
                     lights.Add(x, y - 2, (10 + (grown / 16)) * size / 4, SigilLight, 90 + (grown / 2));
-                    if (kind.Descends)
+                    if (kind.Arrival == Arrival.Descend)
                     {
                         Descend(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick, blend);
+                    }
+                    else if (kind.Arrival == Arrival.Emerge)
+                    {
+                        Emerge(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
+                    }
+                    else if (kind.Arrival == Arrival.Gather)
+                    {
+                        Gather(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
                     }
                     else if (enemy.Timer < RiseTicks)
                     {
@@ -232,6 +254,12 @@ internal sealed class EnemyView
                 else if (kind.Brain.Rushing(enemy))
                 {
                     sprites.Add(frame, x, y, flip, SpriteBatch.FullScale * 5 / 4, SpriteBatch.FullScale * 7 / 8);
+                }
+                else if (kind.Brain.Stunned(enemy))
+                {
+                    // Sagging low and swaying slowly, open to the Wizard.
+                    var sway = (tick / 12 % 2) == 0 ? 1 : 0;
+                    sprites.Add(flashing ? frame : look[0], x + sway, y, flip, (SpriteBatch.FullScale * 17 / 16) + (health.Flash * 8), (SpriteBatch.FullScale * 7 / 8) - (health.Flash * 6));
                 }
                 else
                 {
@@ -304,6 +332,63 @@ internal sealed class EnemyView
     }
 
     /// <summary>
+    /// A Boss that emerges, with <paramref name="left"/> ticks of its rise left: a glow welling up through its
+    /// sigils, then its body bursting up out of the floor, then rearing and glowing as it roars.
+    /// </summary>
+    private static void Emerge(SpriteBatch sprites, LightList lights, EnemyKind kind, int[] look, int left, int x, int y, bool flip, long tick)
+    {
+        if (left > BossIntro.Land)
+        {
+            var heat = Math.Clamp((kind.RiseTicks - left) * 256 / Math.Max(1, kind.RiseTicks - BossIntro.Land), 0, 256);
+            lights.Add(x, y - 2, 12 + (heat / 8), kind.Telegraph, 60 + (heat / 2) + (int)(tick * 29 % 30));
+            return;
+        }
+
+        var up = Math.Min(EmergeTicks, BossIntro.Land - left + 1);
+        var roaring = left <= BossIntro.Roar && left > BossIntro.Outro && look[Windup] >= 0;
+        var frame = roaring ? look[Windup] : look[(int)(tick / 12 % 2)];
+        var shake = roaring && (tick & 2) == 0 ? 1 : 0;
+        sprites.Add(frame, x + shake, y, flip, SpriteBatch.FullScale + ((EmergeTicks - up) * 16), up * SpriteBatch.FullScale / EmergeTicks);
+        if (roaring)
+        {
+            lights.Add(x, y - 8, 34, kind.Telegraph, 200);
+        }
+    }
+
+    /// <summary>
+    /// A Boss that gathers, with <paramref name="left"/> ticks of its rise left: a cold glow brightening over its
+    /// sigils, then its body condensing out of it, swelling up to its full size, then rearing and glowing as it roars.
+    /// </summary>
+    private static void Gather(SpriteBatch sprites, LightList lights, EnemyKind kind, int[] look, int left, int x, int y, bool flip, long tick)
+    {
+        if (left > BossIntro.Land)
+        {
+            var cold = Math.Clamp((kind.RiseTicks - left) * 256 / Math.Max(1, kind.RiseTicks - BossIntro.Land), 0, 256);
+            lights.Add(x, y - 8, 10 + (cold / 10), kind.Telegraph, 50 + (cold / 2) + (int)(tick * 13 % 20));
+            return;
+        }
+
+        var grown = Math.Min(GatherTicks, BossIntro.Land - left + 1) * SpriteBatch.FullScale / GatherTicks;
+        var roaring = left <= BossIntro.Roar && left > BossIntro.Outro && look[Windup] >= 0;
+        var frame = roaring ? look[Windup] : look[(int)(tick / 12 % 2)];
+        var shake = roaring && (tick & 2) == 0 ? 1 : 0;
+        sprites.Add(frame, x + shake, y, flip, grown, grown);
+        if (roaring)
+        {
+            lights.Add(x, y - 8, 34, kind.Telegraph, 200);
+        }
+    }
+
+    /// <summary>A body of <paramref name="kind"/> slamming into a wall at <paramref name="at"/>: a ring of dust and flying chips of stone.</summary>
+    internal void Slam(Position at, EnemyKindId kind)
+    {
+        var size = Size(kind);
+        _effects.Burst(EffectLook.Dust, at.X, at.Y, Sub, 5 * size, 20, BurstParts.Ring | BurstParts.Flat);
+        _effects.Spray(MoteKind.Debris, EffectLook.Dust, at.X, at.Y, Torso * Sub, 5 * size, 200, 0, Turns.Whole, 28, lift: 130);
+        _effects.Spray(MoteKind.Smoke, EffectLook.Dust, at.X, at.Y, Sub, 3 * size, 80, 0, Turns.Whole, 36, lift: 30, size: 3);
+    }
+
+    /// <summary>
     /// Draws over the lit world: the line each enemy winding up will strike along, the thread a descending
     /// Boss hangs on, and flames licking up every burning body (the Wizard's included).
     /// </summary>
@@ -320,7 +405,7 @@ internal sealed class EnemyView
                 var kind = _kinds[enemy.Kind];
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
                 var windup = enemy.Active ? kind.Brain.Telegraph(enemy) : -1;
-                if (!enemy.Active && kind.Descends)
+                if (!enemy.Active && kind.Arrival == Arrival.Descend)
                 {
                     Thread(target, camera, at, kind.RiseTicks, enemy.Timer, blend);
                 }
@@ -448,9 +533,13 @@ internal sealed class EnemyView
             {
                 var (enemy, p, beat) = (enemies[i], positions[i], tick + chunk.Entities[i].Id);
                 var kind = _kinds[enemy.Kind];
-                if (!enemy.Active && kind.Descends)
+                if (!enemy.Active && kind.Arrival != Arrival.Rise)
                 {
                     Stir(enemy.Kind, enemy.Timer, p, beat);
+                }
+                else if (enemy.Active && kind.Brain.Stunned(enemy) && beat % 5 == 0)
+                {
+                    _effects.Spray(MoteKind.Glint, EffectLook.Fire, p.X, p.Y, (Torso + kind.Radius + 4) * Sub, 1, 40, 0, Turns.Whole, 24, lift: 20, size: 2);
                 }
 
                 if (!enemy.Active && beat % 4 == 0)
@@ -478,23 +567,51 @@ internal sealed class EnemyView
     }
 
     /// <summary>
-    /// What a descending Boss stirs with <paramref name="left"/> ticks of its rise left: grit sifting down its
-    /// thread as it drops, a ring of dust and flying chips as it lands, and a violet flare as it roars.
+    /// What a descending, emerging or gathering Boss stirs with <paramref name="left"/> ticks of its rise left: grit
+    /// sifting down its thread as it drops, embers welling up through its sigils before it bursts out, or frost
+    /// and mist swirling up as it gathers; a ring of dust and flying chips as it lands (with a gout of fire as it
+    /// bursts out), or a burst of ice as it forms, and a flare as it roars.
     /// </summary>
     private void Stir(EnemyKindId id, int left, Position p, long beat)
     {
         var kind = _kinds[id];
+        var emerges = kind.Arrival == Arrival.Emerge;
+        var gathers = kind.Arrival == Arrival.Gather;
         var height = BossIntro.Height(kind.RiseTicks, left);
-        if (left > BossIntro.Land && height < BossIntro.DropHeight && beat % 3 == 0)
+        if (kind.Arrival == Arrival.Descend && left > BossIntro.Land && height < BossIntro.DropHeight && beat % 3 == 0)
         {
             _effects.Mote(MoteKind.Debris, EffectLook.Dust, p.X + (int)((beat * 37 % 17) - 8) * Sub, p.Y, (height + Crown) * Sub, 0, 0, 0, 40);
         }
 
-        if (left == BossIntro.Land)
+        // Embers well up faster as the burst nears.
+        if (emerges && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 20, 1, 6) == 0)
+        {
+            _effects.Spray(MoteKind.Ember, EffectLook.Fire, p.X, p.Y, Sub, 1, 60, 0, Turns.Whole, 30, lift: 110);
+        }
+
+        // Frost swirls up round the sigils, thicker as it gathers.
+        if (gathers && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 25, 1, 5) == 0)
+        {
+            _effects.Spray(MoteKind.Glint, _blasts[id.Index], p.X, p.Y, Torso * Sub * 2, 1, 70, 0, Turns.Whole, 30, lift: 60, size: 2);
+            _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 1, 40, 0, Turns.Whole, 40, lift: 30, size: 3);
+        }
+
+        if (left == BossIntro.Land && gathers)
+        {
+            _effects.Burst(EffectLook.Crystal, p.X, p.Y, Torso * Sub, 24, 22, BurstParts.Core | BurstParts.Ring, 40, 220);
+            _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
+            _effects.Spray(MoteKind.Glint, EffectLook.Crystal, p.X, p.Y, Torso * Sub, 24, 200, 0, Turns.Whole, 30, lift: 120, size: 2);
+        }
+        else if (left == BossIntro.Land)
         {
             _effects.Burst(EffectLook.Dust, p.X, p.Y, Sub, 30, 22, BurstParts.Ring | BurstParts.Flat);
             _effects.Spray(MoteKind.Smoke, EffectLook.Dust, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
             _effects.Spray(MoteKind.Debris, EffectLook.Dust, p.X, p.Y, Sub * 2, 24, 220, 0, Turns.Whole, 30, lift: 140);
+            if (emerges)
+            {
+                _effects.Burst(EffectLook.Fire, p.X, p.Y, Torso * Sub, 16, 20, BurstParts.Core | BurstParts.Ring, 40, 260);
+                _effects.Spray(MoteKind.Flame, EffectLook.Fire, p.X, p.Y, Sub * 2, 20, 200, 0, Turns.Whole, 22, lift: 160);
+            }
         }
 
         if (left == BossIntro.Roar)

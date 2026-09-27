@@ -24,7 +24,7 @@ public interface IPlayScene : IScene
     /// </summary>
     (int X, int Y) AimOrigin => (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
-    /// <summary>Whether a screen that takes the pointer is open, the Wand Editing Screen or the Travel Map, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
+    /// <summary>Whether a screen that takes the pointer is open, the Wand Editing Screen, the Travel Map or the Spell Choice, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
     bool Editing => false;
 
     /// <summary>

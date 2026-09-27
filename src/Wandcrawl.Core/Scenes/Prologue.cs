@@ -29,7 +29,7 @@ public static class Prologue
     public const int Loot = ToLoot + 14;
     public const int ToTrapdoor = Loot + Looting;
     public const int Down = ToTrapdoor + 90;
-    public const int Slam = Down + Descent.Open + Descent.Hop + Descent.Drop + 6;
+    public const int Slam = Down + TrapdoorDrop.Open + TrapdoorDrop.Hop + TrapdoorDrop.Drop + 6;
     public const int Wake = Slam + 60;
     public const int Rise = Wake + 14;
     public const int Risen = Rise + 28;
@@ -156,7 +156,7 @@ public static class Prologue
         }
 
         var shut = t - ((long)Slam * Full);
-        return shut < 0 ? Descent.Trapdoor(t - ((long)Down * Full)) : Last - (int)Math.Min(Last, shut * 3 / Full);
+        return shut < 0 ? TrapdoorDrop.Trapdoor(t - ((long)Down * Full)) : Last - (int)Math.Min(Last, shut * 3 / Full);
     }
 
     /// <summary>How much is left of the hoards, out of 256.</summary>
@@ -225,10 +225,10 @@ public static class Prologue
     private static HeroPose Through(long t)
     {
         var (tx, ty) = ThroneRoomScript.Trapdoor;
-        var hopped = Descent.Hopped(t);
+        var hopped = TrapdoorDrop.Hopped(t);
         var (x, y) = (ByTrapdoor.X + ((tx - ByTrapdoor.X) * hopped / 256), ByTrapdoor.Y + ((ty - ByTrapdoor.Y) * hopped / 256));
-        var below = Descent.Below(t);
-        return new(x, y, WizardFacing.Down, false, hopped is > 0 and < 256, 4, false, false, Descent.HopLift(t), below, below >= Descent.Sunk);
+        var below = TrapdoorDrop.Below(t);
+        return new(x, y, WizardFacing.Down, false, hopped is > 0 and < 256, 4, false, false, TrapdoorDrop.HopLift(t), below, below >= TrapdoorDrop.Sunk);
     }
 
     /// <summary>Smoothstep on 0 to 256: slow out, quick through the middle, slow in.</summary>

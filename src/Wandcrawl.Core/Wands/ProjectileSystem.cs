@@ -2,6 +2,7 @@ using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
@@ -40,7 +41,8 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// through its Pierces bodies, never meeting one again, and a body that stops it splits it into its Forks, which pass through that body as a Payload does and meet none it pierced; one that homes turns toward the nearest
 /// body within <see cref="HomingReach"/> Cells; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
-/// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
+/// Projectile past its lifetime is gone without a hit. A Projectile passing within <see cref="Breakable.Radius"/> of a
+/// Breakable, or a Blast reaching one, breaks it without stopping, and it spills its Material and drops its Gold where it stood. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
@@ -49,6 +51,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
+    private static readonly QueryDescription Breakables = new QueryDescription().WithAll<Breakable, Position>();
 
     /// <summary>How far past an enemy's body a Projectile's ground point may pass and still hit it, in Cells.</summary>
     public const int EnemyReach = 2;
@@ -78,6 +81,11 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     private readonly List<Target> _targets = [];
     private readonly List<int> _chained = [];
     private readonly List<Impact> _impacts = [];
+
+    // The Breakables standing at the start of the tick, and those broken on it, in the order broken.
+    private readonly List<(Entity Entity, Position At, Breakable Breakable)> _standing = [];
+    private readonly List<(Entity Entity, Position At, Breakable Breakable)> _broken = [];
+    private readonly List<(PropKind Look, int X, int Y)> _brokenLooks = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     // How a leg of flight ended: still flying, turned off a wall, or gone.
@@ -90,6 +98,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
+
+    /// <summary>The Breakables broken on the last tick, how each looked and the Cell it stood on, in the order broken.</summary>
+    public IReadOnlyList<(PropKind Look, int X, int Y)> Broken => _brokenLooks;
 
     /// <summary>
     /// Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>,
@@ -120,6 +131,18 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         var world = run.World;
         _impacts.Clear();
         _targets.Clear();
+        _standing.Clear();
+        _brokenLooks.Clear();
+        foreach (ref var chunk in world.Query(Breakables))
+        {
+            var breakables = chunk.GetSpan<Breakable>();
+            var at = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                _standing.Add((chunk.Entities[i], at[i], breakables[i]));
+            }
+        }
+
         foreach (ref var chunk in world.Query(Dummies))
         {
             var dummies = chunk.GetSpan<Dummy>();
@@ -168,6 +191,19 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             Launch(world, at, angle, projectile, body, pierced);
         }
 
+        foreach (var (entity, at, breakable) in _broken)
+        {
+            world.Destroy(entity);
+            layer.Deposit(at.CellX, at.CellY, breakable.Spill, Breakable.SpillCells, onto: cell => !FootingCatalog.Of(cell).Impassable);
+            if (breakable.Gold > 0)
+            {
+                CoinSystem.Drop(world, layer, at.CellX, at.CellY, breakable.Gold);
+            }
+
+            _brokenLooks.Add((breakable.Look, at.CellX, at.CellY));
+        }
+
+        _broken.Clear();
         _gone.Clear();
         _released.Clear();
         _leaving.Clear();
@@ -250,6 +286,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             }
 
             at = next;
+            Break(at, p.Stats.Grown(Breakable.Radius));
             var struck = Reached(world, ref p, at);
             if (struck < 0)
             {
@@ -409,12 +446,13 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>
     /// A Blast of <paramref name="stats"/> at <paramref name="at"/>: every living body within its radius but Entity
-    /// <paramref name="struck"/>, the body it went off on, is hurt and knocked outward, and, when it ignites, every Cell within it that is not a wall or water is set alight.
+    /// <paramref name="struck"/>, the body it went off on, is hurt and knocked outward, and, when it ignites, every Cell within it that is not a wall, a chasm or water is set alight.
     /// </summary>
     private void Explode(World world, SpellId spell, in ProjectileStats stats, Position at, Entity? struck = null)
     {
         var radius = Math.Min(MostBlast, stats.Grown(stats.Blast));
         _impacts.Add(new(ImpactKind.Blast, spell, at.CellX, at.CellY, Radius: radius));
+        Break(at, radius);
         foreach (var t in _targets)
         {
             if (t.Entity != struck && Alive(world, t) && Steering.Within(at, t.At, radius))
@@ -433,7 +471,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             for (var x = -radius; x <= radius; x++)
             {
                 var (cx, cy) = (at.CellX + x, at.CellY + y);
-                if ((x * x) + (y * y) <= radius * radius && !Walled(cx, cy) && layer.TryGetCell(cx, cy, out var cell)
+                if ((x * x) + (y * y) <= radius * radius && layer.TryGetCell(cx, cy, out var cell) && !FootingCatalog.Of(cell).Impassable
                     && cell.Material is not (MaterialId.Water or MaterialId.ChargedWater or MaterialId.Ice or MaterialId.Fire))
                 {
                     layer.Place(cx, cy, MaterialId.Fire);
@@ -486,7 +524,21 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         (p.Vx, p.Vy) = ((int)IntMath.Scale(p.Stats.Speed, sin), -(int)IntMath.Scale(p.Stats.Speed, cos));
     }
 
-    private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;
+    /// <summary>Breaks every Breakable still standing within <paramref name="reach"/> Cells of <paramref name="at"/>.</summary>
+    private void Break(Position at, int reach)
+    {
+        for (var i = 0; i < _standing.Count; i++)
+        {
+            if (Steering.Within(at, _standing[i].At, reach))
+            {
+                _broken.Add(_standing[i]);
+                _standing.RemoveAt(i--);
+            }
+        }
+    }
+
+    // A chasm is flown over, never walled.
+    private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).StopsFlight;
 
     /// <summary>Turns the velocity off the wall at (cx, cy): the side it crossed, or straight back off a corner.</summary>
     private void Bounce(ref Projectile p, Position at, int cx, int cy)
@@ -527,7 +579,8 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     private void Trail(ref Projectile p, int x, int y)
     {
-        if (!layer.TryGetCell(x, y, out var cell))
+        // Nothing is laid in a chasm flown over: it would fill it and let walkers in.
+        if (!layer.TryGetCell(x, y, out var cell) || FootingCatalog.Of(cell).Impassable)
         {
             return;
         }

@@ -10,10 +10,10 @@ namespace Wandcrawl.Core.Enemies;
 /// <summary>
 /// A glob an enemy lobbed, flying in an arc over everything to land on the ground at
 /// (<see cref="ToX"/>, <see cref="ToY"/>), in sub-Cells, after <see cref="Flight"/> ticks, where it
-/// splashes <see cref="Amount"/> Cells of <see cref="Material"/> and hurts the Wizard it lands on. Its
-/// <see cref="Position"/> is the point on the ground under it.
+/// splashes <see cref="Amount"/> Cells of <see cref="Material"/> (every <see cref="AlightEvery"/>th alight,
+/// when above 0) and hurts the Wizard it lands on. Its <see cref="Position"/> is the point on the ground under it.
 /// </summary>
-public record struct Lob(int ToX, int ToY, int Flight, MaterialId Material, int Amount, int Damage) : IStateHashed
+public record struct Lob(int ToX, int ToY, int Flight, MaterialId Material, int Amount, int Damage, int AlightEvery = 0) : IStateHashed
 {
     /// <summary>How high it flies at the top of its arc, in Cells.</summary>
     public const int Peak = 40;
@@ -34,6 +34,7 @@ public record struct Lob(int ToX, int ToY, int Flight, MaterialId Material, int 
         hasher.Add((int)Material);
         hasher.Add(Amount);
         hasher.Add(Damage);
+        hasher.Add(AlightEvery);
         hasher.Add(Age);
     }
 }
@@ -105,7 +106,7 @@ public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
     private void Splash(in Lob lob, int x, int y)
     {
         _splashes.Add((x, y, lob.Material));
-        var left = lob.Amount - layer.Deposit(x, y, lob.Material, lob.Amount, onto: Open);
+        var left = lob.Amount - layer.Deposit(x, y, lob.Material, lob.Amount, lob.AlightEvery, Open);
         ReadOnlySpan<(int X, int Y)> round = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)];
         foreach (var (dx, dy) in round)
         {
@@ -114,7 +115,7 @@ public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
                 break;
             }
 
-            left -= layer.Deposit(x + (dx * SplashStep), y + (dy * SplashStep), lob.Material, left, onto: Open);
+            left -= layer.Deposit(x + (dx * SplashStep), y + (dy * SplashStep), lob.Material, left, lob.AlightEvery, Open);
         }
     }
 }

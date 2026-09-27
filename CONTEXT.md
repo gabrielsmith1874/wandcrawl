@@ -68,7 +68,7 @@ The character the player controls; there is one player. The dungeon's old master
 _Avoid_: player (when meaning the Entity), avatar
 
 **Blink**:
-The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it.
+The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it, but it crosses a Chasm it does not end over.
 _Avoid_: Dodge Roll
 
 **Haste**:
@@ -78,6 +78,10 @@ _Avoid_: Sprint
 **Footing**:
 How a Cell treats whoever walks on it: open, slowing (water, oil, ice) or impassable (stone, walls, cliffs).
 _Avoid_: Walkability, terrain type
+
+**Chasm**:
+Impassable ground sunk far below the floor. Nothing walks into it, but Projectiles, Shots and a Blink pass over it.
+_Avoid_: Cavern
 
 ### Wands
 
@@ -150,7 +154,7 @@ _Avoid_: Bullet
 The kind of Spell that sits in a Socket and changes only the Projectile of its place and that Projectile's Payloads, such as more damage, and raises their cost by its Mana Multiplier.
 
 **Socket**:
-Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
+Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place starts with; combining two of a Projectile grows a place by one, twice at most.
 
 **Mana Multiplier**:
 The percent a Modifier multiplies the Mana cost of its Projectile and that Projectile's Payloads by.
@@ -162,7 +166,7 @@ A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, c
 The Modifiers that count as one under a Projectile: a Modifier and its stronger form, such as Damage+ and Damage++. A Projectile holds at most one Modifier of each Family.
 
 **Combine**:
-To put a Modifier down on the same Modifier in the Wand, which turns the two into its stronger form, written with a second "+", and frees a Socket. A stronger form combines no further.
+To put a Spell down on the same Spell in the Wand. Two of a Modifier turn into its stronger form, written with a second "+", and free a Socket; a stronger form combines no further. Two of a Projectile become one, and the place it was put on grows by a Socket, at most twice.
 _Avoid_: Fuse, upgrade
 
 **Chain**:
@@ -186,6 +190,10 @@ How much larger a Projectile reaches: how near it must pass a body to hit it, an
 **Loose Spell**:
 A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand where it fits: a Projectile into the first empty place, a Modifier into the first empty Socket whose Projectile holds none of its Family; a Wand with no room leaves it lying.
 _Avoid_: Pickup
+
+**Breakable**:
+An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood, and one now and then drops Gold. Nothing collides with it, and no Chain or Homing seeks it.
+_Avoid_: Destructible, pot
 
 **Training Dummy**:
 A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
@@ -212,7 +220,7 @@ _Avoid_: Crosshair
 One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
 
 **Room Kind**:
-One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. A quiet Room Kind holds no hazard, so a Floor may start and end in it. No two Rooms of a Floor are of one Room Kind.
+One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. Each belongs to one Floor, the only one that rolls it. A quiet Room Kind holds no hazard, so a Floor may start and end in it. No two Rooms of a Floor are of one Room Kind.
 
 **Room Map**:
 A Room Kind drawn by hand as rows of glyphs, each glyph a square of Cells: its floors, pools, walls, props and Vents. The Room's walls, Doors and exit stairs are laid round it as for any Room.
@@ -234,24 +242,61 @@ _Avoid_: Hallway
 Said of a Room while enemies remain in it. Its Doors lock once the Wizard is inside and open when the last enemy is slain.
 
 **Floor**:
-One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room. Not the ground a Room stands on, which is Ground.
+One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room, its Rooms and enemies its own. The run is won at the foot of the last Floor's Exit Stairs. Not the ground a Room stands on, which is Ground.
 _Avoid_: Chamber
 
 **Exit Stairs**:
-The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins. In a Boss Room they lead nowhere until the Boss has fallen.
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Descent plays, the Floor Cleared screen shows, then the next Floor begins with the Arrival, or on the last Floor the Victory screen shows. In a Boss Room they lead nowhere until the Boss has fallen.
+
+**Stairwell**:
+How the Exit Stairs look: a well of steps going down into the dark inside a rim of stone cut with sigils, a stone post at each top corner. Its sigils pulse and its posts' crystals burn while the stairs lead down; before that a red ward bars it, and shatters when the Boss falls.
+
+**Descent**:
+The Wizard going down the Exit Stairs: it walks down the steps and out of sight under the Stairwell's front rim as the view closes on the well, before the Floor Cleared screen.
+
+**Arrival**:
+The Wizard coming onto a Floor: the view opens on it dropping into the start Room, landing in a burst of frost.
+
+**Ember Depths**:
+Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brimstone and cooled flows under a red light, and Enemy Kinds of its own.
+
+**Rime Hollows**:
+Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen and charged water and marsh gas under a cold blue light, and Enemy Kinds of its own.
 
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible or the Rime Sanctum.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
 
+**Crucible**:
+The Cinder Colossus's Arena: a hall as large as the view, with square pillars to bait its charges into and a quenching trough of water either side of the middle.
+
+**Rime Sanctum**:
+The Rime Lich's Arena: a hall as large as the view, with square pillars to shelter behind from its spirals, pools of deep water rimmed in ice toward its corners to boil into steam, and a ring of glass round the middle.
+
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
 _Avoid_: Altar, chest
+
+**Shop**:
+The one Room of every Floor, neither its start nor its exit, where no enemies fight and Wares are sold for Gold.
+
+**Stall**:
+The Shop's counter, draped in crimson, that its Wares lie on.
+
+**Shopkeeper**:
+The keeper of the Shop, cowering behind its Stall. It neither fights nor moves.
+_Avoid_: Merchant, vendor
+
+**Ware**:
+What the Shop sells, lying on its Stall, for its Price in Gold: a Spell, or a Heart of Health. Walking up to it with Gold enough buys it.
+
+**Price**:
+The Gold a Ware costs.
 
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
@@ -282,7 +327,7 @@ _Avoid_: Hatch
 An Entity that fights the Wizard in a Room, of one Enemy Kind. It spawns when its Room's Doors lock and is slain when its Health runs out.
 
 **Enemy Kind**:
-One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots.
+One kind of enemy: its Health, speed, body and the way it fights, such as the chaser, which walks at the Wizard, the runner, which dashes at it, and the spitter, which keeps its distance and fires Shots. Each belongs to one Floor, whose Encounters alone roll it.
 _Avoid_: Enemy type, monster class
 
 **Boss**:
@@ -292,12 +337,22 @@ _Avoid_: Miniboss, elite
 **Brood Mother**:
 The Boss of Floor 1: a bloated brood-spider that takes turns at bursting rings of Shots, summoning its Adds and lobbing oil.
 
+**Cinder Colossus**:
+The Boss of Floor 2: a hunched stone giant with a furnace in its belly that takes turns at charging until it slams into a wall, firing fans of Shots at the Wizard and lobbing burning oil.
+
+**Rime Lich**:
+The Boss of Floor 3: a skeletal lich in robes fraying into frost that takes turns at spinning spirals of Shots, lobbing ice and summoning its Adds.
+
+**Stagger**:
+The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
+_Avoid_: Daze
+
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
-The line shown under a Boss's name in its Boss Intro, such as the Brood Mother's "Matron of the Deep Nest".
+The line shown under a Boss's name in its Boss Intro, such as the Brood Mother's "Matron of the Deep Nest", or under a Calamity's name in its banner.
 
 **Add**:
 An enemy a Boss summons during its fight, rising behind the spawn Telegraph. A Boss's Adds die with it.
@@ -305,6 +360,27 @@ _Avoid_: Minion
 
 **Encounter**:
 The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
+
+**Calamity**:
+A rare, deadly turn a guarded Room other than the Boss Room may take as its Doors lock, rolled when its Floor begins and announced by a banner.
+_Avoid_: Room event, random event, curse
+
+**Wave**:
+One group of the enemies a Calamity sends into its Room, each spawning once the one before is slain.
+
+**Barrage**:
+The Lobs a Calamity drops on the Wizard from its Room's ceiling, time after time, while the fight lasts.
+
+**Gold**:
+What the Wizard gathers from slain enemies and broken Breakables and spends in the Shop. It is kept from Floor to Floor for the run, in the Wizard's Purse. The Adds of a Boss drop none.
+_Avoid_: Money, currency
+
+**Coin**:
+Gold lying where an enemy was slain or a Breakable broken. It drifts to the Wizard once near and goes into the Purse.
+
+**Purse**:
+The Gold the Wizard carries.
+_Avoid_: Wallet
 
 **Health**:
 What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.
@@ -318,20 +394,27 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, a Boss rearing with the spokes of the ring of Shots it will burst, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
 _Avoid_: Bullet, enemy projectile
 
 **Lob**:
-A glob of a Material an enemy throws in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
+A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
 
 **Burning**:
 Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
+**Aflame**:
+Said of an Enemy Kind that is always Burning yet never hurt by it, such as the cinderling, so it sets alight what burns under its feet. Water puts it out only while it stands in it.
+
 **Game Over**:
 The screen shown when the Wizard's Health runs out. The run is over; the Wizard returns to the Hub, on a new seed, when the player asks.
+
+**Victory**:
+The screen shown when the Wizard reaches the foot of the last Floor's Exit Stairs. The run is won; the next begins, on a new seed, when the player asks.
+_Avoid_: Win screen
 
 ### Play
 
@@ -358,6 +441,13 @@ _Avoid_: Freeze frame, hit pause
 **Pause Menu**:
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
 _Avoid_: Options menu, escape menu
+
+**Spell Choice**:
+The screen a run opens on, where the player picks the one Starting Spell the Wizard's Wand begins with. It holds the world in a Standstill until a Spell is chosen.
+_Avoid_: Loadout, class select
+
+**Starting Spell**:
+One of the Spells offered on the Spell Choice: Fireball, Spark Bolt or Lightning.
 
 **Wand Editing Screen**:
 The screen that shows the Wizard's Wand whole, its Wand Stats and every place in Wand order, where its Spells are reordered or dropped. It opens only in a Room without enemies, and holds the world in a Standstill while open.

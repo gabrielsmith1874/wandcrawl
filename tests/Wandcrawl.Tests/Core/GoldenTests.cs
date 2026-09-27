@@ -19,7 +19,7 @@ public class GoldenTests
     [InlineData(HubScene.Name, 1UL, 600)]
     public void State_hash_matches_golden(string scene, ulong seed, int ticks)
     {
-        var hash = DeterminismAssert.Stable(scene, seed, ticks);
+        var hash = DeterminismAssert.Stable(scene, seed, Idle(scene, ticks));
 
         DeterminismAssert.MatchesGolden(hash, DeterminismAssert.GoldenName(scene, seed, ticks));
     }
@@ -44,11 +44,26 @@ public class GoldenTests
     public void World_render_matches_golden(string scene, ulong seed, int ticks)
     {
         using var host = new SimulationHost(Content.Base.CreateScene(scene, seed, TestArt.Atlas));
-        host.Run(ticks);
+        foreach (var input in Idle(scene, ticks))
+        {
+            host.Step(input);
+        }
+
         var frame = Framebuffer.CreateWorld();
         host.Render(frame);
 
         SnapshotAssert.Matches(frame, DeterminismAssert.GoldenName(scene, seed, ticks));
+    }
+
+    [Fact]
+    public void Render_of_the_spell_choice_a_run_opens_on_matches_golden()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
+        host.Run(120);
+        var frame = Framebuffer.CreateWorld();
+        host.Render(frame);
+
+        SnapshotAssert.Matches(frame, "floor-choice-seed1-t120");
     }
 
     [Fact]
@@ -82,6 +97,10 @@ public class GoldenTests
     }
 
     /// <summary>East toward the burning oil, then south, then back west and a little north: a walk that crosses Footings and faces every way.</summary>
+    /// <summary>Idle ticks; on <c>floor</c> the first confirms the Spell Choice, so the run plays.</summary>
+    private static TickInput[] Idle(string scene, int ticks) =>
+        [.. Enumerable.Range(0, ticks).Select(i => i == 0 && scene == FloorScene.Name ? TickInput.Idle with { Actions = InputActions.Confirm } : TickInput.Idle)];
+
     private static TickInput[] Walk(int ticks) =>
     [
         .. Enumerable.Range(0, ticks).Select(i => (i / 50 % 3) switch

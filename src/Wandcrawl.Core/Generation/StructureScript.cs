@@ -45,6 +45,12 @@ public enum PropKind : byte
     /// <summary>Hangs high on a north wall, above the Cell it stands on: stained glass, letting in cold light.</summary>
     HallWindow,
 
+    /// <summary>The Shop's Stall, a long counter the Wares lie on.</summary>
+    Stall,
+
+    /// <summary>The Shopkeeper, cowering behind the Stall.</summary>
+    Shopkeeper,
+
     /// <summary>Lies flat on the ground, as do the kinds after it.</summary>
     Bones,
     Crack,

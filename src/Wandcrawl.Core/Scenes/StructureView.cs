@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Raster;
@@ -57,6 +58,8 @@ internal sealed class StructureView
         _looks[(int)PropKind.Runner] = new(One(SpriteNames.Runner), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Blood] = new(One(SpriteNames.Blood), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.EggSac] = new(One(SpriteNames.EggSac), -1, SpriteLayer.Standing, 4, Shade.Low, default);
+        _looks[(int)PropKind.Stall] = new(One(SpriteNames.Stall), -1, SpriteLayer.Standing, Shop.Apart + 16, Shade.Low, default);
+        _looks[(int)PropKind.Shopkeeper] = new(Frames(SpriteNames.Shopkeeper, SpriteNames.ShopkeeperFrames), -1, SpriteLayer.Standing, 0, none, default);
         _looks[(int)PropKind.Web] = new(One(SpriteNames.Web), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Bones] = new(One(SpriteNames.Bones), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Crack] = new(One(SpriteNames.Crack), -1, SpriteLayer.Ground, 0, none, default);
