@@ -207,7 +207,13 @@ _Avoid_: Chamber
 The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins. In a Boss Room they lead nowhere until the Boss has fallen.
 
 **Boss Room**:
-The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen.
+The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
+
+**Arena**:
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest.
+
+**Brood Nest**:
+The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -235,6 +241,13 @@ _Avoid_: Miniboss, elite
 
 **Brood Mother**:
 The Boss of Floor 1: a bloated brood-spider that takes turns at bursting rings of Shots, summoning its Adds and lobbing oil.
+
+**Boss Intro**:
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+_Avoid_: Cutscene
+
+**Epithet**:
+The line shown under a Boss's name in its Boss Intro, such as the Brood Mother's "Matron of the Deep Nest".
 
 **Add**:
 An enemy a Boss summons during its fight, rising behind the spawn Telegraph. A Boss's Adds die with it.

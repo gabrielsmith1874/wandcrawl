@@ -24,7 +24,7 @@ namespace Wandcrawl.Core.Enemies;
 /// </summary>
 public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng, EnemySystem? enemies = null) : ISystem, IStateHashed
 {
-    /// <summary>Ticks an enemy's spawn Telegraph shows before it moves.</summary>
+    /// <summary>Ticks an enemy's spawn Telegraph shows before it moves, unless its kind rises for longer.</summary>
     public const int SpawnTicks = 60;
 
     /// <summary>Cells from the Wizard an enemy spawns at least, when the Room is large enough.</summary>
@@ -84,7 +84,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         _rosters = new EnemyKindId[plan.Rooms.Count][];
         _spawned = new bool[plan.Rooms.Count];
         _falling = new int[plan.Rooms.Count];
-        EnemyKindId[] boss = [.. content.Enemies.Handles.Where(h => content.Enemies[h].BossOf == floor.Depth).Take(1)];
+        EnemyKindId[] boss = content.BossOf(floor.Depth) is { } found ? [found] : [];
         for (var room = 0; room < plan.Rooms.Count; room++)
         {
             _rosters[room] = room == plan.Start ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth);
@@ -148,6 +148,28 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             foreach (var kind in _rosters[room])
             {
                 hasher.Add(kind.Index);
+            }
+        }
+    }
+
+    /// <summary>Cuts the rise of the Boss still rising in Room <paramref name="room"/> to at most <paramref name="left"/> ticks, as when its Boss Intro is skipped.</summary>
+    public void Hasten(World world, Content content, int room, int left)
+    {
+        if (room < 0 || room >= _bossRoom.Length || !_bossRoom[room])
+        {
+            return;
+        }
+
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                ref var enemy = ref enemies[i];
+                if (enemy.Room == room && !enemy.Active && content.Enemies[enemy.Kind].IsBoss)
+                {
+                    enemy.Timer = Math.Min(enemy.Timer, left);
+                }
             }
         }
     }
@@ -304,7 +326,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             (x, y) = Body.NearestFit(layer, x, y, kind.Radius, reach: Grid);
             taken.Add((x, y));
             var health = kind.Health * (100 + (25 * (_floor.Depth - 1))) / 100;
-            world.Create(Position.FromCells(x, y), new Health(health, health), new Enemy(id, room) { Phase = Enemy.Spawning, Timer = SpawnTicks });
+            world.Create(Position.FromCells(x, y), new Health(health, health), new Enemy(id, room) { Phase = Enemy.Spawning, Timer = kind.RiseTicks });
         }
     }
 

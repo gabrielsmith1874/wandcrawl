@@ -42,6 +42,8 @@ internal sealed class StructureView
         _looks[(int)PropKind.Stalagmite] = new(One(SpriteNames.Stalagmite), -1, SpriteLayer.Standing, 3, Shade.Tall, default);
         _looks[(int)PropKind.Mushrooms] = new(One(SpriteNames.Mushrooms), -1, SpriteLayer.Standing, 0, none, new(22, new(80, 190, 220), 150, -3, 0));
         _looks[(int)PropKind.Reeds] = new(One(SpriteNames.Reeds), -1, SpriteLayer.Standing, 0, none, default);
+        _looks[(int)PropKind.EggSac] = new(One(SpriteNames.EggSac), -1, SpriteLayer.Standing, 4, Shade.Low, default);
+        _looks[(int)PropKind.Web] = new(One(SpriteNames.Web), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Bones] = new(One(SpriteNames.Bones), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Crack] = new(One(SpriteNames.Crack), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.Rug] = new(One(SpriteNames.Rug), -1, SpriteLayer.Ground, 0, none, default);

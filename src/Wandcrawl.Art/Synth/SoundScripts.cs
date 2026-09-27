@@ -257,6 +257,15 @@ public static class SoundScripts
         {
             Reverb = new(0.35, 0.8),
         },
+        // A heavy body hitting stone: a deep thump, the floor's boom under it and grit skittering off.
+        SoundCue.BossLand => new(
+            -23,
+            new Layer { Pitch = Near(r, 70, 0.05), PitchEnd = 32, Glide = 0.25, Attack = 0.003, Decay = 0.7, Drive = 0.9, Gain = 0.9 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 600, 0.1), CutoffEnd = 120, Sweep = 0.6, Attack = 0.002, Decay = 0.9, Drive = 0.8, Gain = 0.9 },
+            new Layer { Start = 0.02, Osc = Osc.Crackle, Pitch = 300, Filter = FilterMode.BandPass, Cutoff = 2000, Decay = 0.5, Gain = 0.4 })
+        {
+            Reverb = new(0.35, 0.8, 0.4),
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 

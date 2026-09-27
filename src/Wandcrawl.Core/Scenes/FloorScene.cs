@@ -23,7 +23,8 @@ namespace Wandcrawl.Core.Scenes;
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
 /// without end. Doors open as the Wizard comes up to them. Every Room but the start and exit Rooms is
 /// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
-/// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, its Health bar shows
+/// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
+/// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
 /// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
 /// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
@@ -75,6 +76,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     // Cells below a Room's stairs, or where they would be, the Travel Map sets the Wizard down.
     private const int ArriveBelow = 12;
+
+    // Ticks the view takes to let go of a Boss's Room once the Boss is gone.
+    private const int HoldRelease = 60;
 
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
     private const int PreparePerTick = 4;
@@ -142,6 +146,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     // Presentation only: every Door's state before the latest tick, for its sound and its gate, and how loud fire crackles near the Wizard.
     private DoorState[] _doors = [];
+
+    // Presentation only: the kind and ticks left of the Boss rising in the last frame drawn, or null.
+    private (EnemyKind Kind, int Left)? _intro;
+
+    // Presentation only: how firmly the view holds on a Boss's Room, out of 256, before the latest tick and
+    // after it: in over a Boss Intro's lead, out a while after the Boss is gone, so it never jumps.
+    private int _holdBefore;
+    private int _hold;
     private int _crackle;
     private readonly Cell[] _heard = new Cell[HearWidth];
 
@@ -277,12 +289,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// </summary>
     public bool Hasted => (Floor.Current < 0 || !Floor.IsGuarded(Floor.Current)) && _run.World.CountEntities(Enemies) == 0;
 
+    /// <summary>Whether a Boss Intro plays: the Boss of the Room the Wizard is in is rising, and the Wizard is held.</summary>
+    public bool Introducing => Boss() is { Enemy.Active: false };
+
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
 
-    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts; full against a Boss.</summary>
+    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts; full against a Boss once it has landed.</summary>
     private int Intensity => !Fighting ? 0
-        : Boss() is not null ? 100
+        : Boss() is { } boss ? (boss.Enemy.Active || boss.Enemy.Timer <= BossIntro.Land ? 100 : 0)
         : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= LowHearts * HealthHud.PointsPerHeart ? 25 : 0));
 
     public void Step(long tick, in TickInput input)
@@ -300,7 +315,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
             return;
         }
 
-        if (_cleared == 0 && ((!_map.IsOpen && Edit(input)) || Travel(input)))
+        var introducing = Introducing;
+        if (_cleared == 0 && !introducing && ((!_map.IsOpen && Edit(input)) || Travel(input)))
         {
             _advanced = false;
             _feel.Step(_ticks, input, false);
@@ -332,6 +348,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         var stepped = input with { Actions = input.Actions | _dodge };
         _dodge = InputActions.None;
+        if (introducing)
+        {
+            Skip(input);
+            stepped = new TickInput(0, 0, input.PointerX, input.PointerY, InputActions.None, input.Aim);
+        }
+
         var before = WizardPosition;
         var health = Health.Points;
         KeepDoors();
@@ -357,6 +379,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _crackle = Crackle();
         }
+
+        _holdBefore = _hold;
+        _hold = Boss() is not null ? Math.Min(256, _hold + (256 / BossIntro.Lead)) : Math.Max(0, _hold - (256 / HoldRelease));
 
         if (Health.Dead)
         {
@@ -453,7 +478,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
-        _dodge = InputActions.None;
+        (_dodge, _hold, _holdBefore) = (InputActions.None, 0, 0);
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
@@ -474,6 +499,19 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Get<Health>(_wizard) = new Health(WizardHealth, WizardHealth);
         _encounters.Begin(Floor, _run.Content);
         Floor.Update(_layer, x, y);
+    }
+
+    /// <summary>
+    /// On a confirm or a click, skips the Boss Intro to its Boss landing. A confirm that comes with a dodge
+    /// is Space, pressed to roll as the Doors lock, so it never skips.
+    /// </summary>
+    private void Skip(in TickInput input)
+    {
+        if ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed))
+        {
+            // One more tick than the landing: this tick's step counts it down onto the landing.
+            _encounters.Hasten(_run.World, _run.Content, Floor.Current, BossIntro.Land + 1);
+        }
     }
 
     /// <summary>
@@ -545,6 +583,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _feel.Hurt();
         }
+
+        if (Boss() is { Enemy.Active: false } boss)
+        {
+            _feel.Shake(boss.Enemy.Timer == BossIntro.Land ? 80 : boss.Enemy.Timer == BossIntro.Roar ? 50 : 0);
+        }
     }
 
     private void RaiseCues(Position before, int health)
@@ -564,6 +607,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_encounters.Cleared >= 0)
         {
             Cues.Raise(SoundCue.Clear);
+        }
+
+        if (Boss() is { Enemy.Active: false } boss)
+        {
+            var at = _run.World.Get<Position>(boss.Entity);
+            var cue = boss.Enemy.Timer == BossIntro.Land ? SoundCue.BossLand : boss.Enemy.Timer == BossIntro.Roar ? boss.Kind.WindupCue : null;
+            if (cue is { } heard)
+            {
+                Cues.Raise(heard, at.CellX - wizard.CellX, at.CellY - wizard.CellY);
+            }
         }
 
         foreach (var (what, x, y, kind) in _health.Events)
@@ -680,7 +733,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         var now = WizardPosition;
         var wizard = _motion.At(_wizard, now, blend);
-        var leaned = _feel.Lean(CameraOn(wizard, target.Width, target.Height), blend);
+        _intro = Boss() is { Enemy.Active: false } rising ? (rising.Kind, rising.Enemy.Timer) : null;
+        var shown = _intro is var (kind, left) ? BossIntro.Shown(kind.RiseTicks, left, blend) : 0;
+        var hold = _advanced ? _holdBefore + ((_hold - _holdBefore) * blend / Motion.Full) : _hold;
+        var leaned = _feel.Lean(CameraOn(wizard, target.Width, target.Height, hold), blend);
         var camera = _feel.Shaken(leaned, blend, Settings.ShakePercent);
 
         _renderer.Begin(target, camera, _layer);
@@ -709,7 +765,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         _renderer.Weather = Motes;
-        _renderer.AmbientLight = MoodAt(wizard);
+        _renderer.AmbientLight = MoodAt(wizard, hold);
         _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
@@ -718,20 +774,33 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);
-        if (!_map.IsOpen)
+        if (_intro is var (boss, ticks))
         {
-            _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
+            _view.DrawIntro(target, boss.Name, boss.Epithet, boss.Telegraph, shown, BossIntro.TitleShown(ticks));
+        }
+        else
+        {
+            _view.HideIntro();
+            if (!_map.IsOpen)
+            {
+                _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
+            }
+
+            _hearts.Draw(target, Health);
         }
 
-        _hearts.Draw(target, Health);
-        if (_cleared == 0 && _over == 0 && Boss() is var (kind, health, rising))
+        // The Health bar fills over the last of a Boss Intro, as the bars slide out.
+        var bar = _cleared == 0 && _over == 0 ? Boss() : null;
+        var filled = bar is { Enemy.Active: false } ? (BossIntro.Outro - bar.Value.Enemy.Timer) * 256 / BossIntro.Outro : 256;
+        if (bar is { } fighting && filled > 0)
         {
-            _view.DrawBossBar(target, kind.Name, health.Points, health.Max, rising);
+            _view.DrawBossBar(target, fighting.Kind.Name, fighting.Health.Points, fighting.Health.Max, filled);
         }
         else
         {
             _view.HideBossBar();
         }
+
         if (_cleared > 0)
         {
             _view.DrawCleared(target, Floor.Depth);
@@ -745,7 +814,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal.</summary>
     private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
     {
-        if (_cleared > 0 || _over > 0)
+        if (_cleared > 0 || _over > 0 || _intro is not null)
         {
             return;
         }
@@ -793,11 +862,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         return _waiting;
     }
 
-    /// <summary>
-    /// The Boss fighting in the Room the Wizard is in, if any: its kind, its Health, and how far it has
-    /// risen through its spawn Telegraph, out of 256.
-    /// </summary>
-    private (EnemyKind Kind, Health Health, int Rising)? Boss()
+    /// <summary>The Boss fighting in the Room the Wizard is in, if any, rising or risen: its Entity, kind, state and Health.</summary>
+    private (Entity Entity, EnemyKind Kind, Enemy Enemy, Health Health)? Boss()
     {
         var room = Floor.Current;
         if (room < 0 || !Floor.IsGuarded(room))
@@ -814,8 +880,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 var kind = _run.Content.Enemies[enemies[i].Kind];
                 if (enemies[i].Room == room && kind.IsBoss && !healths[i].Dead)
                 {
-                    var rising = enemies[i].Active ? 256 : (EncounterSystem.SpawnTicks - enemies[i].Timer) * 256 / EncounterSystem.SpawnTicks;
-                    return (kind, healths[i], rising);
+                    return (chunk.Entities[i], kind, enemies[i], healths[i]);
                 }
             }
         }
@@ -847,12 +912,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>
     /// The camera for the Wizard drawn at <paramref name="wizard"/>: centered on it in a Passage, and
     /// inside the Room it stands in (centered on the Room when the Room fits the view), easing from the one
-    /// to the other over the first <see cref="Settle"/> Cells into the Room, so it never jumps.
+    /// to the other over the first <see cref="Settle"/> Cells into the Room, so it never jumps. While a Boss
+    /// fights, it holds <paramref name="hold"/>/256 settled on the Room however far in the Wizard stands.
     /// </summary>
-    private Camera CameraOn(Position wizard, int width, int height)
+    private Camera CameraOn(Position wizard, int width, int height, int hold)
     {
         var (x, y) = ((long)wizard.X - (width / 2 * Position.SubCells), (long)wizard.Y - (height / 2 * Position.SubCells));
-        var (room, settle) = SettledIn(wizard);
+        var (room, settle) = SettledIn(wizard, hold);
         if (room >= 0)
         {
             var bounds = Floor.Plan.Rooms[room].Bounds;
@@ -864,7 +930,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     }
 
     /// <summary>The Room the Wizard drawn at <paramref name="wizard"/> stands in (-1 in a Passage), and how far the view has settled into it, out of <see cref="Motion.Full"/>, over its first <see cref="Settle"/> Cells.</summary>
-    private (int Room, int Settle) SettledIn(Position wizard)
+    private (int Room, int Settle) SettledIn(Position wizard, int hold)
     {
         var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
         if (room < 0)
@@ -874,13 +940,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         var inside = Floor.Plan.Rooms[room].Inside;
         var depth = Math.Min(Math.Min(wizard.CellX - inside.Left, inside.Right - wizard.CellX), Math.Min(wizard.CellY - inside.Top, inside.Bottom - wizard.CellY));
-        return (room, Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full));
+        return (room, Math.Max(hold * Motion.Full / 256, Math.Clamp(depth * Motion.Full / Settle, 0, Motion.Full)));
     }
 
     /// <summary>The ambient light for the Wizard drawn at <paramref name="wizard"/>: the dungeon's in a Passage, turning to its Room kind's mood as the view settles into the Room.</summary>
-    private AmbientLight MoodAt(Position wizard)
+    private AmbientLight MoodAt(Position wizard, int hold)
     {
-        var (room, settle) = SettledIn(wizard);
+        var (room, settle) = SettledIn(wizard, hold);
         return room < 0 ? RoomKind.Dungeon : AmbientLight.Lerp(RoomKind.Dungeon, _run.Content.RoomKinds[Floor.Plan.Rooms[room].Kind].Mood, settle * 256 / Motion.Full);
     }
 
@@ -897,12 +963,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var marks = _renderer.Drawn;
         var hud = _view.Hud;
         var bar = _view.BossBar;
+        var (rows, title) = (_view.IntroRows, _view.IntroTitle);
         var hearts = HealthHud.Covers(WizardHealth);
         for (var y = 0; y < target.Height; y++)
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }
