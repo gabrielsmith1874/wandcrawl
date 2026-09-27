@@ -168,13 +168,13 @@ internal sealed class WandView
 
         if (flashes)
         {
-            _effects.Burst(_spells[cast.Projectiles[0].Spell].Effect.Look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core);
+            _effects.Burst(_spells[cast.Projectiles[0].Spell].Effect.Look, orb.X, orb.Y, Air, 3 + count, 7, BurstParts.Core);
         }
 
         for (var i = 0; i < count; i++)
         {
             var effect = _spells[cast.Projectiles[i].Spell].Effect;
-            _effects.Spray(MoteKind.Spark, effect.Look, focus.X, focus.Y, Air, 3, 360, aim + cast.Projectiles[i].Offset, 340, 8, lift: 40);
+            _effects.Spray(MoteKind.Spark, effect.Look, orb.X, orb.Y, Air, 3, 360, aim + cast.Projectiles[i].Offset, 340, 8, lift: 40);
         }
     }
 
