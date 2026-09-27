@@ -78,7 +78,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     // Cells below a Room's stairs, or where they would be, the Travel Map sets the Wizard down.
     private const int ArriveBelow = 12;
 
-    // Ticks the view takes to let go of a Boss's Room once the Boss lands.
+    // Ticks the view takes to let go of a Boss's Room once the Boss Intro ends.
     private const int HoldRelease = 60;
 
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.

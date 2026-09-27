@@ -26,5 +26,5 @@ Noita's own Modifier, Add Trigger, turns only the next Projectile drawn into a t
 
 - The Payload is still simulation state, carried by its Projectiles until release, as ADR 0009 says.
 - A Trigger is paid for even when its group fires no Projectile; its Payload then goes nowhere.
-- Removing `wandcrawl:spark-bolt-trigger` breaks nothing committed: no Golden Snapshot holds it, and the Input Log does not carry the Deck.
+- Removing `wandcrawl:spark-bolt-trigger` breaks nothing committed: only the effects Golden Snapshot held it, and it is approved again, and the Input Log does not carry the Deck.
 - A Replay recorded before this change that casts a Trigger diverges.
