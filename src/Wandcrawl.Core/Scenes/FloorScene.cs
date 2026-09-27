@@ -27,7 +27,8 @@ namespace Wandcrawl.Core.Scenes;
 /// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
 /// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
 /// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
-/// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
+/// run opens on the Spell Choice, which holds the world in a Standstill until the Wizard's Wand has its one
+/// Starting Spell. The Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
 /// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
 /// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
@@ -126,6 +127,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly LooseSpellView _looseView;
     private readonly WandEditor _editor = new();
     private readonly TravelMap _map = new();
+    private readonly SpellChoice _choice;
+    private readonly SpellChoiceView _choiceView;
+
+    // The Starting Spells, in the order the Spell Choice's panels show them.
+    private readonly SpellId[] _starting;
     private readonly WandEditorView _editorView;
     private readonly ShotSystem _shots;
     private readonly EnemySystem _enemies;
@@ -164,7 +170,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly Cell[] _heard = new Cell[HearWidth];
 
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
-    /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
+    /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order; when null, the run opens on the Spell Choice.</param>
     public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null)
     {
         atlas ??= PlaceholderAtlas.Create();
@@ -195,7 +201,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
         _projectiles = new ProjectileSystem(_layer, _braziers);
-        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? [], rng), _projectiles);
+        _starting = [.. BaseSpells.StartingSpells.Select(key => BaseSpells.Find(content, key, SpellKind.Projectile))];
+        _choice = new SpellChoice(_starting.Length, open: deck is null);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
         _shots = new ShotSystem(_wizard, _layer);
         _lobs = new LobSystem(_wizard, _layer);
@@ -226,6 +234,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
+        _choiceView = new SpellChoiceView(_ui, content.Spells);
         _enemyView = new EnemyView(atlas, content.Enemies, _effects);
         _hearts = new HealthHud(_ui);
     }
@@ -278,8 +287,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public TravelMap Map => _map;
 
-    /// <summary>Whether the Wand Editing Screen or the Travel Map is open: either takes the pointer.</summary>
-    public bool Editing => _editor.IsOpen || _map.IsOpen;
+    public SpellChoice Choice => _choice;
+
+    /// <summary>Whether the Wand Editing Screen, the Travel Map or the Spell Choice is open: each takes the pointer.</summary>
+    public bool Editing => _editor.IsOpen || _map.IsOpen || _choice.IsOpen;
 
     public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
@@ -317,6 +328,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
             // A confirm that comes with a dodge is Space, mashed to blink in the fight just lost: only Enter, pad A or a click restarts.
             RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
             _ticks++;
+            _feel.Step(_ticks, input, false);
+            return;
+        }
+
+        if (_choice.IsOpen)
+        {
+            Choose(input);
+            _advanced = false;
             _feel.Step(_ticks, input, false);
             return;
         }
@@ -443,6 +462,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Wand.AddTo(hasher);
         _editor.AddTo(hasher);
         _map.AddTo(hasher);
+        _choice.AddTo(hasher);
     }
 
     public void DumpState(TextWriter writer)
@@ -464,6 +484,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var places = string.Join(',', BaseSpells.Spell(_run.Content.Spells, wand));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
+        writer.WriteLine(string.Create(inv, $"choice: open={_choice.IsOpen} highlight={_choice.Highlight}"));
         writer.WriteLine(string.Create(inv, $"map: open={_map.IsOpen} highlight={_map.Highlight} refused-ticks={_map.RefusedTicks} hasted={Hasted}"));
         foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
         {
@@ -526,6 +547,21 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             // One more tick than the landing: this tick's step counts it down onto the landing.
             _encounters.Hasten(_run.World, _run.Content, Floor.Current, BossIntro.Land + 1);
+        }
+    }
+
+    /// <summary>Steps the Spell Choice, and puts the Starting Spell chosen into the Wizard's empty Wand.</summary>
+    private void Choose(in TickInput input)
+    {
+        _choice.Step(input);
+        if (_choice.Sound is { } sound)
+        {
+            Cues.Raise(sound);
+        }
+
+        if (_choice.Chosen >= 0)
+        {
+            Wand.Put(_starting[_choice.Chosen]);
         }
     }
 
@@ -828,9 +864,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
     }
 
-    /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal.</summary>
+    /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal, or the Spell Choice.</summary>
     private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
     {
+        if (_choice.IsOpen)
+        {
+            _choiceView.Draw(target, _choice, _starting, pointerX, pointerY);
+            return;
+        }
+
         if (_cleared > 0 || _over > 0 || _intro is not null)
         {
             return;
@@ -985,7 +1027,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || _choice.IsOpen || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }

@@ -20,7 +20,7 @@ namespace Wandcrawl.Tools;
 /// lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
 /// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key with its Modifiers after "+"
-/// and a Trigger's Payload after "/") in place of the starting Deck;
+/// and a Trigger's Payload after "/") in place of the Starting Spell chosen;
 /// <c>--edit</c> presses the edit input on arrival and points at that slot, so its tooltip shows.
 /// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
 /// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
@@ -43,7 +43,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         var cli = CliArgs.Parse(args, "seed", "out", "depth", "room", "every", "scale", "mode", "deck", "edit", "log");
         if (cli.Optional("log") is not null && cli.Optional("deck") is not null)
         {
-            throw new UsageException("'--log' cannot be used with '--deck': an Input Log replays the starting Deck.");
+            throw new UsageException("'--log' cannot be used with '--deck': an Input Log replays the Spell Choice a run opens on.");
         }
 
         if (cli.Optional("log") is not null && cli.Optional("room") is null)
@@ -90,6 +90,12 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
 
         using var host = new SimulationHost(made);
         var scene = (FloorScene)host.Scene;
+        if (scene.Choice.IsOpen)
+        {
+            // Spark Bolt, highlighted as the Spell Choice opens.
+            host.Step(TickInput.Idle with { Actions = InputActions.Confirm });
+        }
+
         var down = new FloorPilot();
         while ((scene.Floor.Depth < Depth || scene.Cleared > 0) && !scene.Over)
         {

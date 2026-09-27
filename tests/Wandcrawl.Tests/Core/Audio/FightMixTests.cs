@@ -4,6 +4,7 @@ using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Tests.Core.Audio;
 
@@ -97,7 +98,7 @@ public class FightMixTests
         public static Fight Run(ulong seed)
         {
             var fight = new Fight();
-            using var host = new SimulationHost(new FloorScene(seed, Content.Base));
+            using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck));
             var scene = (FloorScene)host.Scene;
             var pilot = new FloorPilot();
             var mixer = new Mixer(ArtBake.Sounds(), seed);

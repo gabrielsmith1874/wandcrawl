@@ -343,6 +343,13 @@ _Avoid_: Freeze frame, hit pause
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
 _Avoid_: Options menu, escape menu
 
+**Spell Choice**:
+The screen a run opens on, where the player picks the one Starting Spell the Wizard's Wand begins with. It holds the world in a Standstill until a Spell is chosen.
+_Avoid_: Loadout, class select
+
+**Starting Spell**:
+One of the Spells offered on the Spell Choice: Fireball, Spark Bolt or Lightning.
+
 **Wand Editing Screen**:
 The screen that shows the Wizard's Wand whole, its Wand Stats and every place in Wand order, where its Spells are reordered or dropped. It opens only in a Room without enemies, and holds the world in a Standstill while open.
 _Avoid_: Inventory
