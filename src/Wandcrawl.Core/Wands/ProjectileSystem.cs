@@ -37,7 +37,7 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// Burning); one carrying a Payload releases it where it hits, around the way it was flying, and a Payload released on a body passes through that body until it is clear of it; one with a Blast explodes
 /// where it hits, hurting every other body within its radius and, when it ignites, setting the Cells there alight; its
 /// first hit arcs on to its Chains more bodies, each the nearest one not yet struck within <see cref="ChainReach"/> Cells in sight of the last; it passes
-/// through its Pierces bodies, and a body that stops it splits it into its Forks, which pass through that body as a Payload does; one that homes turns toward the nearest
+/// through its Pierces bodies, never meeting one again, and a body that stops it splits it into its Forks, which pass through that body as a Payload does and meet none it pierced; one that homes turns toward the nearest
 /// body within <see cref="HomingReach"/> Cells; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
@@ -72,7 +72,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     public const int ForkSpread = Turns.Whole / 12;
 
     private readonly List<Entity> _gone = [];
-    private readonly List<(Position At, int Angle, CastProjectile Projectile, Entity? Body)> _released = [];
+    private readonly List<(Position At, int Angle, CastProjectile Projectile, Entity? Body, IReadOnlyList<Entity>? Pierced)> _released = [];
     // Projectiles cast since the last tick and the orb each leaves from; empty between ticks.
     private readonly List<(Entity Entity, Position Orb)> _leaving = [];
     private readonly List<Target> _targets = [];
@@ -93,13 +93,13 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>
     /// Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>,
-    /// passing through <paramref name="passing"/> until it is clear of it.
+    /// passing through <paramref name="passing"/> until it is clear of it and never meeting the bodies <paramref name="pierced"/>.
     /// </summary>
-    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile, Entity? passing = null)
+    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile, Entity? passing = null, IReadOnlyList<Entity>? pierced = null)
     {
         var (sin, cos) = IntMath.SinCos(angle);
         var speed = projectile.Stats.Speed;
-        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload, passing);
+        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload, passing) { Pierced = pierced };
         return world.Create(at, p);
     }
 
@@ -163,9 +163,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             world.Destroy(entity);
         }
 
-        foreach (var (at, angle, projectile, body) in _released)
+        foreach (var (at, angle, projectile, body, pierced) in _released)
         {
-            Launch(world, at, angle, projectile, body);
+            Launch(world, at, angle, projectile, body, pierced);
         }
 
         _gone.Clear();
@@ -263,7 +263,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             if (p.Stats.Pierces > 0)
             {
                 p.Stats = p.Stats with { Pierces = p.Stats.Pierces - 1 };
-                p.Passing = target.Entity;
+                p.Pierced = [.. p.Pierced ?? [], target.Entity];
                 continue;
             }
 
@@ -291,10 +291,15 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>
     /// Whether a Projectile at <paramref name="at"/> meets <paramref name="body"/>, standing at <paramref name="foot"/>, within
-    /// <paramref name="reach"/> Cells: never the body it passes through, until it is out of reach and flying away from it.
+    /// <paramref name="reach"/> Cells: never a body it pierced, nor the body it passes through until it is out of reach and flying away from it.
     /// </summary>
     private static bool Meets(ref Projectile p, Entity body, Position at, Position foot, int reach)
     {
+        if (p.Pierced?.Contains(body) == true)
+        {
+            return false;
+        }
+
         var within = Steering.Within(at, foot, reach);
         if (p.Passing != body)
         {
@@ -450,7 +455,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         var stats = p.Stats with { Forks = 0, Lifetime = Math.Max(1, p.Stats.Lifetime - p.Age) };
         for (var i = 0; i < count; i++)
         {
-            _released.Add((at, heading - ForkSpread + (i * 2 * ForkSpread / (count - 1)), new CastProjectile(p.Spell, stats, 0, null), body));
+            _released.Add((at, heading - ForkSpread + (i * 2 * ForkSpread / (count - 1)), new CastProjectile(p.Spell, stats, 0, null), body, p.Pierced));
         }
     }
 
@@ -463,7 +468,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             var t = _targets[i];
             var (dx, dy) = ((long)t.At.X - at.X, (long)t.At.Y - at.Y);
             var d = (dx * dx) + (dy * dy);
-            if (d < best && t.Entity != p.Passing && Alive(world, t) && Steering.Within(at, t.At, HomingReach))
+            if (d < best && t.Entity != p.Passing && p.Pierced?.Contains(t.Entity) != true && Alive(world, t) && Steering.Within(at, t.At, HomingReach))
             {
                 (target, best) = (i, d);
             }
@@ -511,7 +516,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         var heading = IntMath.Angle(p.Vx, p.Vy);
         foreach (var released in p.Payload ?? [])
         {
-            _released.Add((at, heading + released.Offset, released, body));
+            _released.Add((at, heading + released.Offset, released, body, null));
         }
 
         if (p.Stats.Blast > 0)

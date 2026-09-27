@@ -160,7 +160,7 @@ public class DrawRuleTests
     }
 
     [Fact]
-    public void Double_spell_doubles_the_payload_too_and_every_copy_carries_all_of_it()
+    public void Projectile_plus_doubles_the_payload_too_and_every_copy_carries_all_of_it()
     {
         var wand = Wand(Stats, "spark-bolt+projectile-plus+trigger/bouncing-burst");
 

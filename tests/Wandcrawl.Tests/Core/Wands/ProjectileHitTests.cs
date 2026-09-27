@@ -57,6 +57,29 @@ public class ProjectileHitTests
     }
 
     [Fact]
+    public void A_piercing_projectile_never_meets_a_body_it_pierced_again_though_their_reaches_overlap()
+    {
+        using var range = new Range();
+        var (a, b, c) = (range.Dummy(12, 0), range.Dummy(18, 0), range.Dummy(32, 0));
+        range.Launch(Bolt(s => s with { Pierces = 2, Lifetime = 100 }));
+
+        range.Step(20);
+
+        Assert.Equal((3, 3, 3), (Taken(range, a), Taken(range, b), Taken(range, c)));
+    }
+
+    [Fact]
+    public void A_blast_reaches_no_farther_than_the_most_however_grown()
+    {
+        using var range = new Range();
+        range.Launch(Bolt(s => s with { Blast = 20, Area = 75 }), x: 30);
+
+        range.Step(6);
+
+        Assert.Equal(ProjectileSystem.MostBlast, Assert.Single(range.Impacts, i => i.Kind == ImpactKind.Blast).Radius);
+    }
+
+    [Fact]
     public void A_forking_projectile_splits_where_a_body_stops_it_and_its_forks_spare_that_body()
     {
         using var range = new Range();

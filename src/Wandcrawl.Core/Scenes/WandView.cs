@@ -14,7 +14,7 @@ namespace Wandcrawl.Core.Scenes;
 /// flies and lit by its own glow, the Training Dummies flashing as they are hit with the damage rising
 /// over them, and the Reticle; and the VFX of each Spell, by its <see cref="SpellEffect"/>: a flash at
 /// the Wand's orb on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
-/// Modifier made stronger), the sparks and flash where one hits, a bolt of lightning along every arc and the blast of every Blast. Presentation only.
+/// Modifier made stronger), the sparks and flash where one hits, a bolt of lightning along every Chain and an Explosion for every Blast. Presentation only.
 /// </summary>
 internal sealed class WandView
 {
