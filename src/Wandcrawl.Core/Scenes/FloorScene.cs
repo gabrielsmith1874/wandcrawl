@@ -220,7 +220,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
         _marker = atlas.IndexOf(SpriteNames.WizardMarker);
         _ui = new UiArt(atlas);
-        _view = new FloorView(_ui);
+        _view = new FloorView(_ui, content.RoomKinds);
         _wandView = new WandView(atlas, content.Spells, _effects);
         _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
