@@ -34,6 +34,19 @@ public class RegisteredContentTests
     }
 
     [Fact]
+    public void Every_floor_of_a_run_has_a_quiet_room_kind_and_enemies_of_its_own_and_no_enemy_waits_past_the_last()
+    {
+        var content = Content.Base;
+        for (var depth = 1; depth <= content.LastFloor; depth++)
+        {
+            Assert.Contains(content.RoomKinds.Included, k => k.Floor == depth && k.Quiet);
+            Assert.Contains(content.Enemies.Included, k => k.Floor == depth && !k.IsBoss);
+        }
+
+        Assert.All(content.Enemies.All, k => Assert.InRange(k.BossOf ?? k.Floor, 1, content.LastFloor));
+    }
+
+    [Fact]
     public void Every_registry_holds_content()
     {
         Assert.All(Content.Base.Registries, registry => Assert.True(registry.Count > 0, $"The {registry.Kind} Registry is empty."));

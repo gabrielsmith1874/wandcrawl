@@ -19,7 +19,8 @@ public enum BodyEvent : byte
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
 /// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
-/// or water puts it out. An enemy with no Health left is slain and taken out of the world.
+/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy with no
+/// Health left is slain and taken out of the world.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
@@ -59,7 +60,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
             (held.KnockX, held.KnockY) = (0, 0);
         }
 
-        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace);
+        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace, false);
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -73,7 +74,8 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
                 }
 
                 var kind = enemies[i].Kind;
-                Tend(ref healths[i], ref positions[i], run.Content.Enemies[kind].Radius, kind, EnemyBurnTicks, EnemyBurnEvery, EnemyBurnDamage, 0);
+                var def = run.Content.Enemies[kind];
+                Tend(ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame);
                 if (healths[i].Dead)
                 {
                     _slain.Add(chunk.Entities[i]);
@@ -104,7 +106,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         return false;
     }
 
-    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace)
+    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame)
     {
         if (health.Dead)
         {
@@ -139,7 +141,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         // An enemy's body touches a brazier's flame while its foot is within its radius of the brazier's.
-        if (underfoot == MaterialId.Fire || (kind is not null && NearFlame(_braziers, x, y, radius)))
+        if (aflame || underfoot == MaterialId.Fire || (kind is not null && NearFlame(_braziers, x, y, radius)))
         {
             if (health.Burning == 0)
             {

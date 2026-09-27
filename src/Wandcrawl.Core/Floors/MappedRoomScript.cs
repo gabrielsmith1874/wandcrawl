@@ -51,6 +51,8 @@ public sealed class MappedRoomScript : RoomScript
 
     public RoomMap Map { get; }
 
+    protected override Cell Wall(int x, int y) => Cell.Bare(Map.Wall, WallTop);
+
     protected override Cell Interior(int x, int y)
     {
         if (IsClear(x, y))
@@ -62,7 +64,7 @@ public sealed class MappedRoomScript : RoomScript
         var here = _rows[row][col];
         if (here == '#')
         {
-            return Cell.Bare(MaterialId.Masonry, WallTop);
+            return Wall(x, y);
         }
 
         // What stands on a mark keeps its ground whole.

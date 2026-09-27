@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
@@ -94,7 +95,7 @@ public class FloorPlanTests
     {
         var arena = Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.BroodNest));
         var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
-        var plain = FloorPlan.Generate(seed, Content.Base, depth: 2);
+        var plain = FloorPlan.Generate(seed, new ContentBuilder().Add("no-arena", new NoArena()).Build(), depth: 1);
         var exit = plan.Rooms[plan.Exit];
 
         Assert.Equal(arena, exit.Kind);
@@ -118,13 +119,18 @@ public class FloorPlanTests
     }
 
     [Fact]
-    public void The_base_game_registers_at_least_four_room_kinds_and_every_one_turns_up()
+    public void Every_floor_rolls_every_room_kind_of_its_own_and_none_of_another_floors()
     {
         var kinds = Content.Base.RoomKinds;
-        var seen = Enumerable.Range(1, 12).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth: 1).Rooms.Select(r => r.Kind)).ToHashSet();
+        Assert.Equal(2, Content.Base.LastFloor);
+        for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+        {
+            var seen = Enumerable.Range(1, 16).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth).Rooms.Select(r => r.Kind)).ToHashSet();
+            var own = kinds.Handles.Where(h => kinds[h].Floor == depth && !kinds.IsExcluded(h));
 
-        Assert.True(kinds.Count >= 4);
-        Assert.Equal(kinds.Handles, seen.OrderBy(k => k.Index));
+            Assert.True(own.Count() >= 4);
+            Assert.Equal(own, seen.Where(k => !kinds.IsExcluded(k)).OrderBy(k => k.Index));
+        }
     }
 
     [Fact]
@@ -211,6 +217,12 @@ public class FloorPlanTests
             var (x, y) = passage.Floor.Center;
             Assert.True(Open(x, y));
         }
+    }
+
+    private sealed class NoArena : IMod
+    {
+        public void Register(ModBuilder builder) =>
+            builder.Content.Enemies.Replace(builder.Content.Enemies.Get(NamespacedId.Of(EnemyKind.BroodMother)) with { Arena = null });
     }
 
     private sealed class NoBogs : IMod
