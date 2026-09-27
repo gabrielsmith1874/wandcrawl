@@ -1,6 +1,6 @@
 # A Payload takes its Projectile's Modifiers and flies on through the body it is released on
 
-Status: proposed
+Status: accepted
 
 Amends [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md). Adds no package and changes no layering.
 
