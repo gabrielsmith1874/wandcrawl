@@ -133,6 +133,23 @@ public static class SpriteNames
     /// <summary>The red sigil that seals a locked Door.</summary>
     public const string DoorSeal = "door-seal";
 
+    /// <summary>Frames of the sigils round the Stairwell, pulsing while its stairs lead down.</summary>
+    public const int StairSigilFrames = 4;
+
+    /// <summary>The Stairwell seen from above: its stone rim and its steps going down into the dark.</summary>
+    public const string StairWell = "stair-well";
+
+    /// <summary>The Stairwell's rim alone, laid while fire burns on its steps or Materials cover much of them.</summary>
+    public const string StairRim = "stair-rim";
+
+    /// <summary>The red ward sealing the Stairwell while the Boss of its Room lives.</summary>
+    public const string StairWard = "stair-ward";
+
+    /// <summary>A stone post at a top corner of the Stairwell, its crystal lit once the stairs lead down, and dark before.</summary>
+    public const string StairPost = "stair-post";
+
+    public const string StairPostDark = "stair-post-dark";
+
     /// <summary>Minimap marks: the exit stairs, a Spell waiting on a Pedestal, a Room still guarded, and the Wizard.</summary>
     public const string MapStairs = "map-stairs";
 
@@ -169,7 +186,7 @@ public static class SpriteNames
 
     public const string ChainAcross = "ui-chain-across";
 
-    /// <summary>The drop well: a void ringed in red runes.</summary>
+    /// <summary>The drop well: a void ringed in red sigils.</summary>
     public const string DropWell = "ui-drop-well";
 
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
@@ -219,6 +236,9 @@ public static class SpriteNames
 
     /// <summary>Frame <paramref name="frame"/> of a cluster of candles burning on the floor.</summary>
     public static string Candles(int frame) => string.Create(CultureInfo.InvariantCulture, $"candles-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of the sigils round the Stairwell, laid over it.</summary>
+    public static string StairSigils(int frame) => string.Create(CultureInfo.InvariantCulture, $"stair-sigils-{frame}");
 
     /// <summary>Frame <paramref name="frame"/> of a Door's iron gate seen from above, across a doorway in a north or south wall; frame 0 is shut.</summary>
     public static string DoorAcross(int frame) => string.Create(CultureInfo.InvariantCulture, $"door-across-{frame}");
@@ -340,6 +360,12 @@ public static class SpriteNames
         }
 
         names.Add(DoorSeal);
+        names.AddRange([StairWell, StairRim, StairWard, StairPost, StairPostDark]);
+        for (var f = 0; f < StairSigilFrames; f++)
+        {
+            names.Add(StairSigils(f));
+        }
+
         names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
         names.AddRange([Staff, StaffPommel, StaffHead, GemSetting, SocketRing, ProjectileGem, ModifierGem, PayloadGem, Chain, ChainAcross, DropWell]);
         return names;

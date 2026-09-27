@@ -174,6 +174,9 @@ public class FloorSceneTests
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
+
+        // The interface shows once the view has opened on the Arrival.
+        host.Run(StairsView.OpenTicks);
         host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
         var hash = host.StateHash();
         var frame = Framebuffer.CreateWorld();
