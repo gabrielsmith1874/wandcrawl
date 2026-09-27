@@ -280,10 +280,10 @@ _Avoid_: Miniboss, elite
 The Boss of Floor 1: a bloated brood-spider that takes turns at bursting rings of Shots, summoning its Adds and lobbing oil.
 
 **Cinder Colossus**:
-The Boss of Floor 2: a hunched stone giant with a furnace in its belly that takes turns at charging until it slams into a wall, firing fans of Shots at the Wizard and lobbing burning pitch.
+The Boss of Floor 2: a hunched stone giant with a furnace in its belly that takes turns at charging until it slams into a wall, firing fans of Shots at the Wizard and lobbing burning oil.
 
 **Stagger**:
-The while a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
+The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
 _Avoid_: Daze
 
 **Boss Intro**:

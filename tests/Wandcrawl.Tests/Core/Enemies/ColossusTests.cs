@@ -129,7 +129,7 @@ public class ColossusTests
     }
 
     [Fact]
-    public void The_colossus_stokes_then_lobs_burning_pitch_round_the_wizard_that_hurts_it_and_burns()
+    public void The_colossus_stokes_then_lobs_burning_oil_round_the_wizard_that_hurts_it_and_burns()
     {
         using var arena = new Arena();
         var boss = arena.Spawn(EnemyKind.CinderColossus, -40, 0);
@@ -160,8 +160,8 @@ public class ColossusTests
             }
         }
 
-        Assert.True(oil > Brain.LobPitch, $"Only {oil} Cells of pitch were splashed.");
-        Assert.True(fire > 0, "The pitch landed unlit.");
+        Assert.True(oil > Brain.LobOil, $"Only {oil} Cells of oil were splashed.");
+        Assert.True(fire > 0, "The oil landed unlit.");
     }
 
     [Fact]

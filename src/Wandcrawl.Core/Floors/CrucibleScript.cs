@@ -6,7 +6,7 @@ namespace Wandcrawl.Core.Floors;
 /// <summary>
 /// The Cinder Colossus's crucible, the arena of Floor 2's Boss Room: square pillars standing out over
 /// the floor, to bait its charges into, a tall quenching trough of water either side of the middle
-/// between them, to put out the fire of its pitch, slag heaped by the walls, cracked flagstones and
+/// between them, to put out the fire of its burning oil, slag heaped by the walls, cracked flagstones and
 /// scattered bones, braziers in the corners and torches on the north wall. Nothing in it glows pink,
 /// so its Shots stand out.
 /// </summary>

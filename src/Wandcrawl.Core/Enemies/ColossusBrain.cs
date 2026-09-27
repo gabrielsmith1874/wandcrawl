@@ -16,7 +16,7 @@ namespace Wandcrawl.Core.Enemies;
 /// It rears for <see cref="RearTicks"/> (the spokes of its fan drawn toward the Wizard, held for the last
 /// <see cref="Lock"/>) and fires <see cref="Waves"/> fans of Shots, <see cref="WaveTicks"/> apart, every
 /// other one turned half a spoke; it stokes for <see cref="StokeTicks"/> and lobs <see cref="LobCount"/>
-/// globs of burning pitch round the Wizard. <see cref="Enemy.AimX"/> and <see cref="Enemy.AimY"/> hold its
+/// globs of burning oil round the Wizard. <see cref="Enemy.AimX"/> and <see cref="Enemy.AimY"/> hold its
 /// charge's step; while it rears, <see cref="Enemy.AimX"/> holds the angle of its fan.
 /// </summary>
 public sealed class ColossusBrain : EnemyBrain
@@ -70,8 +70,8 @@ public sealed class ColossusBrain : EnemyBrain
 
     public int LobFlight { get; init; } = 44;
 
-    /// <summary>Cells of pitch (oil) each Lob splashes, and every how many of them land alight.</summary>
-    public int LobPitch { get; init; } = 80;
+    /// <summary>Cells of oil each Lob splashes, and every how many of them land alight.</summary>
+    public int LobOil { get; init; } = 80;
 
     public int LobAlight { get; init; } = 6;
 
@@ -158,7 +158,7 @@ public sealed class ColossusBrain : EnemyBrain
                 }
 
                 Rest(ref self, sense);
-                return EnemyAct.Still with { Lob = new Lobbing(LobCount, LobSpread, LobFlight, MaterialId.Oil, LobPitch, 1, LobAlight) };
+                return EnemyAct.Still with { Lob = new Lobbing(LobCount, LobSpread, LobFlight, MaterialId.Oil, LobOil, 1, LobAlight) };
             default:
                 if (--self.Cooldown > 0)
                 {
