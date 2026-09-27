@@ -13,6 +13,7 @@ public static class ArtScripts
     {
         var sprites = WizardScript.Draw()
             .Concat(EnemyScripts.Draw(seed))
+            .Concat(TombEnemyScripts.Draw())
             .Concat(PropScripts.Draw(seed))
             .Concat(UiScripts.Draw())
             .Concat(WandScripts.Draw())

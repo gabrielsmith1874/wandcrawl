@@ -147,6 +147,11 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             {
                 Summon(world, run.Content, at, from, summon);
             }
+
+            foreach (var (enemy, from, move) in enemies.Relocations)
+            {
+                Relocate(world, run.Content, enemy, from, move);
+            }
         }
 
         Count(world, run.Content);
@@ -262,10 +267,10 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
 
         foreach (var entity in _withering)
         {
-            // Past its spawn Telegraph, so the Health System slays it on the next tick.
+            // Past its spawn Telegraph and spent, so the Health System slays it on the next tick for good.
             world.Get<Health>(entity).Points = 0;
             ref var enemy = ref world.Get<Enemy>(entity);
-            enemy.Phase = Math.Max(enemy.Phase, EnemyBrain.Start);
+            (enemy.Phase, enemy.Stage) = (Math.Max(enemy.Phase, EnemyBrain.Start), Enemy.Spent);
         }
 
         _withering.Clear();
@@ -303,6 +308,41 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         var open = Reachable(_floor.Plan.ShapeOf(room), kinds.Max(id => content.Enemies[id].Radius));
         var close = open.Where(p => Near(p, (at.CellX, at.CellY), AddReach) && !Near(p, (wizardAt.CellX, wizardAt.CellY), AddClearance)).ToList();
         Place(world, content, room, kinds, close.Count > 0 ? close : open);
+    }
+
+    /// <summary>
+    /// Moves <paramref name="entity"/>, an enemy of Room <paramref name="room"/>, as <paramref name="move"/> asks:
+    /// to an open Cell of the Room a walker can reach from its middle, within its distances of the Wizard (all
+    /// of them if none is), on sand where one is if it asks for sand, the nearest the Wizard or one at random.
+    /// </summary>
+    private void Relocate(World world, Content content, Entity entity, int room, Relocation move)
+    {
+        if (room < 0 || room >= _spawned.Length || !world.IsAlive(entity))
+        {
+            return;
+        }
+
+        var wizardAt = world.Get<Position>(wizard);
+        var target = (wizardAt.CellX, wizardAt.CellY);
+        var radius = content.Enemies[world.Get<Enemy>(entity).Kind].Radius;
+        var open = Reachable(_floor.Plan.ShapeOf(room), radius);
+        if (move.Sand)
+        {
+            var sand = open.Where(p => layer.TryGetCell(p.X, p.Y, out var cell) && EnemyBrain.Burrowable(cell.Material)).ToList();
+            open = sand.Count > 0 ? sand : open;
+        }
+
+        var within = open.Where(p => Near(p, target, move.Far) && !Near(p, target, move.Near)).ToList();
+        var pool = within.Count > 0 ? within : open;
+        if (pool.Count == 0)
+        {
+            return;
+        }
+
+        var (x, y) = move.Nearest
+            ? pool.MinBy(p => ((long)(p.X - target.CellX) * (p.X - target.CellX)) + ((long)(p.Y - target.CellY) * (p.Y - target.CellY)))
+            : pool[rng.NextInt(pool.Count)];
+        world.Get<Position>(entity) = Position.FromCells(x, y);
     }
 
     /// <summary>

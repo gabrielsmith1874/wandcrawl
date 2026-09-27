@@ -2,6 +2,7 @@ using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Wands;
@@ -12,8 +13,8 @@ namespace Wandcrawl.Core.Enemies;
 /// Plays a Floor for the bench, the tools and tests: walks the <see cref="FloorRoute"/> from the start
 /// Room to the exit stairs, Floor after Floor (or to one Room of the first Floor), and in a Room whose
 /// Doors are locked it fights. It aims
-/// at the nearest enemy past its spawn Telegraph and casts, and holds the clear middle of the Room:
-/// stepping out from under a Lob about to land, stepping aside from the nearest Shot coming at it
+/// at the nearest enemy past its spawn Telegraph (and, given its Enemy Kinds, within reach of its Spells) and casts, and holds the clear middle of the Room:
+/// stepping out from under a Lob about to land, and off the ring of cracks where a buried enemy is about to burst up, stepping aside from the nearest Shot coming at it
 /// (blinking away from one about to hit), backing off from an enemy too close, circling otherwise. A careful
 /// player's stand-in, so a run with a capable Wand shows the game can be won. It does not seek Spells
 /// on Pedestals, so with the lone starting Spark Bolt it cannot clear Floor 1.
@@ -38,12 +39,14 @@ public sealed class FloorPilot
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob>();
 
     private readonly int? _to;
+    private readonly Registry<EnemyKindId, EnemyKind>? _kinds;
     private FloorRoute? _route;
     private int _depth;
     private long _ticks;
 
     /// <param name="to">The Room of the first Floor to walk to, in place of the exit.</param>
-    public FloorPilot(int? to = null) => _to = to;
+    /// <param name="kinds">The Enemy Kinds, to pass over an enemy out of reach (buried, vanished or fallen); without them it aims at any.</param>
+    public FloorPilot(int? to = null, Registry<EnemyKindId, EnemyKind>? kinds = null) => (_to, _kinds) = (to, kinds);
 
     /// <summary>Whether it has reached the end of its route.</summary>
     public bool Done => _route?.Done == true;
@@ -88,7 +91,7 @@ public sealed class FloorPilot
     }
 
     /// <summary>The nearest enemy past its spawn Telegraph, if any.</summary>
-    private static Position? Nearest(World world, Position wizard)
+    private Position? Nearest(World world, Position wizard)
     {
         Position? best = null;
         var bestDistance = long.MaxValue;
@@ -99,7 +102,7 @@ public sealed class FloorPilot
             for (var i = 0; i < chunk.Count; i++)
             {
                 var (dx, dy) = ((long)positions[i].X - wizard.X, (long)positions[i].Y - wizard.Y);
-                if (enemies[i].Active && (dx * dx) + (dy * dy) < bestDistance)
+                if (enemies[i].Active && _kinds?[enemies[i].Kind].Brain.Untouchable(enemies[i]) != true && (dx * dx) + (dy * dy) < bestDistance)
                 {
                     (best, bestDistance) = (positions[i], (dx * dx) + (dy * dy));
                 }
@@ -110,7 +113,7 @@ public sealed class FloorPilot
     }
 
     /// <summary>
-    /// Which way to move, in Cells, and whether to blink: out from under a Lob, aside from the nearest Shot
+    /// Which way to move, in Cells, and whether to blink: out from under a Lob or off a ring of cracks, aside from the nearest Shot
     /// coming at it (blinking when it is about to hit), away from an enemy too close, else round the target.
     /// </summary>
     private (int X, int Y, bool Blink) Evade(World world, Position wizard, Position? target)
@@ -121,6 +124,21 @@ public sealed class FloorPilot
             {
                 var (dx, dy) = (wizard.CellX - (lob.ToX >> Position.SubCellShift), wizard.CellY - (lob.ToY >> Position.SubCellShift));
                 if (Math.Abs(dx) + Math.Abs(dy) < Lob.Reach + LobMargin)
+                {
+                    return (dx == 0 && dy == 0 ? 64 : dx * 16, dy * 16, false);
+                }
+            }
+        }
+
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count && _kinds is not null; i++)
+            {
+                var brain = _kinds[enemies[i].Kind].Brain;
+                var (dx, dy) = (wizard.CellX - positions[i].CellX, wizard.CellY - positions[i].CellY);
+                if (brain.Buried(enemies[i]) && brain.Telegraph(enemies[i]) >= 0 && Math.Abs(dx) + Math.Abs(dy) < _kinds[enemies[i].Kind].Radius + LobMargin + Lob.Reach)
                 {
                     return (dx == 0 && dy == 0 ? 64 : dx * 16, dy * 16, false);
                 }
