@@ -139,7 +139,7 @@ public sealed class SoundCues
     /// <summary>
     /// Raises the sound of <paramref name="impact"/>, a Projectile of <paramref name="spell"/> meeting
     /// something, for the Wizard at (<paramref name="wizardX"/>, <paramref name="wizardY"/>): the Spell's
-    /// own impact, and a hit when it met a body; water putting its trail out hisses instead.
+    /// own impact, and a hit when it met a body; water putting its trail out hisses instead, and fire lighting it catches.
     /// </summary>
     public void Raise(in Impact impact, SpellDef spell, int wizardX, int wizardY)
     {
@@ -147,6 +147,12 @@ public sealed class SoundCues
         if (impact.Kind == ImpactKind.Quench)
         {
             Raise(SoundCue.Steam, x, y);
+            return;
+        }
+
+        if (impact.Kind == ImpactKind.Kindle)
+        {
+            Raise(SoundCue.Ignite, x, y);
             return;
         }
 
