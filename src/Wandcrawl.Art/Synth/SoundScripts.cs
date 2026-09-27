@@ -279,6 +279,15 @@ public static class SoundScripts
         {
             Reverb = new(0.35, 0.7),
         },
+        // The Rime Lich: a hollow keening wail over a howl of icy wind, glass ringing in it.
+        SoundCue.LichWail => new(
+            -25,
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 220, 0.05), PitchEnd = 150, Glide = 0.9, Vibrato = 35, Unison = 3, Detune = 22, Filter = FilterMode.LowPass, Cutoff = 2400, CutoffEnd = 900, Sweep = 0.9, Attack = 0.2, Hold = 0.35, Decay = 0.5, Gain = 0.7 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 900, 0.1), CutoffEnd = 2600, Sweep = 0.8, Resonance = 1.4, Attack = 0.25, Hold = 0.3, Decay = 0.5, Tremolo = 0.3, TremoloRate = 5, Gain = 0.45 },
+            Bell(0.1, Near(r, 1320, 0.03), 0.9, 0.2, 2.7, 1.2))
+        {
+            Reverb = new(0.45, 0.85),
+        },
         // A charging body slamming into stone: a heavy thud, an iron clang ringing off and chips skittering.
         SoundCue.Slam => new(
             -23,

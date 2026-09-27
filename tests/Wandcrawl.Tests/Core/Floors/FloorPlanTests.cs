@@ -13,7 +13,7 @@ public class FloorPlanTests
 {
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
 
-    public static TheoryData<ulong, int, string> Arenas => [.. ((ulong[])[1, 2, 3, 17, 99]).SelectMany(s => (IEnumerable<(ulong, int, string)>)[(s, 1, RoomKind.BroodNest), (s, 2, RoomKind.Crucible)])];
+    public static TheoryData<ulong, int, string> Arenas => [.. ((ulong[])[1, 2, 3, 17, 99]).SelectMany(s => (IEnumerable<(ulong, int, string)>)[(s, 1, RoomKind.BroodNest), (s, 2, RoomKind.Crucible), (s, 3, RoomKind.RimeSanctum)])];
 
     [Theory]
     [MemberData(nameof(Seeds))]
@@ -86,10 +86,13 @@ public class FloorPlanTests
     [MemberData(nameof(Seeds))]
     public void The_start_and_exit_rooms_of_a_floor_without_a_boss_are_of_quiet_kinds(ulong seed)
     {
-        var plan = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
+        foreach (var depth in (ReadOnlySpan<int>)[2, 3])
+        {
+            var plan = FloorPlan.Generate(seed, NoBoss.On(depth), depth);
 
-        Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Start].Kind].Quiet);
-        Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Start].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Quiet);
+        }
     }
 
     [Theory]
@@ -133,11 +136,23 @@ public class FloorPlanTests
         Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 1200, "The crucible has too few pillars.");
     }
 
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_rime_sanctum_has_pillars_to_shelter_behind_and_pools_of_water_to_boil_into_steam(ulong seed)
+    {
+        var sanctum = new FloorChunks(seed, Content.Base).Structures(3).OfType<RimeSanctumScript>().Single();
+        var inside = sanctum.Shape.Inside;
+        var cells = Enumerable.Range(inside.Top, inside.Height).SelectMany(y => Enumerable.Range(inside.Left, inside.Width).Select(x => sanctum.CellAt(x, y, default))).ToList();
+
+        Assert.True(cells.Count(c => c.Material == MaterialId.Water) >= 3000, "The sanctum has too little water.");
+        Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 1000, "The sanctum has too few pillars.");
+    }
+
     [Fact]
     public void Every_floor_rolls_every_room_kind_of_its_own_and_none_of_another_floors()
     {
         var kinds = Content.Base.RoomKinds;
-        Assert.Equal(2, Content.Base.LastFloor);
+        Assert.Equal(3, Content.Base.LastFloor);
         for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
         {
             var seen = Enumerable.Range(1, 16).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth).Rooms.Select(r => r.Kind)).ToHashSet();

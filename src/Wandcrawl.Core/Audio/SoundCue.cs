@@ -89,6 +89,9 @@ public enum SoundCue : byte
 
     /// <summary>A charging body slams into a wall.</summary>
     Slam,
+
+    /// <summary>The Rime Lich starts the Telegraph of an attack.</summary>
+    LichWail,
 }
 
 /// <summary>

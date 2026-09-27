@@ -256,17 +256,23 @@ The Wizard coming onto a Floor: the view opens on it dropping into the start Roo
 **Ember Depths**:
 Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brimstone and cooled flows under a red light, and Enemy Kinds of its own.
 
+**Rime Hollows**:
+Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen and charged water and marsh gas under a cold blue light, and Enemy Kinds of its own.
+
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest or the Crucible.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible or the Rime Sanctum.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
 
 **Crucible**:
 The Cinder Colossus's Arena: a hall as large as the view, with square pillars to bait its charges into and a quenching trough of water either side of the middle.
+
+**Rime Sanctum**:
+The Rime Lich's Arena: a hall as large as the view, with square pillars to shelter behind from its spirals, pools of deep water rimmed in ice toward its corners to boil into steam, and a ring of glass round the middle.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -298,12 +304,15 @@ The Boss of Floor 1: a bloated brood-spider that takes turns at bursting rings o
 **Cinder Colossus**:
 The Boss of Floor 2: a hunched stone giant with a furnace in its belly that takes turns at charging until it slams into a wall, firing fans of Shots at the Wizard and lobbing burning oil.
 
+**Rime Lich**:
+The Boss of Floor 3: a skeletal lich in robes fraying into frost that takes turns at spinning spirals of Shots, lobbing ice and summoning its Adds.
+
 **Stagger**:
 The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
 _Avoid_: Daze
 
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
@@ -328,7 +337,7 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, a Boss rearing with the spokes of the ring or fan of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.

@@ -451,3 +451,108 @@ public sealed class PulseBrain : EnemyBrain
     // No gap: every Shot of the ring flies.
     private RingOfShots Ring(in Enemy self) => new(Shots, self.AimX, 0, 0, ShotSpeed, ShotDamage);
 }
+
+/// <summary>
+/// Skates at the Wizard on its momentum: each tick it pushes toward the Wizard by one <see cref="Drag"/>th of
+/// its kind's <see cref="EnemyKind.Speed"/> and loses one <see cref="Drag"/>th of its velocity, so it runs up to
+/// about its Speed, overshoots the Wizard and curves back; a wall throws it back at half its speed.
+/// <see cref="Enemy.AimX"/> and <see cref="Enemy.AimY"/> hold its velocity.
+/// </summary>
+public sealed class GlideBrain : EnemyBrain
+{
+    public int Drag { get; init; } = 40;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Stuck > 0)
+        {
+            (self.AimX, self.AimY, self.Stuck) = (-self.AimX / 2, -self.AimY / 2, 0);
+        }
+
+        var (px, py) = Steering.Toward((long)sense.ToWizardX * 64, (long)sense.ToWizardY * 64, sense.Kind.Speed / Drag);
+        (self.AimX, self.AimY) = (self.AimX - (self.AimX / Drag) + px, self.AimY - (self.AimY / Drag) + py);
+        return new(self.AimX, self.AimY);
+    }
+}
+
+/// <summary>
+/// Circles the Wizard <see cref="Orbit"/> Cells off, leaning in or out as it strays from that ring, and when
+/// it may, stops and glows for <see cref="Windup"/> ticks (its Telegraph: it tracks the Wizard until the last
+/// <see cref="Lock"/>, then holds its aim) and fires <see cref="Shots"/> Shots one after another along that aim,
+/// <see cref="Gap"/> ticks apart.
+/// </summary>
+public sealed class OrbitBrain : EnemyBrain
+{
+    public const byte Circle = Start;
+    public const byte Glow = 2;
+    public const byte Fire = 3;
+
+    public int Orbit { get; init; } = 56;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to glow.</summary>
+    public int Reach { get; init; } = 160;
+
+    public int Windup { get; init; } = 30;
+
+    public int Lock { get; init; } = 8;
+
+    public int Shots { get; init; } = 3;
+
+    public int Gap { get; init; } = 7;
+
+    public (int Least, int Most) Between { get; init; } = (90, 150);
+
+    public int ShotSpeed { get; init; } = Position.SubCells * 11 / 10;
+
+    public int ShotDamage { get; init; } = 1;
+
+    public override int Telegraph(in Enemy self) => self.Phase switch
+    {
+        Glow => (Windup - self.Timer) * 256 / Windup,
+        Fire => 256,
+        _ => -1,
+    };
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        switch (self.Phase)
+        {
+            case Glow:
+                if (self.Timer > Lock)
+                {
+                    (self.AimX, self.AimY) = Steering.Toward((long)sense.ToWizardX * 64, (long)sense.ToWizardY * 64, ShotSpeed);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Timer) = (Fire, Shots * Gap);
+                }
+
+                return EnemyAct.Still;
+            case Fire:
+                Shot? shot = self.Timer % Gap == 0 ? new Shot(self.AimX, self.AimY, ShotDamage) : null;
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Cooldown) = (Circle, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+                }
+
+                return new(0, 0, shot);
+            default:
+                if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+                {
+                    (self.Phase, self.Timer) = (Glow, Windup);
+                    return EnemyAct.Still;
+                }
+
+                if (self.Side == 0)
+                {
+                    self.Side = sense.Rng.NextBool() ? 1 : -1;
+                }
+
+                // Round the Wizard, and in toward its ring (or out) by how far off it the wisp has strayed, all in 24 Cells off.
+                var (dx, dy) = ((long)sense.ToWizardX, (long)sense.ToWizardY);
+                var lean = Math.Clamp((sense.Distance - (Orbit * Position.SubCells)) * 256L / (24 * Position.SubCells), -256, 256);
+                return Walk(ref self, sense, (-dy * self.Side * 256) + (dx * lean), (dx * self.Side * 256) + (dy * lean), sense.Kind.Speed);
+        }
+    }
+}
