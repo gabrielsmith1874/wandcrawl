@@ -21,7 +21,8 @@ public sealed class FloorWandTests : IDisposable
     private static readonly TickInput Right = new(TickInput.MoveMax, 0, 0, 0, InputActions.None);
     private static readonly TickInput Left = new(-TickInput.MoveMax, 0, 0, 0, InputActions.None);
 
-    private readonly SimulationHost _host = new(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
+    // Two Spark Bolts, so the editing screen has a pair to combine.
+    private readonly SimulationHost _host = new(new FloorScene(1, Content.Base, deck: [BaseSpells.SparkBolt, BaseSpells.SparkBolt]));
 
     private FloorScene Scene => (FloorScene)_host.Scene;
 
@@ -41,10 +42,11 @@ public sealed class FloorWandTests : IDisposable
         return lying;
     }
 
+    /// <summary>A press of <paramref name="input"/>, then a tick with nothing held and the pointer left where it was, so only the keys move the highlight.</summary>
     private void Press(TickInput input)
     {
         _host.Step(input);
-        _host.Step();
+        _host.Step(new TickInput(0, 0, input.PointerX, input.PointerY, InputActions.None));
     }
 
     private void WalkUntil(Func<bool> done, Func<TickInput> input)
@@ -142,7 +144,8 @@ public sealed class FloorWandTests : IDisposable
         Press(Confirm);
         Press(Right);
         Press(Confirm);
-        Assert.Equal([before[1], before[0], .. before[2..]], Scene.Wand.Places);
+        Assert.Equal([null, before[1], .. before[2..]], Scene.Wand.Places);
+        Assert.Equal(Scene.Wand.Stats.Sockets + 1, Scene.Wand.SocketsOf(1));
 
         _host.Step(Edit);
         _host.Step(Right);

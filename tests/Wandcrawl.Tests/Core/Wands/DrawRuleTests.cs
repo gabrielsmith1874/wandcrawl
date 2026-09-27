@@ -330,7 +330,7 @@ public class DrawRuleTests
 
         Assert.Equal([1, 3], wand.Deck);
         Assert.Equal(10, wand.Places.Count);
-        Assert.Equal(10 * (1 + (2 * 2)), wand.Slots.Count);
+        Assert.Equal(10 * (1 + (2 * (2 + Wandcrawl.Core.Wands.Wand.MaxGrown))), wand.Slots.Count);
     }
 
     [Fact]
