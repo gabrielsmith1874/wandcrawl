@@ -147,7 +147,12 @@ public sealed class EffectsScene : IScene, IDisposable
 
             var box = pen.Box;
             UiDraw.Frame(target, box.Left, box.Top, box.Width, box.Height, PenEdge);
-            UiDraw.Text(target, pen.Label, box.Left + 4, box.Bottom - 8, UiDraw.Faint);
+            // A label too long for its pen wraps upward from the bottom.
+            var lines = UiDraw.Wrap(pen.Label, box.Width - 5);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                UiDraw.Text(target, lines[i], box.Left + 4, box.Bottom - 8 - ((lines.Count - 1 - i) * (TinyFont.Height + 2)), UiDraw.Faint);
+            }
         }
     }
 

@@ -32,7 +32,8 @@ internal sealed class Arena : IDisposable
         Run.Add(new WizardSystem(TheWizard, Layer));
         Projectiles = new ProjectileSystem(Layer, braziers);
         Run.Add(Projectiles);
-        Run.Add(new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains")));
+        Enemies = new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains"));
+        Run.Add(Enemies);
         Shots = new ShotSystem(TheWizard, Layer);
         Bodies = new HealthSystem(TheWizard, Layer, braziers);
         Run.Add(Shots);
@@ -47,6 +48,8 @@ internal sealed class Arena : IDisposable
     public World World => Run.World;
 
     public Entity TheWizard { get; }
+
+    public EnemySystem Enemies { get; }
 
     public ShotSystem Shots { get; }
 

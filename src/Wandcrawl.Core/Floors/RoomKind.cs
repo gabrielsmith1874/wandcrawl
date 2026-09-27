@@ -20,6 +20,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The Brood Mother's arena, never rolled: a Floor builds it only as the Boss Room of a Boss that names it.</summary>
     public const string BroodNest = "brood-nest";
 
+    /// <summary>The Cinder Colossus's arena, never rolled, as the Brood Nest.</summary>
+    public const string Crucible = "crucible";
+
     /// <summary>The ambient light of the dungeon between Rooms, and of a Room kind that names no mood of its own: a deep cool dark, so every flame reads as a pool of light.</summary>
     public static AmbientLight Dungeon { get; } = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
 
@@ -34,7 +37,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
     public (int Width, int Height)? Inside { get; init; }
 
-    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest.</summary>
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest and the Crucible.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
@@ -46,5 +49,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         // The nest a sickly violet.
         kinds.Register(new RoomKind(NamespacedId.Of(BroodNest), s => new BroodNestScript(s)) { Mood = AmbientLight.Even(new(88, 78, 112), new(190, 188, 206)), Drips = 30 });
         kinds.Exclude(NamespacedId.Of(BroodNest));
+
+        // The Crucible a dim ember red.
+        kinds.Register(new RoomKind(NamespacedId.Of(Crucible), s => new CrucibleScript(s)) { Mood = AmbientLight.Even(new(112, 80, 70), new(206, 190, 180)), Drips = 5 });
+        kinds.Exclude(NamespacedId.Of(Crucible));
     }
 }

@@ -270,6 +270,25 @@ public static class SoundScripts
         {
             Reverb = new(0.35, 0.8, 0.4),
         },
+        // The Cinder Colossus: a deep grinding bellow, its furnace roaring up under it.
+        SoundCue.ColossusRoar => new(
+            -24,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 44, 0.05), PitchEnd = 58, Glide = 0.6, Vibrato = 15, Unison = 3, Detune = 18, Filter = FilterMode.LowPass, Cutoff = Near(r, 420, 0.1), CutoffEnd = 900, Sweep = 0.5, Resonance = 1.2, Attack = 0.15, Hold = 0.4, Decay = 0.4, Drive = 0.9, Gain = 0.75 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.BandPass, Cutoff = Near(r, 500, 0.1), CutoffEnd = 1400, Sweep = 0.6, Attack = 0.2, Hold = 0.35, Decay = 0.4, Tremolo = 0.4, TremoloRate = 9, Gain = 0.6 },
+            new Layer { Osc = Osc.Crackle, Pitch = Near(r, 240, 0.1), Filter = FilterMode.BandPass, Cutoff = 1800, Attack = 0.15, Hold = 0.4, Decay = 0.4, Gain = 0.4 })
+        {
+            Reverb = new(0.35, 0.7),
+        },
+        // A charging body slamming into stone: a heavy thud, an iron clang ringing off and chips skittering.
+        SoundCue.Slam => new(
+            -23,
+            new Layer { Pitch = Near(r, 64, 0.05), PitchEnd = 30, Glide = 0.2, Attack = 0.002, Decay = 0.55, Drive = 0.9, Gain = 0.9 },
+            new Layer { Osc = Osc.Brown, Filter = FilterMode.LowPass, Cutoff = Near(r, 900, 0.1), CutoffEnd = 150, Sweep = 0.4, Attack = 0.002, Decay = 0.6, Drive = 0.7, Gain = 0.8 },
+            Bell(0.005, Near(r, 220, 0.03), 0.9, 0.35, 2.7, 1.1),
+            new Layer { Start = 0.03, Osc = Osc.Crackle, Pitch = 400, Filter = FilterMode.BandPass, Cutoff = 2400, Decay = 0.4, Gain = 0.4 })
+        {
+            Reverb = new(0.3, 0.7, 0.4),
+        },
         // Lightning: a buzzing crack, a sizzle of static and a bright zing falling away.
         SoundCue.Zap => new(
             -28,

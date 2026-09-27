@@ -106,7 +106,11 @@ public class RoomDressingTests
         }
     }
 
-    private static IEnumerable<RoomScript> Rooms(ulong seed) => new FloorChunks(seed, Content.Base).Structures(1).OfType<RoomScript>();
+    private static IEnumerable<RoomScript> Rooms(ulong seed)
+    {
+        var chunks = new FloorChunks(seed, Content.Base);
+        return chunks.Structures(1).Concat(chunks.Structures(2)).OfType<RoomScript>();
+    }
 
     // The lanes from the middle to each Door and the middle itself, which dressing must leave clear.
     private static List<Box> Clear(RoomShape shape)

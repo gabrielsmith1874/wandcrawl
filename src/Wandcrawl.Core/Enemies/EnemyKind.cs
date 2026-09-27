@@ -26,6 +26,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string Runner = "runner";
     public const string Spitter = "spitter";
     public const string BroodMother = "brood-mother";
+    public const string CinderColossus = "cinder-colossus";
 
     public int Health { get; init; } = 10;
 
@@ -54,8 +55,8 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
         init => field = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(RiseTicks), value, "An enemy rises for at least one tick.");
     } = EncounterSystem.SpawnTicks;
 
-    /// <summary>Whether it rises by dropping from the ceiling on a thread of silk, not up out of its spawn sigils. Presentation only.</summary>
-    public bool Descends { get; init; }
+    /// <summary>How it shows as it rises behind its spawn Telegraph. Presentation only.</summary>
+    public Arrival Arrival { get; init; }
 
     /// <summary>The color of its Telegraphs: the glow as it winds up and the line it will strike along.</summary>
     public Rgba32 Telegraph { get; init; } = new(230, 70, 60);
@@ -99,7 +100,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Name = "THE BROOD MOTHER",
             Epithet = "MATRON OF THE DEEP NEST",
             RiseTicks = 210,
-            Descends = true,
+            Arrival = Arrival.Descend,
             Telegraph = new(190, 110, 255),
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.BossRoar,
@@ -108,5 +109,32 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.BroodNest),
         });
         kinds.Exclude(builder.Id(BroodMother));
+        kinds.Register(new EnemyKind(builder.Id(CinderColossus), new ColossusBrain())
+        {
+            Health = 750,
+            Speed = Sub * 3 / 10,
+            Radius = 10,
+            KnockPercent = 5,
+            Sprite = CinderColossus,
+            Name = "THE CINDER COLOSSUS",
+            Epithet = "WARDEN OF THE CRUCIBLE",
+            RiseTicks = 210,
+            Arrival = Arrival.Emerge,
+            Telegraph = new(255, 140, 40),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.ColossusRoar,
+            SlainCue = SoundCue.BossSlain,
+            BossOf = 2,
+            Arena = builder.Id(RoomKind.Crucible),
+        });
+        kinds.Exclude(builder.Id(CinderColossus));
     }
+}
+
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, or bursting up through the floor.</summary>
+public enum Arrival : byte
+{
+    Rise,
+    Descend,
+    Emerge,
 }
