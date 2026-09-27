@@ -64,6 +64,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public const int ClearSlowPercent = 30;
 
+    /// <summary>Ticks a Calamity's banner shows, from the Doors locking or its next wave coming.</summary>
+    public const int CalamityTicks = 150;
+
     private const int FootstepTicks = 14;
 
     // The music surges with the Wizard down to this many Hearts.
@@ -173,6 +176,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _crackle;
     private readonly Cell[] _heard = new Cell[HearWidth];
 
+    // Presentation only: the Calamity whose banner shows, and the tick it struck or its next wave came.
+    private (Calamity Calamity, long Tick)? _struck;
+
     // Presentation only: the tick the Wizard came onto the Floor, for its Arrival.
     private long _arrived;
 
@@ -217,7 +223,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _lobs = new LobSystem(_wizard, _layer);
         _health = new HealthSystem(_wizard, _layer, _braziers);
         _enemies = new EnemySystem(_wizard, _layer, _run.Stream("enemies.brains"));
-        _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"), _enemies);
+        _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"), _enemies, _run.Stream("enemies.calamities"));
         _run.Add(_wand);
         _run.Add(_projectiles);
         _run.Add(_loose);
@@ -324,9 +330,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Whether the Wizard is in a Room whose enemies have spawned and are not all slain.</summary>
     private bool Fighting => Floor.Current >= 0 && Floor.IsGuarded(Floor.Current) && _encounters.HasSpawned(Floor.Current);
 
-    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts; full against a Boss once it has landed.</summary>
+    /// <summary>How thick the fight is, 0 to 100: thicker with every enemy left, and with the Wizard down to two Hearts; full against a Boss once it has landed, and in a Room a Calamity struck.</summary>
     private int Intensity => !Fighting ? 0
         : Boss() is { } boss ? (boss.Enemy.Active || boss.Enemy.Timer <= BossIntro.Land ? 100 : 0)
+        : _encounters.StruckBy(Floor.Current) is not null ? 100
         : Math.Min(100, 35 + (10 * _run.World.CountEntities(Enemies)) + (Health.Points <= LowHearts * HealthHud.PointsPerHeart ? 25 : 0));
 
     public void Step(long tick, in TickInput input)
@@ -513,7 +520,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
             var enemies = string.Join(',', _encounters.Roster(room.Index).Select(k => _run.Content.Enemies[k].Id.Key));
-            writer.WriteLine(string.Create(inv, $"room {room.Index}: {_run.Content.RoomKinds[room.Kind].Id.Key} inside=({room.Inside.Left}, {room.Inside.Top})-({room.Inside.Right}, {room.Inside.Bottom}) discovered={Floor.IsDiscovered(room.Index)} guarded={Floor.IsGuarded(room.Index)} spawned={_encounters.HasSpawned(room.Index)} enemies={enemies} doors {doors}"));
+            var calamity = _encounters.StruckBy(room.Index) is { } struck ? _run.Content.Calamities[struck].Id.Key : "-";
+            writer.WriteLine(string.Create(inv, $"room {room.Index}: {_run.Content.RoomKinds[room.Kind].Id.Key} inside=({room.Inside.Left}, {room.Inside.Top})-({room.Inside.Right}, {room.Inside.Bottom}) discovered={Floor.IsDiscovered(room.Index)} guarded={Floor.IsGuarded(room.Index)} spawned={_encounters.HasSpawned(room.Index)} enemies={enemies} calamity={calamity} doors {doors}"));
         }
 
         var health = Health;
@@ -548,7 +556,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
-        (_dodge, _hold, _holdBefore, _arrived) = (InputActions.None, 0, 0, _ticks);
+        (_dodge, _hold, _holdBefore, _arrived, _struck) = (InputActions.None, 0, 0, _ticks, null);
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
@@ -706,8 +714,22 @@ public sealed class FloorScene : IPlayScene, IDisposable
             Cues.Raise(SoundCue.Spawn);
         }
 
+        if (_encounters.Surged >= 0)
+        {
+            Cues.Raise(SoundCue.Spawn);
+        }
+
+        var room = _encounters.Spawned >= 0 ? _encounters.Spawned : _encounters.Surged;
+        if (room >= 0 && _encounters.StruckBy(room) is { } struck)
+        {
+            _struck = (_run.Content.Calamities[struck], _ticks);
+            Cues.Raise(_struck.Value.Calamity.Cue);
+        }
+
         if (_encounters.Cleared >= 0)
         {
+            // The banner goes with the fight.
+            _struck = null;
             Cues.Raise(SoundCue.Clear);
         }
 
@@ -912,6 +934,18 @@ public sealed class FloorScene : IPlayScene, IDisposable
             _hearts.Draw(target, Health);
         }
 
+        _view.HideCalamity();
+        if (_struck is var (calamity, struck) && _intro is null && _cleared == 0 && _over == 0)
+        {
+            // In over a quarter second, held, and out over the last half second.
+            var age = (int)Math.Min(_ticks - struck, CalamityTicks);
+            var banner = Math.Clamp(Math.Min(age * 256 / 15, (CalamityTicks - age) * 256 / 30), 0, 256);
+            if (banner > 0)
+            {
+                _view.DrawCalamity(target, calamity.Name, calamity.Epithet, calamity.Color, banner);
+            }
+        }
+
         // The Health bar fills over the last of a Boss Intro, as the bars slide out.
         var bar = _cleared == 0 && _over == 0 ? Boss() : null;
         var filled = bar is { Enemy.Active: false } ? (BossIntro.Outro - bar.Value.Enemy.Timer) * 256 / BossIntro.Outro : 256;
@@ -1101,13 +1135,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var marks = _renderer.Drawn;
         var hud = _view.Hud;
         var bar = _view.BossBar;
-        var (rows, title) = (_view.IntroRows, _view.IntroTitle);
+        var (rows, title, banner) = (_view.IntroRows, _view.IntroTitle, _view.CalamityBanner);
         var hearts = HealthHud.Covers(WizardHealth);
         for (var y = 0; y < target.Height; y++)
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || _choice.IsOpen || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || _choice.IsOpen || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y) || banner.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }
