@@ -18,8 +18,8 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The Wizard walking the hand-built test Room (<see cref="TestRoomScript"/>), lit by its braziers,
-/// the oil set alight at its start and the Wizard's lantern, with the Materials acting all the while. The Wizard
-/// casts its Wand along the Aim at Training Dummies. It stays for the goldens and the bench, and proves the
+/// the oil set alight at its start, the Wizard's lantern and the orb of its Wand, with the Materials acting all the while. The Wizard
+/// casts its Wand, floating beside it, along the Aim at Training Dummies. It stays for the goldens and the bench, and proves the
 /// pipeline from input to lit frame end to end.
 /// </summary>
 public sealed class RoomScene : IPlayScene, IDisposable
@@ -88,8 +88,8 @@ public sealed class RoomScene : IPlayScene, IDisposable
         }
 
         var rng = _run.Stream("wand.wizard");
-        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng));
         _projectiles = new ProjectileSystem(_layer);
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
         _run.Add(_wand);
         _run.Add(_projectiles);
 
@@ -139,7 +139,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _layer.Step();
         _advanced = true;
         _effects.Step();
-        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(WizardPosition, _run.World.Get<Wizard>(_wizard).FacingLeft), input.Aim, _ticks, Settings.Flashes);
+        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Orb(WizardPosition, input.Aim), input.Aim, _ticks, Settings.Flashes);
         _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         RaiseCues(before);
     }
@@ -251,13 +251,11 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, TestRoomScript.Fixtures, lit: true, _ticks);
 
-        var facingLeft = world.Get<Wizard>(_wizard).FacingLeft;
         var (sprite, flip, lift) = FeelView.Pose(_run.Input, world.Get<Wizard>(_wizard), _ticks, still: false);
         var (rx, ry) = _feel.Recoil();
         _renderer.Sprites.AddWizard(_wizardSprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
-        var focus = WandSystem.Focus(wizard, facingLeft);
-        AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
-        _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
+        _feel.QueueWand(_renderer, wizard, _run.Input.Aim, sprite, Settings.Flashes);
+        AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, world, _motion, blend);
 
         // The lantern is cast from the Wizard's feet, so what stands round it throws shadows, seen from where the latest tick stood it.

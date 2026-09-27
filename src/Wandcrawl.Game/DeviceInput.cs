@@ -40,7 +40,7 @@ public sealed class DeviceInput
     /// <param name="seconds">Real time since the last sample, which the pad cursor moves by.</param>
     /// <param name="menu">Whether the Pause Menu is open, where the pad's B goes back as Pause does.</param>
     /// <param name="editing">Whether the Wand Editing Screen is open, where the right stick moves the pad cursor and the pad's B closes it.</param>
-    /// <param name="origin">Where the Wizard's Projectiles leave from on the last frame, in framebuffer cells: what the Aim is measured from.</param>
+    /// <param name="origin">Where the Wizard's Wand floats round on the last frame, in framebuffer cells: what the Aim is measured from.</param>
     /// <param name="active">Whether the window has focus.</param>
     public TickInput Sample(Rectangle world, double seconds, bool menu, bool editing, (int X, int Y) origin, bool active)
     {
