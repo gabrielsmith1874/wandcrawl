@@ -15,7 +15,7 @@ namespace Wandcrawl.Core.Scenes;
 /// one in red with a skull, the exit in blue with its stairs; the Spells still waiting on Pedestals,
 /// locked Doors in red and the Wizard; the Travel Map, the same drawn large, the Room highlighted framed
 /// in white and named; a Boss's name and Health bar at the top of the screen; the letterbox and title
-/// of a Boss Intro; the Floor Cleared screen; and the Game Over screen.
+/// of a Boss Intro; a Calamity's banner; the Floor Cleared screen; and the Game Over screen.
 /// </summary>
 internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
 {
@@ -128,6 +128,41 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         TinyFont.DrawCentered(target, epithet, middle, target.Height - BossIntro.Bars + 9, UiDraw.Ink, 1, title);
         IntroTitle = new Box(middle - (width / 2) - 8, top - 4, middle + (width / 2) + 8, target.Height - 1);
     }
+
+    /// <summary>
+    /// A Calamity's banner in the upper third of the screen, clear of the Wizard: its <paramref name="name"/>
+    /// large in red on a dark band, a rule of <paramref name="rule"/> under it and its <paramref name="epithet"/>
+    /// below, all <paramref name="shown"/>/256 of the way in.
+    /// </summary>
+    public void DrawCalamity(Framebuffer target, string name, string epithet, Rgba32 rule, int shown)
+    {
+        const int Scale = 3;
+        var middle = target.Width / 2;
+        var top = (target.Height / 3) - 20;
+        var half = (Math.Max(TinyFont.Width(name, Scale), TinyFont.Width(epithet)) / 2) + 8;
+        var bottom = top + (TinyFont.Height * Scale) + 18;
+        CalamityBanner = new Box(middle - half, top - 5, middle + half - 1, bottom - 1);
+        for (var y = top - 5; y < bottom; y++)
+        {
+            for (var x = middle - half; x < middle + half; x++)
+            {
+                target.Blend(x, y, UiDraw.Shadow, shown * 180 / 256);
+            }
+        }
+
+        var width = TinyFont.Width(name, Scale);
+        TinyFont.Draw(target, name, middle - (width / 2) + Scale, top + Scale, UiDraw.Shadow, Scale, shown);
+        TinyFont.Draw(target, name, middle - (width / 2), top, UiDraw.Danger, Scale, shown);
+        var drawn = width * shown / 512;
+        target.FillRect(middle - drawn, top + (TinyFont.Height * Scale) + 3, 2 * drawn, 1, rule);
+        TinyFont.DrawCentered(target, epithet, middle, top + (TinyFont.Height * Scale) + 8, UiDraw.Ink, 1, shown);
+    }
+
+    /// <summary>The screen rectangle a Calamity's banner covered in the last frame drawn; empty when none showed.</summary>
+    public Box CalamityBanner { get; private set; } = new(0, 0, -1, -1);
+
+    /// <summary>Marks that no Calamity's banner showed in this frame.</summary>
+    public void HideCalamity() => CalamityBanner = new Box(0, 0, -1, -1);
 
     /// <summary>Marks that no Boss Intro showed in this frame.</summary>
     public void HideIntro() => (IntroRows, IntroTitle) = (0, new Box(0, 0, -1, -1));
