@@ -98,6 +98,9 @@ public enum SoundCue : byte
 
     /// <summary>The Wizard buys a Ware in the Shop.</summary>
     Buy,
+
+    /// <summary>The Hollow Pharaoh starts the Telegraph of an attack.</summary>
+    PharaohDirge,
 }
 
 /// <summary>

@@ -288,6 +288,15 @@ public static class SoundScripts
         {
             Reverb = new(0.45, 0.85),
         },
+        // The Hollow Pharaoh: a low groaning dirge like a horn blown in a tomb, sand hissing away under it, bones rattling.
+        SoundCue.PharaohDirge => new(
+            -24,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 62, 0.05), PitchEnd = 52, Glide = 0.8, Vibrato = 12, Unison = 2, Detune = 14, Filter = FilterMode.LowPass, Cutoff = Near(r, 600, 0.1), CutoffEnd = 380, Sweep = 0.8, Resonance = 1.3, Attack = 0.25, Hold = 0.4, Decay = 0.5, Drive = 0.6, Gain = 0.7 },
+            new Layer { Osc = Osc.White, Filter = FilterMode.BandPass, Cutoff = Near(r, 3200, 0.1), CutoffEnd = 900, Sweep = 0.9, Attack = 0.1, Hold = 0.3, Decay = 0.6, Gain = 0.3 },
+            new Layer { Start = 0.1, Osc = Osc.Crackle, Pitch = Near(r, 180, 0.1), Filter = FilterMode.BandPass, Cutoff = 1400, Attack = 0.05, Hold = 0.3, Decay = 0.4, Tremolo = 0.6, TremoloRate = 14, Gain = 0.35 })
+        {
+            Reverb = new(0.4, 0.8),
+        },
         // A charging body slamming into stone: a heavy thud, an iron clang ringing off and chips skittering.
         SoundCue.Slam => new(
             -23,
