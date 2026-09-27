@@ -10,6 +10,15 @@ namespace Wandcrawl.Tests.Art;
 public class ArtBakeTests
 {
     [Fact]
+    public void Breakable_shards_are_the_ramps_their_sprites_are_painted_in()
+    {
+        static List<Rgba32> Colors(Ramp ramp) => [.. Enumerable.Range(0, ramp.Count).Select(i => ramp[i])];
+
+        Assert.Equal(Colors(Palette.Rust), Colors(EffectLook.Clay.Colors));
+        Assert.Equal(Colors(Palette.Wood), Colors(EffectLook.Wood.Colors));
+    }
+
+    [Fact]
     public void The_same_seed_bakes_identical_bytes()
     {
         var first = Folder();
