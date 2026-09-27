@@ -66,6 +66,7 @@ internal sealed class EnemyView
     private const int LandSquash = 8;
     private const int EmergeTicks = 8;
     private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
+    private static readonly EffectLook Slag = EffectLook.Of(new Rgba32(255, 130, 50));
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob, Position>();
     private static readonly Rgba32[] Flames = [Rgba32.FromRgb(0xfff6c8), Rgba32.FromRgb(0xffe07a), Rgba32.FromRgb(0xffb24a), Rgba32.FromRgb(0xf07a34), Rgba32.FromRgb(0xc8442a)];
 
@@ -125,11 +126,12 @@ internal sealed class EnemyView
             Splash(end, x, y);
         }
 
-        foreach (var (x, y, _) in splashes ?? [])
+        foreach (var (x, y, material) in splashes ?? [])
         {
             var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
-            _effects.Burst(Oil, sx, sy, Sub, 10, 12, BurstParts.Core | BurstParts.Ring, 20, 160);
-            _effects.Spray(MoteKind.Debris, Oil, sx, sy, Sub * 2, 14, 220, 0, Turns.Whole, 28, lift: 120);
+            var look = material == MaterialId.Fire ? Slag : Oil;
+            _effects.Burst(look, sx, sy, Sub, 10, 12, BurstParts.Core | BurstParts.Ring, 20, 160);
+            _effects.Spray(MoteKind.Debris, look, sx, sy, Sub * 2, 14, 220, 0, Turns.Whole, 28, lift: 120);
         }
 
         Shed(world, tick);

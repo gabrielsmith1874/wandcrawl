@@ -47,11 +47,12 @@ public class BossTests
     [Fact]
     public void A_floor_with_no_boss_of_its_own_keeps_a_plain_exit()
     {
-        var plan = FloorPlan.Generate(7, Content.Base, depth: 3);
-        var floor = new Floor(plan, 3);
+        var content = NoBoss.On(2);
+        var plan = FloorPlan.Generate(7, content, depth: 2);
+        var floor = new Floor(plan, 2);
         using var layer = new MaterialLayer(1);
 
-        new EncounterSystem(default, layer, new Rng(1)).Begin(floor, Content.Base);
+        new EncounterSystem(default, layer, new Rng(1)).Begin(floor, content);
 
         Assert.False(floor.IsGuarded(plan.Exit));
         Assert.False(floor.IsGuarded(plan.Start));

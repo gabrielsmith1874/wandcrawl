@@ -6,6 +6,7 @@ using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Tests.Core.Materials;
+using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Floors;
 
@@ -28,7 +29,33 @@ public class RoomMapTests
 
         Assert.Equal(RoomMaps.All().Select(m => m.Name), kinds.Handles.Where(h => !kinds.IsExcluded(h)).Select(h => kinds[h].Id.Key));
         Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
-        Assert.InRange(RoomMaps.All().Count(), 10, 16);
+        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), FloorPlan.RoomCount, 20);
+        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), FloorPlan.RoomCount, 20);
+        Assert.All(RoomMaps.All(), m => Assert.Equal(m.Floor, kinds.Get(NamespacedId.Of(m.Name)).Floor));
+    }
+
+    [Fact]
+    public void Floor_twos_maps_share_no_name_with_floor_ones_and_are_walled_in_rough_stone()
+    {
+        var one = RoomMaps.All().Where(m => m.Floor == 1).ToList();
+        var two = RoomMaps.All().Where(m => m.Floor == 2).ToList();
+
+        Assert.Empty(one.Select(m => m.Name).Intersect(two.Select(m => m.Name)));
+        Assert.All(one, m => Assert.Equal(MaterialId.Masonry, m.Wall));
+        Assert.All(two, m => Assert.Equal(MaterialId.Stone, m.Wall));
+        foreach (var map in two)
+        {
+            var room = Build(map);
+            var walls = room.Shape.Bounds;
+            Assert.Equal(MaterialId.Stone, room.CellAt(walls.Left, walls.Top, default).Material);
+            if (map.Map.Contains('#'))
+            {
+                var rows = map.Rows();
+                var row = Array.FindIndex(rows, r => r.Contains('#'));
+                var col = rows[row].IndexOf('#');
+                Assert.Equal(MaterialId.Stone, room.CellAt((col * RoomMap.Glyph) + (RoomMap.Glyph / 2), (row * RoomMap.Glyph) + (RoomMap.Glyph / 2), default).Material);
+            }
+        }
     }
 
     [Fact]
@@ -68,17 +95,22 @@ public class RoomMapTests
     {
         for (var seed = 1UL; seed <= 24; seed++)
         {
-            var plan = FloorPlan.Generate(seed, Content.Base, depth: 3);
-            foreach (var room in plan.Rooms)
+            for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
             {
-                var kind = Content.Base.RoomKinds[room.Kind];
-                var bay = new Box(plan.Area.Left + (room.Column * FloorPlan.BayWidth), room.Row * FloorPlan.BayHeight, plan.Area.Left + ((room.Column + 1) * FloorPlan.BayWidth) - 1, ((room.Row + 1) * FloorPlan.BayHeight) - 1);
-                var (cx, cy) = bay.Center;
+                var plan = FloorPlan.Generate(seed, Content.Base, depth);
 
-                Assert.Equal(kind.Inside, ((int, int)?)(room.Inside.Width, room.Inside.Height));
-                Assert.True(bay.Inset(BayPad).Contains(room.Bounds.Left, room.Bounds.Top) && bay.Inset(BayPad).Contains(room.Bounds.Right, room.Bounds.Bottom), $"Room {room.Index} ({kind.Id.Key}) of seed {seed} crowds its bay.");
-                Assert.True(room.Inside.Contains(cx - Reach, cy - Reach) && room.Inside.Contains(cx + Reach, cy + Reach), $"Room {room.Index} ({kind.Id.Key}) of seed {seed} does not reach past its bay's middle.");
-                Assert.True(Math.Abs(room.Bounds.Center.X - cx) <= 1 && Math.Abs(room.Bounds.Center.Y - cy) <= 1);
+                // A Boss's Arena is built to the view, not to a map.
+                foreach (var room in plan.Rooms.Where(r => Content.Base.RoomKinds[r.Kind].Inside is not null))
+                {
+                    var kind = Content.Base.RoomKinds[room.Kind];
+                    var bay = new Box(plan.Area.Left + (room.Column * FloorPlan.BayWidth), room.Row * FloorPlan.BayHeight, plan.Area.Left + ((room.Column + 1) * FloorPlan.BayWidth) - 1, ((room.Row + 1) * FloorPlan.BayHeight) - 1);
+                    var (cx, cy) = bay.Center;
+
+                    Assert.Equal(kind.Inside, ((int, int)?)(room.Inside.Width, room.Inside.Height));
+                    Assert.True(bay.Inset(BayPad).Contains(room.Bounds.Left, room.Bounds.Top) && bay.Inset(BayPad).Contains(room.Bounds.Right, room.Bounds.Bottom), $"Room {room.Index} ({kind.Id.Key}) of seed {seed} Floor {depth} crowds its bay.");
+                    Assert.True(room.Inside.Contains(cx - Reach, cy - Reach) && room.Inside.Contains(cx + Reach, cy + Reach), $"Room {room.Index} ({kind.Id.Key}) of seed {seed} Floor {depth} does not reach past its bay's middle.");
+                    Assert.True(Math.Abs(room.Bounds.Center.X - cx) <= 1 && Math.Abs(room.Bounds.Center.Y - cy) <= 1);
+                }
             }
         }
     }
@@ -88,17 +120,17 @@ public class RoomMapTests
     {
         var quiet = RoomMaps.All().Where(m => m.Quiet).ToList();
 
-        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple"], quiet.Select(m => m.Name));
+        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt"], quiet.Select(m => m.Name));
         Assert.All(quiet, m => Assert.DoesNotContain(m.Vents, v => v.Material is MaterialId.Fire or MaterialId.Spark or MaterialId.Gas));
         Assert.All(quiet, m => Assert.DoesNotContain('O', m.Map));
         for (var seed = 1UL; seed <= 24; seed++)
         {
             var one = FloorPlan.Generate(seed, Content.Base, depth: 1);
-            var three = FloorPlan.Generate(seed, Content.Base, depth: 3);
+            var two = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
 
             Assert.True(Content.Base.RoomKinds[one.Rooms[one.Start].Kind].Quiet);
-            Assert.True(Content.Base.RoomKinds[three.Rooms[three.Start].Kind].Quiet);
-            Assert.True(Content.Base.RoomKinds[three.Rooms[three.Exit].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[two.Rooms[two.Start].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[two.Rooms[two.Exit].Kind].Quiet);
         }
     }
 
