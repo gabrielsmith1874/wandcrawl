@@ -8,7 +8,7 @@ using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Wands;
 
-/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, water putting its trail out, or an enemy.</summary>
+/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, water putting its trail out, an enemy, or fire lighting it.</summary>
 public enum ImpactKind : byte
 {
     Wall,
@@ -16,6 +16,7 @@ public enum ImpactKind : byte
     Dummy,
     Quench,
     Enemy,
+    Kindle,
 }
 
 /// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells, and the damage it dealt there. Output for sound and sight, never read back.</summary>
@@ -27,9 +28,10 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// within <see cref="Dummy.Radius"/> of, or the first enemy past its spawn Telegraph it comes within
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
 /// sets it Burning); a Trigger releases its Payload where it hits, around the way it
-/// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; and a
+/// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
+/// flies through gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
-/// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail, so it never skips what stands between.
+/// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
 /// </summary>
 public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 {
@@ -278,13 +280,21 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 
     private void Trail(ref Projectile p, int x, int y)
     {
-        var trail = p.Stats.Trail;
-        if (trail == MaterialId.None || !layer.TryGetCell(x, y, out var cell))
+        if (!layer.TryGetCell(x, y, out var cell))
         {
             return;
         }
 
-        if (cell.Material is MaterialId.Water or MaterialId.ChargedWater)
+        var trail = p.Stats.Trail;
+        if (trail == MaterialId.None)
+        {
+            if (cell.Material == MaterialId.Fire)
+            {
+                p.Stats = p.Stats with { Trail = MaterialId.Fire };
+                _impacts.Add(new(ImpactKind.Kindle, p.Spell, x, y));
+            }
+        }
+        else if (cell.Material is MaterialId.Water or MaterialId.ChargedWater)
         {
             p.Stats = p.Stats with { Trail = MaterialId.None };
             _impacts.Add(new(ImpactKind.Quench, p.Spell, x, y));

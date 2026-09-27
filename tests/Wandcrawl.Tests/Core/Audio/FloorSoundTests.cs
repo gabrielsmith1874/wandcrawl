@@ -35,6 +35,7 @@ public class FloorSoundTests
         Assert.Equal([SoundCue.Impact, SoundCue.Hit], Heard(ImpactKind.Enemy, BaseSpells.SparkBolt));
         Assert.Equal([SoundCue.Release, SoundCue.Hit], Heard(ImpactKind.Dummy, BaseSpells.SparkBoltWithTrigger));
         Assert.Equal([SoundCue.Steam], Heard(ImpactKind.Quench, BaseSpells.SparkBolt));
+        Assert.Equal([SoundCue.Ignite], Heard(ImpactKind.Kindle, BaseSpells.SparkBolt));
     }
 
     [Fact]
