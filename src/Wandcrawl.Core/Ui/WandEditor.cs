@@ -19,44 +19,52 @@ public enum EditRefusal : byte
 }
 
 /// <summary>
-/// The Wand editing screen's state, stepped by Tick Inputs: whether it is open, the place highlighted
-/// (the places of the Wand, then the drop well), the Spell picked up, and why it last refused to open.
-/// Keys move the highlight left and right and Confirm picks a Spell up and puts it down, swapping it
-/// with what was there; the pointer drags a Spell, or clicks it up and clicks it down. A Spell put in
-/// the drop well leaves the Wand. Simulation state: its changes reach the Wand, so it is hashed, and
-/// its scene holds the world still while it is open (a Standstill, ADR 0006).
+/// The Wand editing screen's state, stepped by Tick Inputs: whether it is open, the slot highlighted
+/// (a place, a Socket, an open Payload Socket, or the drop well), the Spell picked up, and why it last
+/// refused to open. Keys or the stick move the highlight to the nearest slot that way, and Confirm picks
+/// a Spell up and puts it down, swapping it with what was there when each fits; the pointer drags a
+/// Spell, or clicks it up and clicks it down. A Spell put in the drop well leaves the Wand. Simulation
+/// state: its changes reach the Wand, so it is hashed, and its scene holds the world still while it is
+/// open (a Standstill, ADR 0006).
 /// </summary>
 public sealed class WandEditor : IStateHashed
 {
     /// <summary>Ticks a refusal stays on screen.</summary>
     public const int RefusalTicks = 120;
 
-    public const int PanelWidth = 320;
-    public const int PanelHeight = 172;
+    public const int PanelWidth = 456;
     public const int PanelLeft = (Framebuffer.WorldWidth - PanelWidth) / 2;
-    public const int PanelTop = (Framebuffer.WorldHeight - PanelHeight) / 2;
 
-    /// <summary>The side of a place's square, and the step from one to the next.</summary>
-    public const int Slot = 22;
+    /// <summary>The side of a place's gem setting and of a Socket.</summary>
+    public const int Gem = 22;
 
-    public const int Pitch = 24;
+    public const int Socket = 16;
 
-    /// <summary>Places on one row; a larger Wand goes on to the next.</summary>
-    public const int PerRow = 10;
+    /// <summary>The step from a Socket to the next one down, and to its Payload Socket on the right.</summary>
+    public const int SocketPitch = 24;
 
-    public const int SlotsLeft = PanelLeft + 12;
-    public const int SlotsTop = PanelTop + 78;
+    /// <summary>The step from one place to the next along the staff, and the places on one staff. Two staves fill the screen.</summary>
+    public const int Pitch = 46;
+
+    public const int PerRow = 8;
+
+    /// <summary>The height of the band under the staves where the tooltip shows.</summary>
+    public const int TooltipBand = 76;
+
+    /// <summary>Where the first staff's gems start: under the title and the Wand Stats.</summary>
+    public const int StaffOffset = 76;
 
     private const int StickThreshold = TickInput.MoveMax / 2;
 
-    private int _lastX;
+    private (int X, int Y) _last;
     private (int X, int Y) _pointer = (-1, -1);
+
     public bool IsOpen { get; private set; }
 
-    /// <summary>The place highlighted; <see cref="Well"/> for the drop well.</summary>
+    /// <summary>The slot highlighted; <see cref="Well"/> for the drop well.</summary>
     public int Highlight { get; private set; }
 
-    /// <summary>The place whose Spell is picked up, or -1.</summary>
+    /// <summary>The slot whose Spell is picked up, or -1.</summary>
     public int Held { get; private set; } = -1;
 
     /// <summary>Whether the Spell held is dragged by the pointer, to be put down where it is released.</summary>
@@ -67,36 +75,64 @@ public sealed class WandEditor : IStateHashed
 
     public int RefusedTicks { get; private set; }
 
-    /// <summary>The Spell the last tick dropped from the Wand, for the scene to lay at the Wizard's feet.</summary>
-    public SpellId? Dropped { get; private set; }
+    /// <summary>The Spells the last tick dropped from the Wand, for the scene to lay at the Wizard's feet.</summary>
+    public IReadOnlyList<SpellId> Dropped { get; private set; } = [];
 
     /// <summary>The sound the last tick made, if any. Output only, never read back.</summary>
     public SoundCue? Sound { get; private set; }
 
-    /// <summary>The index of the drop well: one past the Wand's last place.</summary>
-    public static int Well(Wand wand) => wand.Places.Count;
+    /// <summary>The index of the drop well: one past the Wand's last slot.</summary>
+    public static int Well(Wand wand) => wand.Slots.Count;
 
-    /// <summary>The top-left corner of place <paramref name="place"/> of a Wand of <paramref name="capacity"/>, or of the drop well when it is <paramref name="capacity"/>.</summary>
-    public static (int X, int Y) SlotAt(int place, int capacity) =>
-        place >= capacity
-            ? (PanelLeft + PanelWidth - 12 - Slot, SlotsTop)
-            : (SlotsLeft + (place % PerRow * Pitch), SlotsTop + (place / PerRow * (Slot + 4)));
+    /// <summary>The height of the panel for <paramref name="wand"/>: a staff per row of places, and the band for the tooltip.</summary>
+    public static int PanelHeight(Wand wand) => StaffOffset + (Rows(wand) * RowHeight(wand)) + TooltipBand + 18;
 
-    public static (int X, int Y) SlotCenter(int place, int capacity)
+    public static int PanelTop(Wand wand) => (Framebuffer.WorldHeight - PanelHeight(wand)) / 2;
+
+    /// <summary>The top of staff <paramref name="row"/>'s gems.</summary>
+    public static int StaffTop(Wand wand, int row) => PanelTop(wand) + StaffOffset + (row * RowHeight(wand));
+
+    /// <summary>The top of the band under the staves where the tooltip shows.</summary>
+    public static int TooltipTop(Wand wand) => StaffTop(wand, Rows(wand)) + 2;
+
+    /// <summary>The left of the first gem of a staff: the staves are centered, the drop well to their right.</summary>
+    public static int StaffLeft(Wand wand) => PanelLeft + 20 + Math.Max(0, (PanelWidth - 96 - (Math.Min(PerRow, wand.Places.Count) * Pitch)) / 2);
+
+    /// <summary>The box of slot <paramref name="slot"/> of <paramref name="wand"/> (or of the drop well), its top-left corner and side.</summary>
+    public static (int X, int Y, int Size) SlotBox(int slot, Wand wand)
     {
-        var (x, y) = SlotAt(place, capacity);
-        return (x + (Slot / 2), y + (Slot / 2));
+        if (slot >= wand.Slots.Count)
+        {
+            return (PanelLeft + PanelWidth - 16 - Gem, StaffTop(wand, 0), Gem);
+        }
+
+        var place = wand.PlaceOf(slot);
+        var (x, y) = (StaffLeft(wand) + (place % PerRow * Pitch), StaffTop(wand, place / PerRow));
+        return wand.KindOf(slot) switch
+        {
+            SlotKind.Place => (x, y, Gem),
+            var kind => (x + ((Gem - Socket) / 2) + (kind == SlotKind.Payload ? SocketPitch : 0), y + Gem + 8 + (SocketIndex(slot, wand) * SocketPitch), Socket),
+        };
     }
 
-    /// <summary>The place (or the drop well) under framebuffer Cell (x, y), or -1.</summary>
-    public static int SlotUnder(int x, int y, int capacity)
+    public static (int X, int Y) SlotCenter(int slot, Wand wand)
     {
-        for (var place = 0; place <= capacity; place++)
+        var (x, y, size) = SlotBox(slot, wand);
+        return (x + (size / 2), y + (size / 2));
+    }
+
+    /// <summary>Whether slot <paramref name="slot"/> (or the drop well) shows: a Payload Socket only while its Socket holds a Trigger.</summary>
+    public static bool Shows(int slot, Wand wand) => slot >= wand.Slots.Count || wand.IsOpen(slot);
+
+    /// <summary>The slot shown (or the drop well) under framebuffer Cell (x, y), or -1.</summary>
+    public static int SlotUnder(int x, int y, Wand wand)
+    {
+        for (var slot = 0; slot <= wand.Slots.Count; slot++)
         {
-            var (left, top) = SlotAt(place, capacity);
-            if (x >= left && x < left + Slot && y >= top && y < top + Slot)
+            var (left, top, size) = SlotBox(slot, wand);
+            if (Shows(slot, wand) && x >= left && x < left + size && y >= top && y < top + size)
             {
-                return place;
+                return slot;
             }
         }
 
@@ -109,11 +145,11 @@ public sealed class WandEditor : IStateHashed
     /// </summary>
     public void Step(in TickInput input, Wand wand, EditRefusal refusal)
     {
-        (Dropped, Sound) = (null, null);
+        (Dropped, Sound) = ([], null);
         RefusedTicks = Math.Max(0, RefusedTicks - 1);
-        var move = input.MoveX >= StickThreshold ? 1 : input.MoveX <= -StickThreshold ? -1 : 0;
-        var stepped = move != _lastX ? move : 0;
-        _lastX = move;
+        var move = (Axis(input.MoveX), Axis(input.MoveY));
+        var stepped = (move.Item1 != _last.X ? move.Item1 : 0, move.Item2 != _last.Y ? move.Item2 : 0);
+        _last = move;
         var edit = input.Has(InputActions.Edit);
         if (!IsOpen)
         {
@@ -136,15 +172,18 @@ public sealed class WandEditor : IStateHashed
             return;
         }
 
-        var count = wand.Places.Count + 1;
-        if (stepped != 0)
+        if (!Shows(Highlight, wand))
         {
-            Highlight = (Highlight + stepped + count) % count;
-            Sound = SoundCue.MenuMove;
+            Highlight = wand.OwnerOf(Highlight);
+        }
+
+        if (stepped != (0, 0) && Nearest(wand, Highlight, stepped) is var next and >= 0)
+        {
+            (Highlight, Sound) = (next, SoundCue.MenuMove);
         }
 
         var pointer = ((int)input.PointerX, (int)input.PointerY);
-        var under = SlotUnder(pointer.Item1, pointer.Item2, wand.Places.Count);
+        var under = SlotUnder(pointer.Item1, pointer.Item2, wand);
         if (pointer != _pointer && under >= 0)
         {
             Highlight = under;
@@ -179,13 +218,11 @@ public sealed class WandEditor : IStateHashed
         else if (input.Has(InputActions.PointerReleased) && Dragging)
         {
             Dragging = false;
-            if (under >= 0 && under != Held)
+
+            // Released where it was picked up, it was a click: the Spell stays held for a click to put it down.
+            if (under != Held && (under < 0 || !PutDown(wand, under)))
             {
-                PutDown(wand, under);
-            }
-            else if (under < 0)
-            {
-                (Held, Sound) = (-1, SoundCue.Click);
+                (Held, Sound) = (-1, Sound ?? SoundCue.Click);
             }
         }
     }
@@ -195,37 +232,74 @@ public sealed class WandEditor : IStateHashed
         hasher.Add((IsOpen ? 1 : 0) | (Dragging ? 2 : 0));
         hasher.Add(Highlight);
         hasher.Add(Held);
-        hasher.Add(_lastX);
+        hasher.Add(_last.X);
+        hasher.Add(_last.Y);
         hasher.Add(_pointer.X);
         hasher.Add(_pointer.Y);
         hasher.Add((int)Refused);
         hasher.Add(RefusedTicks);
     }
 
-    /// <summary>Picks up the Spell at <paramref name="place"/>, if there is one; the drop well and empty places hold nothing.</summary>
-    private bool PickUp(Wand wand, int place)
+    private static int Axis(int value) => value >= StickThreshold ? 1 : value <= -StickThreshold ? -1 : 0;
+
+    private static int Rows(Wand wand) => Math.Max(1, (wand.Places.Count + PerRow - 1) / PerRow);
+
+    private static int RowHeight(Wand wand) => Gem + 12 + (wand.Stats.Sockets * SocketPitch);
+
+    private static int SocketIndex(int slot, Wand wand) => (wand.OwnerOf(slot) - wand.Places.Count) % Math.Max(1, wand.Stats.Sockets);
+
+    /// <summary>The slot shown nearest <paramref name="from"/> in direction <paramref name="way"/>, straying sideways costing double, or -1.</summary>
+    private static int Nearest(Wand wand, int from, (int X, int Y) way)
     {
-        if (place >= wand.Places.Count || wand.Places[place] is null)
+        var (fx, fy) = SlotCenter(from, wand);
+        var (best, bestScore) = (-1, int.MaxValue);
+        for (var slot = 0; slot <= wand.Slots.Count; slot++)
+        {
+            if (slot == from || !Shows(slot, wand))
+            {
+                continue;
+            }
+
+            var (x, y) = SlotCenter(slot, wand);
+            var (along, across) = (((x - fx) * way.X) + ((y - fy) * way.Y), Math.Abs(((x - fx) * way.Y) - ((y - fy) * way.X)));
+            if (along > 0 && along + (2 * across) < bestScore)
+            {
+                (best, bestScore) = (slot, along + (2 * across));
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Picks up the Spell at <paramref name="slot"/>, if there is one; the drop well and empty slots hold nothing.</summary>
+    private bool PickUp(Wand wand, int slot)
+    {
+        if (slot >= wand.Slots.Count || wand.Slots[slot] is null)
         {
             return false;
         }
 
-        (Held, Sound) = (place, SoundCue.Click);
+        (Held, Sound) = (slot, SoundCue.Click);
         return true;
     }
 
-    /// <summary>Puts the Spell held down at <paramref name="place"/>, swapping it with what is there, or drops it in the drop well.</summary>
-    private void PutDown(Wand wand, int place)
+    /// <summary>
+    /// Puts the Spell held down at <paramref name="slot"/>, swapping it with what is there, or drops it in the drop well.
+    /// When either would not fit where it goes, nothing moves, the Spell stays held and the refusal sounds.
+    /// </summary>
+    private bool PutDown(Wand wand, int slot)
     {
-        if (place >= wand.Places.Count)
+        if (slot >= wand.Slots.Count)
         {
             Dropped = wand.Take(Held);
         }
-        else
+        else if (slot != Held && !wand.Swap(Held, slot))
         {
-            wand.Swap(Held, place);
+            Sound = SoundCue.Refused;
+            return false;
         }
 
-        (Held, Dragging, Highlight, Sound) = (-1, false, place, SoundCue.Click);
+        (Held, Dragging, Highlight, Sound) = (-1, false, slot, SoundCue.Click);
+        return true;
     }
 }

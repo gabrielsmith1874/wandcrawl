@@ -6,7 +6,7 @@ namespace Wandcrawl.Tests.Core.Wands;
 
 public class ShuffleAndSpreadTests
 {
-    private static readonly string[] Spells = ["spark-bolt", "trigger", "bouncing-burst", "free-bolt", "dear-bolt", "damage-plus", "double-spell"];
+    private static readonly string[] Spells = ["spark-bolt+trigger/free-bolt", "bouncing-burst", "free-bolt+double-spell", "dear-bolt", "spark-bolt+damage-plus", "slow-bolt", "free-bolt"];
 
     private static ulong Hash(Wand wand)
     {
@@ -78,12 +78,12 @@ public class ShuffleAndSpreadTests
     }
 
     [Fact]
-    public void A_payload_rolls_before_its_group_and_every_carrier_releases_it_alike()
+    public void A_payload_rolls_before_its_projectile_and_every_copy_releases_it_alike()
     {
         var stats = Stats with { Spread = 40, Mana = 1000 };
         for (ulong seed = 0; seed < 20; seed++)
         {
-            var cast = Seeded(stats, seed, "double-spell", "trigger", "free-bolt", "free-bolt", "free-bolt").Cast();
+            var cast = Seeded(stats, seed, "free-bolt+double-spell+trigger/free-bolt").Cast();
 
             Assert.Equal(2, cast.Projectiles.Count);
             var payload = Assert.Single(cast.Projectiles[0].Payload!);
@@ -93,19 +93,21 @@ public class ShuffleAndSpreadTests
     }
 
     [Fact]
-    public void A_payload_takes_spread_from_the_wand_and_its_own_group_only()
+    public void Each_copy_rolls_its_own_spread()
     {
-        // The Scatter in the main group widens only the bolt carrying the Payload; the Payload's bolt keeps the Wand's none.
-        for (ulong seed = 0; seed < 20; seed++)
-        {
-            var cast = Seeded(Stats, seed, "scatter", "trigger", "free-bolt", "free-bolt").Cast();
-            Assert.Equal(0, cast.Projectiles[0].Payload![0].Offset);
-        }
+        var stats = Stats with { Spread = 40, Mana = 1000 };
+        var casts = Enumerable.Range(0, 20).Select(seed => Seeded(stats, (ulong)seed, "free-bolt+double-spell").Cast()).ToList();
 
-        var inner = Enumerable.Range(0, 20)
-            .Select(seed => Seeded(Stats, (ulong)seed, "trigger", "free-bolt", "scatter", "free-bolt").Cast())
-            .ToList();
-        Assert.All(inner, c => Assert.Equal(0, c.Projectiles[0].Offset));
-        Assert.Contains(inner, c => c.Projectiles[0].Payload![0].Offset != 0);
+        Assert.Contains(casts, c => c.Projectiles[0].Offset != c.Projectiles[1].Offset);
+    }
+
+    [Fact]
+    public void A_payload_takes_spread_from_the_wand_and_itself_only()
+    {
+        // The Scatter widens only the bolt carrying the Payload; the Payload's bolt keeps the Wand's none.
+        var casts = Enumerable.Range(0, 20).Select(seed => Seeded(Stats, (ulong)seed, "free-bolt+scatter+trigger/free-bolt").Cast()).ToList();
+
+        Assert.All(casts, c => Assert.Equal(0, c.Projectiles[0].Payload![0].Offset));
+        Assert.Contains(casts, c => c.Projectiles[0].Offset != 0);
     }
 }

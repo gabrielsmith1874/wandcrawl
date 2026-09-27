@@ -458,7 +458,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var health = Health;
         writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y} health={health.Points}/{health.Max} grace={health.Grace} burning={health.Burning}"));
         var wand = Wand;
-        var places = string.Join(',', wand.Places.Select(s => s is { } id ? _run.Content.Spells[id].Id.Key : "-"));
+        var places = string.Join(',', BaseSpells.Spell(_run.Content.Spells, wand));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
         writer.WriteLine(string.Create(inv, $"map: open={_map.IsOpen} highlight={_map.Highlight} refused-ticks={_map.RefusedTicks} hasted={Hasted}"));
@@ -535,7 +535,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var room = Floor.Current;
         var refusal = room < 0 ? EditRefusal.NotInRoom : Floor.IsGuarded(room) ? EditRefusal.Enemies : EditRefusal.None;
         _editor.Step(input, Wand, refusal);
-        if (_editor.Dropped is { } dropped)
+        foreach (var dropped in _editor.Dropped)
         {
             LooseSpellSystem.Lay(_run.World, WizardPosition, dropped, onPedestal: false);
         }
@@ -782,7 +782,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
 
-        _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand.IsFull, _ticks);
+        _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);

@@ -5,17 +5,14 @@ using Wandcrawl.Core.Mods;
 
 namespace Wandcrawl.Core.Wands;
 
-/// <summary>The three kinds of Spell the draw rule knows. An engine concept, so a closed enum (ADR 0008, ADR 0009).</summary>
+/// <summary>The two kinds of Spell the draw rule knows. An engine concept, so a closed enum (ADR 0008, ADR 0013).</summary>
 public enum SpellKind : byte
 {
-    /// <summary>Added to its group; draws nothing.</summary>
+    /// <summary>Sits in a place of the Wand, is drawn and fires.</summary>
     Projectile,
 
-    /// <summary>Changes every Projectile of its group, then draws one more Spell into it.</summary>
+    /// <summary>Sits in a Socket and changes only the Projectile of its place.</summary>
     Modifier,
-
-    /// <summary>Makes its <see cref="SpellDef.Draws"/> draws into its group.</summary>
-    Multicast,
 }
 
 /// <summary>A Spell in <see cref="Content.Spells"/>.</summary>
@@ -42,16 +39,23 @@ public readonly record struct ProjectileStats(int Damage, int Speed, int Lifetim
 }
 
 /// <summary>
-/// One Spell: its kind and the values it adds to a cast (Mana in whole Mana, Cast Delay and Recharge
-/// Time in ticks, Spread in 1/<see cref="Raster.Turns.Whole"/> of a turn, each may be negative), what a
-/// Projectile puts in the world, and what a Modifier does to the Projectiles of its group.
+/// One Spell: its kind and the values it adds to a cast (Cast Delay and Recharge Time in ticks, Spread
+/// in 1/<see cref="Raster.Turns.Whole"/> of a turn, each may be negative), what a Projectile costs and
+/// puts in the world, and what a Modifier does to the Projectile it supports (ADR 0013).
 /// </summary>
 public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 {
     /// <summary>The name the interface shows, in the letters <see cref="Raster.TinyFont"/> draws.</summary>
     public string Name { get; init; } = "";
 
+    /// <summary>What it does, in a sentence the interface shows, in the letters <see cref="Raster.TinyFont"/> draws.</summary>
+    public string Description { get; init; } = "";
+
+    /// <summary>A Projectile's cost in whole Mana. Only a Projectile reads it.</summary>
     public int Mana { get; init; }
+
+    /// <summary>The percent a Modifier multiplies its Projectile's cost by. Only a Modifier reads it.</summary>
+    public int ManaMultiplier { get; init; } = 100;
 
     public int CastDelay { get; init; }
 
@@ -59,16 +63,16 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 
     public int Spread { get; init; }
 
-    /// <summary>How many draws a Multicast makes.</summary>
-    public int Draws { get; init; } = 1;
+    /// <summary>How many more copies of its Projectile a Modifier fires, each rolling its own Spread.</summary>
+    public int ExtraProjectiles { get; init; }
 
     /// <summary>What a Projectile launches.</summary>
     public ProjectileStats Projectile { get; init; }
 
-    /// <summary>What a Modifier does to each Projectile of its group.</summary>
+    /// <summary>What a Modifier does to its Projectile.</summary>
     public Func<ProjectileStats, ProjectileStats>? Modify { get; init; }
 
-    /// <summary>Whether a Modifier is a Trigger: after its own draw it makes one more, into the Payload every Projectile of its group carries. Only a Modifier reads it.</summary>
+    /// <summary>Whether a Modifier is a Trigger: its Payload Socket holds a Projectile that its Projectile releases where it hits. Only a Modifier reads it.</summary>
     public bool Trigger { get; init; }
 
     /// <summary>The Sprite name its Projectile is drawn with, one per <see cref="Rendering.SpriteNames.ProjectileDirections"/>.</summary>

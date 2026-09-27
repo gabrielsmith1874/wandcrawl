@@ -99,7 +99,7 @@ The Spells drawn by the cast in progress. None of them can be drawn again until 
 The Spells already cast, or skipped for want of Mana, since the Deck was last filled.
 
 **Draw**:
-Taking the top Spell of the Deck for a cast. A cast starts with Spells per Cast draws, and Modifiers and Multicasts make more.
+Taking the top Projectile of the Deck for a cast. A cast makes Spells per Cast draws.
 
 **Wrap**:
 A draw finding the Deck empty in the middle of a cast, so the Discard returns to the Deck and the cast goes on. The Wand recharges after that cast.
@@ -109,7 +109,7 @@ One firing of a Wand: its draws, and the Projectiles that leave the Wand togethe
 _Avoid_: Volley
 
 **Spells per Cast**:
-The Wand Stat for how many draws a cast starts with. With no Multicast, it is how many Projectiles each cast fires.
+The Wand Stat for how many draws a cast makes. With no Double Spell, it is how many Projectiles each cast fires.
 
 **Mana**:
 What a Wand spends to cast Spells: both the Wand Stat for how much it holds when full and what it holds now. A Spell that costs more than the Wand holds is skipped.
@@ -131,33 +131,36 @@ _Avoid_: Reload
 The Wand Stat that, when set, orders the Deck at random each time it is filled, instead of in Wand order.
 
 **Capacity**:
-The Wand Stat for how many Spells a Wand can hold.
+The Wand Stat for how many Projectiles a Wand can hold, one in each place.
 _Avoid_: Deck size
 
 **Spread**:
-How far a Projectile may stray from the aim: the Wand's Spread plus that of the Spells in its group.
+How far a Projectile may stray from the aim: the Wand's Spread plus its own and its Modifiers'.
 _Avoid_: Accuracy
 
 **Spell**:
-One entry in a Wand, of one of three kinds: Projectile, Modifier or Multicast.
+One entry in a Wand, of one of two kinds: Projectile or Modifier.
 _Avoid_: Rune, card
 
 **Projectile**:
-The kind of Spell that puts something into the world when cast, such as Spark Bolt, and the Entity it puts there, which leaves the Wand carrying the Modifiers of its group.
+The kind of Spell that sits in a place of the Wand and puts something into the world when cast, such as Spark Bolt, and the Entity it puts there, changed by the Modifiers in its Sockets.
 _Avoid_: Bullet
 
 **Modifier**:
-The kind of Spell that changes every Projectile of its group, such as more damage or speed, and draws one more Spell into it.
+The kind of Spell that sits in a Socket and changes only the Projectile of its place, such as more damage, and raises that Projectile's cost by its Mana Multiplier.
+_Avoid_: Support gem
 
-**Multicast**:
-The kind of Spell that draws several more Spells into the same group, so they leave together, such as Double Spell.
-_Avoid_: Multishot
+**Socket**:
+Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
+
+**Mana Multiplier**:
+The percent a Modifier multiplies the Mana cost of its Projectile by.
 
 **Trigger**:
-A Modifier that draws a Payload for its group. Every Projectile of the group carries it and releases it when it hits something.
+A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, carries the Payload and releases it when it hits something.
 
 **Loose Spell**:
-A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand's first empty place; a full Wand leaves it lying.
+A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand where it fits: a Projectile into the first empty place, a Modifier into the first empty Socket; a Wand with no room leaves it lying.
 _Avoid_: Pickup
 
 **Training Dummy**:
@@ -165,7 +168,7 @@ A straw figure on a post that Projectiles hit and that counts the damage they de
 _Avoid_: Target dummy, test enemy
 
 **Payload**:
-The Spells a Trigger draws for its group during the cast, released as Projectiles where a Projectile of that group hits. The Modifiers of the group do not reach it; its own Modifiers apply only within it.
+The Projectile in a Trigger's Payload Socket, paid for during the cast and released where the Trigger's Projectile hits. No Modifier reaches it.
 _Avoid_: Child spell, sub-spell
 
 **Aim**:

@@ -23,8 +23,6 @@ public sealed class LooseSpellTests : IDisposable
 
     public void Dispose() => _run.Dispose();
 
-    private static SpellId Spell(string name) => Loaded.Spells.HandleOf(new(Id, name));
-
     private LooseSpellSystem Start(Wand wand)
     {
         var system = new LooseSpellSystem(_wizard, wand);
@@ -41,7 +39,7 @@ public sealed class LooseSpellTests : IDisposable
     {
         var wand = Seeded(Stats with { Capacity = 3 }, 1, "spark-bolt");
         var system = Start(wand);
-        LooseSpellSystem.Lay(_run.World, Position.FromCells(40, 0), Spell("trigger"), onPedestal: true);
+        LooseSpellSystem.Lay(_run.World, Position.FromCells(40, 0), Spell("free-bolt"), onPedestal: true);
 
         _run.Step(0, default);
         Assert.Equal(1, Lying());
@@ -51,14 +49,14 @@ public sealed class LooseSpellTests : IDisposable
         _run.Step(1, default);
 
         Assert.Equal(0, Lying());
-        Assert.Equal(Spell("trigger"), wand.Places[1]);
-        Assert.Equal([Spell("trigger")], system.Taken);
+        Assert.Equal(Spell("free-bolt"), wand.Places[1]);
+        Assert.Equal([Spell("free-bolt")], system.Taken);
     }
 
     [Fact]
     public void A_full_wand_leaves_the_spell_lying()
     {
-        var wand = Seeded(Stats with { Capacity = 1 }, 1, "spark-bolt");
+        var wand = Seeded(Stats with { Capacity = 1, Sockets = 1 }, 1, "spark-bolt+damage-plus");
         var system = Start(wand);
         LooseSpellSystem.Lay(_run.World, Position.FromCells(0, 0), Spell("trigger"), onPedestal: true);
 
@@ -74,7 +72,7 @@ public sealed class LooseSpellTests : IDisposable
     {
         var wand = Seeded(Stats with { Capacity = 3 }, 1, "spark-bolt");
         Start(wand);
-        LooseSpellSystem.Lay(_run.World, Position.FromCells(0, 0), Spell("trigger"), onPedestal: false);
+        LooseSpellSystem.Lay(_run.World, Position.FromCells(0, 0), Spell("free-bolt"), onPedestal: false);
 
         _run.Step(0, default);
         Assert.Equal(1, Lying());
@@ -86,7 +84,7 @@ public sealed class LooseSpellTests : IDisposable
         WalkTo(2, 0);
         _run.Step(2, default);
         Assert.Equal(0, Lying());
-        Assert.Equal(Spell("trigger"), wand.Places[1]);
+        Assert.Equal(Spell("free-bolt"), wand.Places[1]);
     }
 
     [Fact]
@@ -94,13 +92,13 @@ public sealed class LooseSpellTests : IDisposable
     {
         var wand = Seeded(Stats with { Capacity = 2 }, 1);
         Start(wand);
-        LooseSpellSystem.Lay(_run.World, Position.FromCells(3, 0), Spell("trigger"), onPedestal: true);
-        LooseSpellSystem.Lay(_run.World, Position.FromCells(-3, 0), Spell("damage-plus"), onPedestal: true);
+        LooseSpellSystem.Lay(_run.World, Position.FromCells(3, 0), Spell("spark-bolt"), onPedestal: true);
+        LooseSpellSystem.Lay(_run.World, Position.FromCells(-3, 0), Spell("bouncing-burst"), onPedestal: true);
         LooseSpellSystem.Lay(_run.World, Position.FromCells(0, 3), Spell("free-bolt"), onPedestal: true);
 
         _run.Step(0, default);
 
-        Assert.Equal((SpellId?[])[Spell("trigger"), Spell("damage-plus")], wand.Places);
+        Assert.Equal((SpellId?[])[Spell("spark-bolt"), Spell("bouncing-burst")], wand.Places);
         Assert.Equal(1, Lying());
     }
 }

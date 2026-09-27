@@ -74,19 +74,20 @@ public sealed class FloorWandTests : IDisposable
     }
 
     [Fact]
-    public void Walking_up_to_a_pedestal_puts_its_spell_in_the_wands_first_free_place()
+    public void Walking_up_to_a_pedestal_puts_its_spell_in_the_wand_where_it_fits()
     {
         var plan = Scene.Floor.Plan;
         var pedestal = Pedestal.Of(plan, Content.Base.Spells)[0];
         var route = FloorRoute.Between(plan, plan.Start, pedestal.Room);
-        var free = Scene.Wand.Places.ToList().IndexOf(null);
+        int Held() => Scene.Wand.Slots.Count(s => s == pedestal.Spell);
+        var before = Held();
         WalkUntil(() => route.Done, () => route.Next(Scene.WizardPosition));
-        Assert.Null(Scene.Wand.Places[free]);
+        Assert.Equal(before, Held());
         Heard();
 
-        WalkUntil(() => Scene.Wand.Places[free] is not null, () => new TickInput(0, -TickInput.MoveMax / 2, 0, 0, InputActions.None));
+        WalkUntil(() => Held() > before, () => new TickInput(0, -TickInput.MoveMax / 2, 0, 0, InputActions.None));
 
-        Assert.Equal(pedestal.Spell, Scene.Wand.Places[free]);
+        Assert.Equal(before + 1, Held());
         Assert.Equal(Pedestal.PerFloor - 1, Lying().Count);
         Assert.Contains(SoundCue.SpellFound, Heard());
     }
@@ -97,9 +98,10 @@ public sealed class FloorWandTests : IDisposable
         var plan = Scene.Floor.Plan;
         var pedestal = Pedestal.Of(plan, Content.Base.Spells)[0];
         var at = Position.FromCells(pedestal.X, pedestal.Y);
-        while (!Scene.Wand.IsFull)
+        var last = -1;
+        while (Scene.Wand.HasRoomFor(pedestal.Spell))
         {
-            Scene.Wand.Put(pedestal.Spell);
+            last = Scene.Wand.Put(pedestal.Spell);
         }
 
         var route = FloorRoute.Between(plan, plan.Start, pedestal.Room);
@@ -110,7 +112,7 @@ public sealed class FloorWandTests : IDisposable
 
         var full = Framebuffer.CreateWorld();
         Scene.Render(full);
-        Scene.Wand.Take(0);
+        Scene.Wand.Take(last);
         var free = Framebuffer.CreateWorld();
         Scene.Render(free);
 
@@ -134,6 +136,9 @@ public sealed class FloorWandTests : IDisposable
 
         Assert.True(Scene.Editor.IsOpen);
         Assert.Equal((at, mana, hash), (Scene.WizardPosition, Scene.Wand.Mana, Scene.Layer.Tick));
+
+        // The move held down stepped the highlight to the first Socket; up is back on the first place.
+        Press(new TickInput(0, -TickInput.MoveMax, 0, 0, InputActions.None));
         Press(Confirm);
         Press(Right);
         Press(Confirm);
@@ -219,7 +224,12 @@ public sealed class FloorWandTests : IDisposable
         var lying = Lying().Count;
         Press(Edit);
         Press(Confirm);
-        Press(Left);
+        while (Scene.Editor.Highlight != WandEditor.Well(Scene.Wand))
+        {
+            Assert.True(_host.Tick < 100, "The highlight never reached the drop well.");
+            Press(Right);
+        }
+
         Press(Confirm);
         Press(Edit);
 

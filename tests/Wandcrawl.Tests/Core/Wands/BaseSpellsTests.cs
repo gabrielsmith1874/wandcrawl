@@ -20,12 +20,14 @@ public class BaseSpellsTests
         Assert.True(Spell(BaseSpells.Trigger).Trigger);
         Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.DamagePlus).Kind);
         Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.FireTrail).Kind);
-        Assert.Equal(SpellKind.Multicast, Spell(BaseSpells.DoubleSpell).Kind);
+        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.DoubleSpell).Kind);
 
         foreach (var spell in Content.Base.Spells.All)
         {
             Assert.Contains(spell.Icon, SpriteNames.All);
             Assert.False(string.IsNullOrEmpty(spell.Name));
+            Assert.False(string.IsNullOrEmpty(spell.Description));
+            Assert.All(spell.Name + spell.Description, c => Assert.Contains(c, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:./!+%'<>?,"));
             if (spell.Kind == SpellKind.Projectile)
             {
                 Assert.Contains(SpriteNames.Projectile(spell.Look, 0), SpriteNames.All);
@@ -35,14 +37,15 @@ public class BaseSpellsTests
     }
 
     [Fact]
-    public void The_modifiers_add_damage_and_a_fire_trail()
+    public void The_modifiers_add_damage_a_fire_trail_and_a_copy_and_raise_the_cost()
     {
         var bolt = Spell(BaseSpells.SparkBolt).Projectile;
 
         Assert.Equal(bolt.Damage + 10, Spell(BaseSpells.DamagePlus).Modify!(bolt).Damage);
         Assert.Equal(MaterialId.Fire, Spell(BaseSpells.FireTrail).Modify!(bolt).Trail);
-        Assert.Equal(2, Spell(BaseSpells.DoubleSpell).Draws);
+        Assert.Equal(1, Spell(BaseSpells.DoubleSpell).ExtraProjectiles);
         Assert.True(Spell(BaseSpells.BouncingBurst).Projectile.Bounces > 0);
+        Assert.All(Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Modifier), s => Assert.True(s.ManaMultiplier > 100));
     }
 
     [Fact]
@@ -68,9 +71,25 @@ public class BaseSpellsTests
         + (p.Stats.Trail == MaterialId.Fire ? " fire" : "")
         + (p.Payload is { } payload ? $" [{string.Join(", ", payload.Select(Describe))}]" : "");
 
-    [Fact]
-    public void A_deck_naming_an_unknown_spell_is_refused()
+    [Theory]
+    [InlineData("no-such-spell")]
+    [InlineData("damage-plus")]
+    [InlineData("spark-bolt+spark-bolt")]
+    [InlineData("spark-bolt+damage-plus/spark-bolt")]
+    [InlineData("spark-bolt+trigger/damage-plus")]
+    [InlineData("spark-bolt+trigger/spark-bolt/spark-bolt")]
+    [InlineData("spark-bolt+damage-plus+fire-trail+trigger")]
+    public void A_deck_that_puts_a_spell_where_it_cannot_go_is_refused(string place)
     {
-        Assert.Throws<ArgumentException>(() => BaseSpells.Make(Content.Base, BaseSpells.StartingStats, ["no-such-spell"], new Rng(1)));
+        Assert.ThrowsAny<ArgumentException>(() => BaseSpells.Make(Content.Base, BaseSpells.StartingStats, [place], new Rng(1)));
+    }
+
+    [Fact]
+    public void A_wand_spelled_out_is_made_again_alike()
+    {
+        string[] deck = ["spark-bolt+damage-plus+trigger/bouncing-burst", "-+fire-trail", "bouncing-burst+double-spell"];
+        var wand = BaseSpells.Make(Content.Base, BaseSpells.StartingStats, deck, new Rng(1));
+
+        Assert.Equal(deck, BaseSpells.Spell(Content.Base.Spells, wand));
     }
 }

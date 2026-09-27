@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
@@ -13,18 +14,20 @@ public class WandEditorTests
     private static readonly TickInput Edit = new(0, 0, 0, 0, InputActions.Edit);
     private static readonly TickInput Right = new(TickInput.MoveMax, 0, 0, 0, InputActions.None);
     private static readonly TickInput Left = new(-TickInput.MoveMax, 0, 0, 0, InputActions.None);
+    private static readonly TickInput Down = new(0, TickInput.MoveMax, 0, 0, InputActions.None);
+    private static readonly TickInput Up = new(0, -TickInput.MoveMax, 0, 0, InputActions.None);
     private static readonly TickInput Confirm = new(0, 0, 0, 0, InputActions.Confirm);
 
-    // Ten places, eight of them filled, so moves, swaps and the drop well have room to act.
-    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 10 };
+    // Eight places, five of them filled, most with Modifiers, so moves, swaps and the drop well have room to act.
+    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 8 };
 
     private static Wand Filled() => BaseSpells.Make(
         Content.Base,
         Stats,
-        [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.FireTrail, BaseSpells.SparkBolt, BaseSpells.DoubleSpell, BaseSpells.DamagePlus, BaseSpells.Trigger, BaseSpells.BouncingBurst],
+        ["spark-bolt+damage-plus", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst", "spark-bolt+double-spell"],
         new Rng(1));
 
-    private static string?[] Keys(Wand wand) => [.. wand.Places.Select(p => p is { } id ? Content.Base.Spells[id].Id.Key : null)];
+    private static IReadOnlyList<string> Spelled(Wand wand) => BaseSpells.Spell(Content.Base.Spells, wand);
 
     private static WandEditor Opened(Wand wand)
     {
@@ -41,10 +44,17 @@ public class WandEditorTests
         editor.Step(default, wand, EditRefusal.None);
     }
 
-    private static TickInput Pointer(int place, InputActions actions)
+    private static TickInput Pointer(Wand wand, int slot, InputActions actions)
     {
-        var (x, y) = WandEditor.SlotCenter(place, Stats.Capacity);
+        var (x, y) = WandEditor.SlotCenter(slot, wand);
         return new TickInput(0, 0, (short)x, (short)y, actions);
+    }
+
+    /// <summary>Clicks slot <paramref name="slot"/>: a press and a release there.</summary>
+    private static void Click(WandEditor editor, Wand wand, int slot)
+    {
+        editor.Step(Pointer(wand, slot, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, slot, InputActions.PointerReleased), wand, EditRefusal.None);
     }
 
     [Fact]
@@ -83,10 +93,9 @@ public class WandEditorTests
     }
 
     [Fact]
-    public void Keys_pick_a_spell_up_carry_it_along_and_swap_it_into_place()
+    public void Keys_pick_a_projectile_up_carry_it_along_and_swap_it_into_place_with_its_modifiers()
     {
         var wand = Filled();
-        var before = Keys(wand);
         var editor = Opened(wand);
 
         Press(editor, wand, Confirm);
@@ -97,39 +106,75 @@ public class WandEditorTests
 
         Assert.Equal(-1, editor.Held);
         Assert.Equal(2, editor.Highlight);
-        Assert.Equal([before[2], before[1], before[0], .. before[3..]], Keys(wand));
+        Assert.Equal(["spark-bolt+fire-trail", "bouncing-burst+trigger/spark-bolt", "spark-bolt+damage-plus", "bouncing-burst", "spark-bolt+double-spell"], Spelled(wand));
     }
 
     [Fact]
-    public void A_held_move_steps_the_highlight_once_and_it_wraps_through_the_drop_well()
+    public void A_held_move_steps_the_highlight_once_down_the_sockets_and_never_wraps()
     {
         var wand = Filled();
         var editor = Opened(wand);
 
         editor.Step(Left, wand, EditRefusal.None);
-        editor.Step(Left, wand, EditRefusal.None);
+        Assert.Equal(0, editor.Highlight);
 
-        Assert.Equal(WandEditor.Well(wand), editor.Highlight);
-        Press(editor, wand, Right);
+        editor.Step(Down, wand, EditRefusal.None);
+        editor.Step(Down, wand, EditRefusal.None);
+        Assert.Equal(wand.SocketSlot(0, 0), editor.Highlight);
+
+        editor.Step(default, wand, EditRefusal.None);
+        Press(editor, wand, Down);
+        Assert.Equal(wand.SocketSlot(0, 1), editor.Highlight);
+        Press(editor, wand, Up);
+        Press(editor, wand, Up);
         Assert.Equal(0, editor.Highlight);
     }
 
     [Fact]
-    public void A_spell_carried_to_the_drop_well_leaves_the_wand()
+    public void Right_from_a_trigger_s_socket_reaches_its_payload()
     {
         var wand = Filled();
         var editor = Opened(wand);
         Press(editor, wand, Right);
+        Press(editor, wand, Down);
+        Assert.Equal(wand.SocketSlot(1, 0), editor.Highlight);
 
+        Press(editor, wand, Right);
+
+        Assert.Equal(wand.PayloadSlot(1, 0), editor.Highlight);
+    }
+
+    [Fact]
+    public void A_projectile_carried_to_the_drop_well_leaves_the_wand_and_its_modifiers_stay()
+    {
+        var wand = Filled();
+        var editor = Opened(wand);
+        Press(editor, wand, Right);
         Press(editor, wand, Confirm);
-        Press(editor, wand, Left);
-        Press(editor, wand, Left);
+        while (editor.Highlight != WandEditor.Well(wand))
+        {
+            Press(editor, wand, Right);
+        }
+
         editor.Step(Confirm, wand, EditRefusal.None);
 
-        Assert.Equal(BaseSpells.BouncingBurst, Content.Base.Spells[editor.Dropped!.Value].Id.Key);
-        Assert.Null(wand.Places[1]);
+        Assert.Equal([BaseSpells.BouncingBurst], editor.Dropped.Select(s => Content.Base.Spells[s].Id.Key));
+        Assert.Equal("-+trigger/spark-bolt", Spelled(wand)[1]);
         editor.Step(default, wand, EditRefusal.None);
-        Assert.Null(editor.Dropped);
+        Assert.Empty(editor.Dropped);
+    }
+
+    [Fact]
+    public void A_trigger_dragged_to_the_drop_well_takes_its_payload_with_it()
+    {
+        var wand = Filled();
+        var editor = Opened(wand);
+
+        editor.Step(Pointer(wand, wand.SocketSlot(1, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, WandEditor.Well(wand), InputActions.PointerReleased), wand, EditRefusal.None);
+
+        Assert.Equal([BaseSpells.Trigger, BaseSpells.SparkBolt], editor.Dropped.Select(s => Content.Base.Spells[s].Id.Key));
+        Assert.Equal("bouncing-burst", Spelled(wand)[1]);
     }
 
     [Fact]
@@ -137,45 +182,83 @@ public class WandEditorTests
     {
         var wand = Filled();
         var editor = Opened(wand);
-        Press(editor, wand, Left);
-        Press(editor, wand, Left);
+        editor.Step(Pointer(wand, 6, InputActions.None), wand, EditRefusal.None);
 
         Press(editor, wand, Confirm);
 
-        Assert.Null(wand.Places[editor.Highlight]);
+        Assert.Equal(6, editor.Highlight);
         Assert.Equal(-1, editor.Held);
     }
 
     [Fact]
-    public void The_mouse_drags_a_spell_onto_another_place_to_swap_them()
+    public void A_spell_put_where_it_does_not_fit_stays_held_and_the_wand_is_unchanged()
     {
         var wand = Filled();
-        var before = Keys(wand);
+        var before = Spelled(wand);
         var editor = Opened(wand);
 
-        editor.Step(Pointer(0, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
-        editor.Step(Pointer(3, InputActions.PointerHeld), wand, EditRefusal.None);
-        editor.Step(Pointer(3, InputActions.PointerReleased), wand, EditRefusal.None);
+        Press(editor, wand, Confirm);
+        Press(editor, wand, Down);
+        editor.Step(Confirm, wand, EditRefusal.None);
 
-        Assert.Equal([before[3], before[1], before[2], before[0], .. before[4..]], Keys(wand));
+        Assert.Equal(SoundCue.Refused, editor.Sound);
+        Assert.Equal(0, editor.Held);
+        Assert.Equal(before, Spelled(wand));
+    }
+
+    [Fact]
+    public void The_mouse_drags_a_projectile_onto_another_place_to_swap_them_whole()
+    {
+        var wand = Filled();
+        var editor = Opened(wand);
+
+        editor.Step(Pointer(wand, 0, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.PointerReleased), wand, EditRefusal.None);
+
+        Assert.Equal(["bouncing-burst", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "spark-bolt+damage-plus", "spark-bolt+double-spell"], Spelled(wand));
         Assert.Equal(-1, editor.Held);
+    }
+
+    [Fact]
+    public void The_mouse_drags_a_modifier_to_another_projectile_s_socket()
+    {
+        var wand = Filled();
+        var editor = Opened(wand);
+
+        editor.Step(Pointer(wand, wand.SocketSlot(0, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, wand.SocketSlot(3, 0), InputActions.PointerReleased), wand, EditRefusal.None);
+
+        Assert.Equal(["spark-bolt", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst+damage-plus", "spark-bolt+double-spell"], Spelled(wand));
+    }
+
+    [Fact]
+    public void A_drag_released_where_the_spell_does_not_fit_puts_it_back()
+    {
+        var wand = Filled();
+        var before = Spelled(wand);
+        var editor = Opened(wand);
+
+        editor.Step(Pointer(wand, wand.SocketSlot(0, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 6, InputActions.PointerReleased), wand, EditRefusal.None);
+
+        Assert.Equal(before, Spelled(wand));
+        Assert.Equal(-1, editor.Held);
+        Assert.False(editor.Dragging);
     }
 
     [Fact]
     public void A_click_holds_a_spell_and_a_click_on_another_place_puts_it_there()
     {
         var wand = Filled();
-        var before = Keys(wand);
         var editor = Opened(wand);
 
-        editor.Step(Pointer(1, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
-        editor.Step(Pointer(1, InputActions.PointerReleased), wand, EditRefusal.None);
-        Assert.Equal(1, editor.Held);
-        editor.Step(Pointer(9, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
-        editor.Step(Pointer(9, InputActions.PointerReleased), wand, EditRefusal.None);
+        Click(editor, wand, 3);
+        Assert.Equal(3, editor.Held);
+        Click(editor, wand, 7);
 
-        Assert.Null(wand.Places[1]);
-        Assert.Equal(before[1], Keys(wand)[9]);
+        Assert.Null(wand.Places[3]);
+        Assert.Equal(Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.BouncingBurst)), wand.Places[7]);
         Assert.Equal(-1, editor.Held);
     }
 
@@ -183,21 +266,21 @@ public class WandEditorTests
     public void Pad_A_after_a_stick_step_acts_on_the_highlight_not_the_slot_under_the_resting_cursor()
     {
         var wand = Filled();
-        var before = Keys(wand);
+        var before = Spelled(wand);
         var editor = new WandEditor();
-        editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
-        editor.Step(Pointer(3, InputActions.None), wand, EditRefusal.None);
-        editor.Step(new TickInput(TickInput.MoveMax, 0, Pointer(3, 0).PointerX, Pointer(3, 0).PointerY, InputActions.None), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.Edit), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.None), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.None) with { MoveX = TickInput.MoveMax }, wand, EditRefusal.None);
         Assert.Equal(1, editor.Highlight);
 
         var padA = InputActions.Confirm | InputActions.PointerPressed | InputActions.PointerHeld;
-        editor.Step(Pointer(3, padA), wand, EditRefusal.None);
-        editor.Step(Pointer(3, InputActions.PointerReleased), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, padA), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.PointerReleased), wand, EditRefusal.None);
 
         Assert.Equal(1, editor.Held);
         Assert.Equal(1, editor.Highlight);
         Assert.False(editor.Dragging);
-        Assert.Equal(before, Keys(wand));
+        Assert.Equal(before, Spelled(wand));
     }
 
     [Fact]
@@ -205,9 +288,9 @@ public class WandEditorTests
     {
         var wand = Filled();
         var editor = new WandEditor();
-        editor.Step(Pointer(3, InputActions.Edit), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.Edit), wand, EditRefusal.None);
 
-        editor.Step(Pointer(3, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 3, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
 
         Assert.Equal(3, editor.Held);
         Assert.Equal(3, editor.Highlight);
@@ -217,35 +300,82 @@ public class WandEditorTests
     public void A_drag_onto_the_drop_well_drops_and_a_release_elsewhere_puts_the_spell_back()
     {
         var wand = Filled();
-        var before = Keys(wand);
+        var before = Spelled(wand);
         var editor = Opened(wand);
         var well = WandEditor.Well(wand);
 
-        editor.Step(Pointer(2, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 2, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
         editor.Step(new TickInput(0, 0, 4, 4, InputActions.PointerReleased), wand, EditRefusal.None);
-        Assert.Equal(before, Keys(wand));
+        Assert.Equal(before, Spelled(wand));
         Assert.Equal(-1, editor.Held);
 
-        editor.Step(Pointer(2, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
-        editor.Step(Pointer(well, InputActions.PointerReleased), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, 2, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+        editor.Step(Pointer(wand, well, InputActions.PointerReleased), wand, EditRefusal.None);
         Assert.Null(wand.Places[2]);
-        Assert.NotNull(editor.Dropped);
+        Assert.NotEmpty(editor.Dropped);
+    }
+
+    [Fact]
+    public void A_payload_socket_shows_and_takes_the_pointer_only_under_a_trigger()
+    {
+        var wand = Filled();
+        var (x, y) = WandEditor.SlotCenter(wand.PayloadSlot(0, 0), wand);
+        var (tx, ty) = WandEditor.SlotCenter(wand.PayloadSlot(1, 0), wand);
+
+        Assert.Equal(-1, WandEditor.SlotUnder(x, y, wand));
+        Assert.Equal(wand.PayloadSlot(1, 0), WandEditor.SlotUnder(tx, ty, wand));
+    }
+
+    [Fact]
+    public void Every_slot_shown_lies_inside_the_panel_and_apart_from_every_other()
+    {
+        var wand = Filled();
+        var boxes = Enumerable.Range(0, WandEditor.Well(wand) + 1).Select(s => WandEditor.SlotBox(s, wand)).ToList();
+
+        foreach (var (x, y, size) in boxes)
+        {
+            Assert.InRange(x, WandEditor.PanelLeft, WandEditor.PanelLeft + WandEditor.PanelWidth - size);
+            Assert.InRange(y, WandEditor.PanelTop(wand), WandEditor.TooltipTop(wand) - size);
+        }
+
+        Assert.Equal(boxes.Count, boxes.Select(b => (b.X, b.Y)).Distinct().Count());
     }
 
     [Fact]
     public void Closing_with_a_spell_held_changes_nothing_and_the_state_is_hashed()
     {
         var wand = Filled();
-        var before = Keys(wand);
+        var before = Spelled(wand);
         var editor = Opened(wand);
         Press(editor, wand, Confirm);
         var holding = Hash(editor);
 
         editor.Step(Edit, wand, EditRefusal.None);
 
-        Assert.Equal(before, Keys(wand));
+        Assert.Equal(before, Spelled(wand));
         Assert.Equal(-1, editor.Held);
         Assert.NotEqual(holding, Hash(editor));
+    }
+
+    [Fact]
+    public void The_tooltip_tells_what_a_projectile_costs_and_does_with_its_modifiers()
+    {
+        var wand = Filled();
+        var view = new WandEditorView(new UiArt(PlaceholderAtlas.Create()), Content.Base.Spells);
+
+        var bolt = view.Describe(wand, 0);
+        var burst = view.Describe(wand, 1);
+        var modifier = view.Describe(wand, wand.SocketSlot(0, 0));
+        var empty = view.Describe(wand, wand.SocketSlot(3, 0));
+
+        Assert.Equal(("SPARK BOLT", "PROJECTILE"), (bolt.Title, bolt.Kind));
+        Assert.Contains(("DAMAGE", "13"), bolt.Values);
+        Assert.Contains(("MANA", "7"), bolt.Values);
+        Assert.Contains(("MANA", "10.5"), burst.Values);
+        Assert.Equal(("DAMAGE PLUS", "MODIFIER"), (modifier.Title, modifier.Kind));
+        Assert.Contains(("SUPPORTS", "SPARK BOLT"), modifier.Values);
+        Assert.Equal("EMPTY SOCKET", empty.Title);
+        Assert.All(Content.Base.Spells.All, s => Assert.All(UiDraw.Wrap(s.Description, 200), line => Assert.True(TinyFont.Width(line) <= 200)));
     }
 
     [Fact]

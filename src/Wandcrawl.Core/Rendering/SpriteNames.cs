@@ -141,6 +141,33 @@ public static class SpriteNames
     /// <summary>The gem at the head of the Wand's Mana bar.</summary>
     public const string ManaGem = "mana-gem";
 
+    /// <summary>The Wand Editing Screen's carved staff: a length of it that repeats, its pommel and its head holding the orb.</summary>
+    public const string Staff = "ui-staff";
+
+    public const string StaffPommel = "ui-staff-pommel";
+
+    public const string StaffHead = "ui-staff-head";
+
+    /// <summary>The gold setting a place's gem sits in, and the ring of a Socket, both sunk dark when empty.</summary>
+    public const string GemSetting = "ui-gem-setting";
+
+    public const string SocketRing = "ui-socket";
+
+    /// <summary>The cut gem of a Projectile in a place, and the cabochons of a Modifier and of a Payload's Projectile.</summary>
+    public const string ProjectileGem = "ui-gem-projectile";
+
+    public const string ModifierGem = "ui-gem-modifier";
+
+    public const string PayloadGem = "ui-gem-payload";
+
+    /// <summary>The gold chain that links a Socket holding a Modifier to its place, down and across.</summary>
+    public const string Chain = "ui-chain";
+
+    public const string ChainAcross = "ui-chain-across";
+
+    /// <summary>The drop well: a void ringed in red runes.</summary>
+    public const string DropWell = "ui-drop-well";
+
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
     public static IReadOnlyList<string> All { get; } = BuildAll();
 
@@ -310,6 +337,7 @@ public static class SpriteNames
 
         names.Add(DoorSeal);
         names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
+        names.AddRange([Staff, StaffPommel, StaffHead, GemSetting, SocketRing, ProjectileGem, ModifierGem, PayloadGem, Chain, ChainAcross, DropWell]);
         return names;
     }
 }

@@ -4,14 +4,12 @@ using static Wandcrawl.Tests.Core.Wands.ExampleSpells;
 
 namespace Wandcrawl.Tests.Core.Wands;
 
-/// <summary>Changing a Wand's Spells: a Spell found goes into its free Capacity, places swap, a Spell is dropped.</summary>
+/// <summary>Changing a Wand's Spells: a Spell found goes where it fits, places and Sockets swap, a Spell is dropped.</summary>
 public class WandEditingTests
 {
-    private static string?[] Places(Wand wand) => [.. wand.Places.Select(p => p is { } id ? Name(id) : null)];
+    private static string[] Spelled(Wand wand) => [.. BaseSpells.Spell(Loaded.Spells, wand).Select(p => p.Replace(Id + ":", "", StringComparison.Ordinal))];
 
     private static string[] DeckNames(Wand wand) => [.. wand.Deck.Select(p => Name(wand.Places[p]!.Value))];
-
-    private static SpellId Spell(string name) => Loaded.Spells.HandleOf(new(Id, name));
 
     private static ulong Hash(Wand wand)
     {
@@ -29,73 +27,117 @@ public class WandEditingTests
     }
 
     [Fact]
-    public void A_spell_found_goes_into_the_first_free_place()
+    public void A_projectile_found_goes_into_the_first_free_place()
     {
-        var wand = Seeded(Stats with { Capacity = 4 }, 1, "spark-bolt", "damage-plus");
-        wand.Swap(1, 3);
+        var wand = Wand(Stats with { Capacity = 4 }, "spark-bolt", "-", "-", "bouncing-burst");
 
-        var place = wand.Put(Spell("trigger"));
+        var slot = wand.Put(Spell("free-bolt"));
 
-        Assert.Equal(1, place);
-        Assert.Equal(["spark-bolt", "trigger", null, "damage-plus"], Places(wand));
-        Assert.Equal(["spark-bolt", "trigger", "damage-plus"], DeckNames(wand));
+        Assert.Equal(1, slot);
+        Assert.Equal(["spark-bolt", "free-bolt", "-", "bouncing-burst"], Spelled(wand));
+        Assert.Equal(["spark-bolt", "free-bolt", "bouncing-burst"], DeckNames(wand));
         AssertWhole(wand);
     }
 
     [Fact]
-    public void A_full_wand_takes_no_spell_and_is_unchanged()
+    public void A_modifier_found_goes_into_the_first_free_socket_of_a_projectile_then_of_any_place()
     {
-        var wand = Seeded(Stats with { Capacity = 2 }, 1, "spark-bolt", "damage-plus");
+        var wand = Wand(Stats with { Capacity = 3, Sockets = 1 }, "-", "spark-bolt+damage-plus", "spark-bolt");
+
+        Assert.Equal(wand.SocketSlot(2, 0), wand.Put(Spell("trigger")));
+        Assert.Equal(wand.SocketSlot(0, 0), wand.Put(Spell("scatter")));
+        Assert.Equal(["-+scatter", "spark-bolt+damage-plus", "spark-bolt+trigger"], Spelled(wand));
+        Assert.False(wand.HasRoomFor(Spell("damage-plus")));
+        Assert.True(wand.HasRoomFor(Spell("free-bolt")));
+    }
+
+    [Fact]
+    public void A_wand_with_no_room_takes_no_spell_and_is_unchanged()
+    {
+        var wand = Wand(Stats with { Capacity = 1, Sockets = 1 }, "spark-bolt+damage-plus");
         wand.Step(held: true);
         var before = Hash(wand);
 
-        Assert.True(wand.IsFull);
+        Assert.Equal(-1, wand.Put(Spell("free-bolt")));
         Assert.Equal(-1, wand.Put(Spell("trigger")));
         Assert.Equal(before, Hash(wand));
     }
 
     [Fact]
-    public void Swapping_places_changes_the_wand_order_the_next_cast_draws_in()
+    public void Swapping_places_carries_each_projectile_s_modifiers_and_payloads_with_it()
     {
-        var wand = Wand(Stats, "spark-bolt", "bouncing-burst", "trigger");
+        var wand = Wand(Stats, "spark-bolt+damage-plus", "bouncing-burst+trigger/spark-bolt");
 
-        wand.Swap(0, 2);
+        Assert.True(wand.Swap(0, 1));
 
-        Assert.Equal(["trigger", "bouncing-burst", "spark-bolt"], Places(wand)[..3]);
-        var cast = wand.Step(held: true)!;
-        Assert.Equal("bouncing-burst 3 [spark-bolt 3]", Describe(Assert.Single(cast.Projectiles)));
+        Assert.Equal(["bouncing-burst+trigger/spark-bolt", "spark-bolt+damage-plus"], Spelled(wand));
+        Assert.Equal("bouncing-burst 3 [spark-bolt 3]", Describe(Assert.Single(wand.Cast().Projectiles)));
     }
 
     [Fact]
-    public void A_spell_swapped_into_an_empty_place_leaves_its_own_empty()
+    public void A_projectile_moved_to_an_empty_place_swaps_modifiers_with_it()
     {
-        var wand = Wand(Stats with { Capacity = 4 }, "spark-bolt", "trigger");
+        var wand = Wand(Stats with { Capacity = 4 }, "spark-bolt+damage-plus", "-", "-", "-+scatter");
 
         wand.Swap(0, 3);
 
-        Assert.Equal([null, "trigger", null, "spark-bolt"], Places(wand));
-        Assert.Equal(["trigger", "spark-bolt"], DeckNames(wand));
+        Assert.Equal(["-+scatter", "-", "-", "spark-bolt+damage-plus"], Spelled(wand));
+        Assert.Equal(["spark-bolt"], DeckNames(wand));
         AssertWhole(wand);
     }
 
     [Fact]
-    public void A_dropped_spell_leaves_the_wand_and_its_deck()
+    public void Sockets_swap_with_their_payloads_and_a_projectile_moves_into_a_payload()
     {
-        var wand = Wand(Stats, "spark-bolt", "damage-plus", "trigger");
+        var wand = Wand(Stats, "spark-bolt+trigger/bouncing-burst", "free-bolt+damage-plus");
 
-        var taken = wand.Take(1);
+        Assert.True(wand.Swap(wand.SocketSlot(0, 0), wand.SocketSlot(1, 1)));
+        Assert.Equal(["spark-bolt", "free-bolt+damage-plus+trigger/bouncing-burst"], Spelled(wand));
 
-        Assert.Equal("damage-plus", Name(taken!.Value));
-        Assert.Equal(["spark-bolt", null, "trigger"], Places(wand)[..3]);
-        Assert.Equal(["spark-bolt", "trigger"], DeckNames(wand));
-        Assert.Null(wand.Take(1));
+        Assert.True(wand.Swap(0, wand.PayloadSlot(1, 1)));
+        Assert.Equal(["bouncing-burst", "free-bolt+damage-plus+trigger/spark-bolt"], Spelled(wand));
+    }
+
+    [Theory]
+    [InlineData("place-to-socket")]
+    [InlineData("socket-to-place")]
+    [InlineData("closed-payload")]
+    [InlineData("modifier-to-payload")]
+    public void A_swap_where_a_spell_would_not_fit_changes_nothing(string swap)
+    {
+        var wand = Wand(Stats, "spark-bolt+damage-plus", "free-bolt+trigger");
+        var before = Hash(wand);
+
+        var (a, b) = swap switch
+        {
+            "place-to-socket" => (0, wand.SocketSlot(1, 1)),
+            "socket-to-place" => (wand.SocketSlot(0, 0), 2),
+            "closed-payload" => (0, wand.PayloadSlot(0, 0)),
+            _ => (wand.SocketSlot(0, 0), wand.PayloadSlot(1, 0)),
+        };
+
+        Assert.False(wand.Swap(a, b));
+        Assert.Equal(before, Hash(wand));
+    }
+
+    [Fact]
+    public void Taking_a_projectile_leaves_its_modifiers_and_taking_a_trigger_takes_its_payload()
+    {
+        var wand = Wand(Stats, "spark-bolt+damage-plus", "free-bolt+trigger/bouncing-burst");
+
+        Assert.Equal(["spark-bolt"], wand.Take(0).Select(Name));
+        Assert.Equal(["trigger", "bouncing-burst"], wand.Take(wand.SocketSlot(1, 0)).Select(Name));
+
+        Assert.Equal(["-+damage-plus", "free-bolt"], Spelled(wand));
+        Assert.Equal(["free-bolt"], DeckNames(wand));
+        Assert.Empty(wand.Take(0));
         AssertWhole(wand);
     }
 
     [Fact]
     public void An_edit_in_the_middle_of_a_round_fills_the_deck_again_and_keeps_mana_and_the_wait()
     {
-        var wand = Wand(Stats, "spark-bolt", "bouncing-burst", "spark-bolt", "trigger");
+        var wand = Wand(Stats, "spark-bolt", "bouncing-burst", "spark-bolt", "free-bolt");
         wand.Step(held: true);
         wand.Step(held: false);
         var (mana, wait) = (wand.Mana, wand.Wait);
@@ -103,14 +145,14 @@ public class WandEditingTests
 
         wand.Swap(1, 3);
 
-        Assert.Equal(["spark-bolt", "trigger", "spark-bolt", "bouncing-burst"], DeckNames(wand));
+        Assert.Equal(["spark-bolt", "free-bolt", "spark-bolt", "bouncing-burst"], DeckNames(wand));
         Assert.Empty(wand.Discard);
         Assert.Equal((mana, wait), (wand.Mana, wand.Wait));
         AssertWhole(wand);
     }
 
     [Fact]
-    public void Swapping_a_place_with_itself_or_two_empty_places_changes_nothing()
+    public void Swapping_a_slot_with_itself_or_two_empty_places_changes_nothing()
     {
         var wand = Wand(Stats, "spark-bolt", "bouncing-burst");
         wand.Step(held: true);
@@ -127,7 +169,7 @@ public class WandEditingTests
     {
         string[] Edited()
         {
-            var wand = Seeded(Stats with { Shuffle = true }, 3, "spark-bolt", "bouncing-burst", "trigger", "damage-plus", "free-bolt");
+            var wand = Seeded(Stats with { Shuffle = true }, 3, "spark-bolt", "bouncing-burst", "free-bolt", "dear-bolt", "slow-bolt");
             wand.Swap(0, 4);
             return DeckNames(wand);
         }
