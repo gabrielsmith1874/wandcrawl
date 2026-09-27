@@ -4,7 +4,7 @@ namespace Wandcrawl.Core.Wands;
 
 /// <summary>
 /// A Projectile in the world: the Spell that launched it, its stats (Bounces counting down, a Trail
-/// that water puts out), its velocity in sub-Cells per tick, its age in ticks and, for a Trigger, the
+/// that fire lights and water puts out), its velocity in sub-Cells per tick, its age in ticks and, for a Trigger, the
 /// Payload it releases on a hit. Its <see cref="Entities.Position"/> is the point on the ground under it.
 /// </summary>
 public record struct Projectile(SpellId Spell, ProjectileStats Stats, int Vx, int Vy, int Age, IReadOnlyList<CastProjectile>? Payload) : IStateHashed

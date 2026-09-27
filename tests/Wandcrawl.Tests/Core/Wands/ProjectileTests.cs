@@ -230,6 +230,62 @@ public class ProjectileTests
     }
 
     [Fact]
+    public void Fire_lights_a_projectile_that_flies_through_it()
+    {
+        using var range = new Range((x, _) => x is >= -20 and < -16 ? new Cell(MaterialId.Fire, MaterialId.Flagstone, 50, 24) : null);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -30);
+
+        range.Step(6);
+
+        var (_, p) = Assert.Single(range.Flying());
+        Assert.Equal(MaterialId.Fire, p.Stats.Trail);
+        Assert.Equal(new Impact(ImpactKind.Kindle, Range.Spell(BaseSpells.SparkBolt), -20, 0), Assert.Single(range.Impacts));
+        Assert.Contains(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X > -10);
+        Assert.DoesNotContain(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X < -20);
+    }
+
+    [Fact]
+    public void A_burning_projectile_flying_through_fire_is_not_lit_again()
+    {
+        using var range = new Range((x, _) => x is >= -20 and < -16 ? new Cell(MaterialId.Fire, MaterialId.Flagstone, 50, 24) : null);
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -30);
+
+        range.Step(6);
+
+        Assert.DoesNotContain(range.Impacts, i => i.Kind == ImpactKind.Kindle);
+    }
+
+    [Fact]
+    public void Fire_relights_a_trail_water_put_out()
+    {
+        using var range = new Range((x, _) => x switch
+        {
+            >= -40 and < -36 => new Cell(MaterialId.Water, MaterialId.Sand, 45, 0),
+            >= -20 and < -16 => new Cell(MaterialId.Fire, MaterialId.Flagstone, 50, 24),
+            _ => null,
+        });
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Launch(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, x: -50);
+
+        range.Step(12);
+
+        Assert.Equal(MaterialId.Fire, Assert.Single(range.Flying()).Projectile.Stats.Trail);
+        Assert.Equal([ImpactKind.Quench, ImpactKind.Kindle], range.Impacts.Select(i => i.Kind));
+    }
+
+    [Fact]
+    public void A_cast_is_not_lit_by_fire_between_the_wizard_and_the_orb()
+    {
+        using var range = new Range((x, _) => x is >= 5 and < 9 ? new Cell(MaterialId.Fire, MaterialId.Flagstone, 50, 24) : null);
+        range.Cast(Range.Shot(BaseSpells.SparkBolt), reach: 15);
+
+        range.Step();
+
+        Assert.Equal(MaterialId.None, Assert.Single(range.Flying()).Projectile.Stats.Trail);
+    }
+
+    [Fact]
     public void A_projectile_launched_inside_a_wall_hits_it_at_once()
     {
         using var range = new Range();
