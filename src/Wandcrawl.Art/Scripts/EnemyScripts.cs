@@ -1,25 +1,25 @@
-using Wandcrawl.Core.Determinism;
+using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 
 namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
-/// The enemies, all facing right (the view mirrors them toward the Wizard), each with two walk
-/// frames and a pale hit flash: the chaser, a hooded crimson wretch with ember eyes and bone claws;
-/// the runner, a low rust-furred hound with a spiked back.
+/// The enemies of the crypt, all facing right (the view mirrors them toward the Wizard), each with
+/// two walk frames and a pale hit flash: the chaser, a drowned wraith drifting in a black shroud,
+/// a grey face half hidden behind long wet hair and bone-thin arms hanging to its knees; the runner,
+/// a corpse crawling on all fours, its limbs bent up above its back like a spider's, head hung low.
 /// </summary>
 internal static class EnemyScripts
 {
-    public static IEnumerable<Sprite> Draw(ulong seed)
+    public static IEnumerable<Sprite> Draw()
     {
-        var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", Chaser, 6, 12), ("runner", Runner, 7, 9)];
+        (string Name, Func<int, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", Chaser, 7, 20), ("runner", Runner, 10, 11)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
             for (var f = 0; f < SpriteNames.EnemyFrames; f++)
             {
-                var canvas = draw(f, rng);
+                var canvas = draw(f);
                 canvas.Rim();
                 canvas.Outline(Palette.Outline);
 
@@ -31,67 +31,84 @@ internal static class EnemyScripts
         }
     }
 
-    private static Canvas Chaser(int frame, Rng rng)
+    private static Canvas Chaser(int frame)
     {
-        var c = new Canvas(14, 14);
+        var c = new Canvas(16, 22);
         var bob = frame == 1 ? -1 : 0;
 
-        // Ragged cloak, the hem torn in a different place each frame.
-        c.Cone(6.5, 5 + bob, 12, 2.4, 5.2, Palette.Blood, ambient: 0.12, bias: -0.04);
-        for (var x = 1; x < 13; x++)
+        // A black shroud with no feet beneath it, its hem trailing off in rags that sway each frame.
+        c.Cone(7.5, 8 + bob, 17, 2.4, 4.6, Palette.Grave, ambient: 0.1, bias: -0.14);
+        for (var x = 3; x <= 12; x += 2)
         {
-            if ((x + frame) % 3 == 0)
-            {
-                c.Erase(x, 12);
-            }
+            var length = 2 + ((x + frame) % 3);
+            var sway = (x / 2) % 2 == frame ? 1 : 0;
+            c.Line(x, 17, x + sway, 17 + length + bob, Palette.Grave[x < 8 ? 2 : 1]);
         }
 
-        // Clawed arm reaching forward.
-        c.Ball(9.8, 8.4 + bob, 2.0, 1.4, Palette.Blood, ambient: 0.25);
-        c.Put(12, 8 + bob + frame, Palette.Bone, 0.8);
-        c.Put(12, 9 + bob, Palette.Bone, 0.5);
-        c.Put(11, 10 + bob - frame, Palette.Bone, 0.4);
+        // The far arm, hanging behind.
+        c.Line(4, 9 + bob, 3, 15 + bob, Palette.Bone[0]);
+        c.Line(3, 16 + bob, 2 + frame, 17 + bob, Palette.Bone[0]);
 
-        // Hood with a dark opening and two ember eyes.
-        c.Ball(7, 4.6 + bob, 3.4, 3.2, Palette.Blood, ambient: 0.15, bias: 0.02);
-        c.Ball(8.4, 5.4 + bob, 1.9, 1.7, Palette.Night, ambient: 0, bias: -0.3);
-        c.Set(8, 5 + bob, Palette.Fire[5]);
-        c.Set(10, 5 + bob, Palette.Fire[4]);
-        if (rng.NextBool())
+        // A mass of wet black hair falling past the shoulders, parted on a grey face: one staring
+        // eye, a long slack mouth.
+        c.Ball(8, 4.4 + bob, 3.2, 3.4, Palette.Night, ambient: 0.1, bias: 0.05);
+        foreach (var (x, top, bottom) in ((int, int, int)[])[(5, 5, 12), (6, 7, 13), (10, 7, 12), (11, 5, 10)])
         {
-            c.Put(4, 2 + bob, Palette.Blood, 0.2);
+            c.Line(x, top + bob, x + ((x + frame) % 2 == 0 ? 0 : -1), bottom + bob, Palette.Night[x is 5 or 11 ? 2 : 1]);
         }
+
+        c.Fill((x, y) => x >= 8 && x <= 9 && y >= 4 + bob && y <= 9 + bob && !(x == 9 && y == 9 + bob), Palette.Bone, (x, y) => x == 8 ? 0.5 : 0.35);
+        c.Set(8, 5 + bob, Palette.Frost[5]);
+        c.Set(9, 5 + bob, Palette.Night[0]);
+        c.Set(8, 7 + bob, Palette.Night[0]);
+        c.Set(8, 8 + bob, Palette.Night[0]);
+
+        // The near arm, bone-thin, hanging to the knee, long fingers curling in turn.
+        c.Line(11, 9 + bob, 12, 15 + bob, Palette.Bone[1]);
+        c.Put(11, 9 + bob, Palette.Bone, 0.3);
+        c.Set(12, 16 + bob, Palette.Bone[2]);
+        c.Set(13, 16 + bob + frame, Palette.Bone[1]);
+        c.Set(11, 17 + bob, Palette.Bone[1]);
+        c.Set(12, 17 + bob - frame, Palette.Bone[1]);
 
         return c;
     }
 
-    private static Canvas Runner(int frame, Rng rng)
+    private static Canvas Runner(int frame)
     {
-        var c = new Canvas(15, 10);
-        var stride = frame == 0 ? 1 : -1;
+        var c = new Canvas(21, 13);
+        var step = frame == 0 ? 1 : -1;
 
-        // Legs first so the body covers their tops; front and back pairs swing opposite.
-        c.Line(4 - stride, 6, 3 - stride, 9, Palette.Rust[1]);
-        c.Line(5 + stride, 6, 6 + stride, 9, Palette.Rust[2]);
-        c.Line(9 + stride, 6, 10 + stride, 9, Palette.Rust[1]);
-        c.Line(10 - stride, 6, 10 - stride, 9, Palette.Rust[2]);
-        c.Line(1, 3 - frame, 2, 4, Palette.Rust[2]);
-        c.Ball(6.8, 5.0, 4.6, 2.2, Palette.Rust, ambient: 0.2);
-        c.Ball(11.6, 3.8, 2.3, 1.9, Palette.Rust, ambient: 0.25, bias: 0.05);
-        c.Put(14, 4, Palette.Rust, 0.5);
-        c.Put(13, 5, Palette.Bone, 0.9);
+        // Far limbs first, darker, so the near ones cross over them.
+        Limb(c, (7, 7), (5 + step, 2), (3 + step, 11), Palette.Bone[0]);
+        Limb(c, (12, 7), (13 - step, 2), (17 - step, 11), Palette.Bone[0]);
 
-        // Spines along the back and a pointed ear.
-        c.Put(4, 2, Palette.Bone, 0.3);
-        c.Put(6, 2, Palette.Bone, 0.45);
-        c.Put(8, 2, Palette.Bone, 0.35);
-        c.Put(11, 1, Palette.Rust, 0.3);
-        c.Set(12, 3, Palette.Fire[5]);
-        if (rng.NextBool())
+        // A starved grey back, the spine standing out in knobs.
+        c.Ball(9.5, 7.2, 4.8, 1.9, Palette.Grave, ambient: 0.1, bias: -0.05);
+        foreach (var x in (int[])[6, 8, 10, 12])
         {
-            c.Put(7, 4, Palette.Rust, 0.2);
+            c.Put(x, 5 + (x is 8 or 10 ? 0 : 1), Palette.Bone, 0.5);
         }
 
+        // Near limbs, jointed high above the back, the feet and hands stepping opposite.
+        Limb(c, (6, 8), (3 - step, 3), (1 - step, 11), Palette.Bone[1]);
+        Limb(c, (13, 8), (15 + step, 3), (19 + step, 11), Palette.Bone[1]);
+
+        // The head hung low between the arms, wet hair hanging to the ground, one cold eye showing.
+        c.Ball(15, 8.4, 1.8, 1.7, Palette.Night, ambient: 0.1, bias: 0.05);
+        c.Line(14, 9, 14 - frame, 11, Palette.Night[1]);
+        c.Line(16, 9, 16, 11, Palette.Night[1]);
+        c.Put(15, 9, Palette.Bone, 0.4);
+        c.Put(15, 10, Palette.Bone, 0.3);
+        c.Set(15, 9, Palette.Frost[5]);
+
         return c;
+    }
+
+    /// <summary>A two-segment limb from the body up to a raised joint and down to the ground, one pixel wide.</summary>
+    private static void Limb(Canvas c, (int X, int Y) root, (int X, int Y) joint, (int X, int Y) end, Rgba32 color)
+    {
+        c.Line(root.X, root.Y, joint.X, joint.Y, color);
+        c.Line(joint.X, joint.Y, end.X, end.Y, color);
     }
 }
