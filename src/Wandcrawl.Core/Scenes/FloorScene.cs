@@ -656,10 +656,15 @@ public sealed class FloorScene : IPlayScene, IDisposable
         return open || _map.IsOpen;
     }
 
-    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, the enemies slain and a hurt.</summary>
+    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, what Burning took from enemies, the enemies slain and a hurt.</summary>
     private void Feel(in TickInput input, int health)
     {
         _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
+        foreach (var (x, y, damage) in _health.Burns)
+        {
+            _feel.Wounded(x, y, damage);
+        }
+
         foreach (var (what, _, _, _) in _health.Events)
         {
             if (what == BodyEvent.Slain)
