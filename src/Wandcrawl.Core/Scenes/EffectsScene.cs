@@ -27,7 +27,7 @@ public sealed class EffectsScene : IScene, IDisposable
     public const int Period = 60;
 
     private const int Columns = 6;
-    private const int Rows = 4;
+    private const int Rows = 5;
     private const int Inset = 14;
     private const int Sub = Position.SubCells;
     private const int East = Turns.Whole / 4;

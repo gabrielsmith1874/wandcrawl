@@ -21,8 +21,9 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The game as it plays: the Wizard crossing a Floor of generated Rooms joined by Passages, from the
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
-/// without end. Doors open as the Wizard comes up to them, and the Vents of its Rooms run on their
-/// timers while their Cells lie in the Active Chunks. Every Room but the start and exit Rooms is
+/// until the foot of the last Floor's stairs wins the run and the Victory screen shows. Doors open as
+/// the Wizard comes up to them, and the Vents of its Rooms run on their timers while their Cells lie in
+/// the Active Chunks. Every Room but the start and exit Rooms is
 /// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
 /// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
 /// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
@@ -266,8 +267,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>The Wizard's Health.</summary>
     public Health Health => _run.World.Get<Health>(_wizard);
 
-    /// <summary>Whether the Wizard's Health has run out and the Game Over screen shows.</summary>
+    /// <summary>Whether the run is over: the Wizard's Health has run out and the Game Over screen shows, or the run is <see cref="Won"/>.</summary>
     public bool Over => _over > 0;
+
+    /// <summary>Whether the Wizard reached the foot of the last Floor's exit stairs alive, and the Victory screen shows.</summary>
+    public bool Won => _over > 0 && !Health.Dead;
 
     /// <summary>Enemies slain this run.</summary>
     public int Slain => _slain;
@@ -417,6 +421,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _over = 1;
             Cues.Raise(SoundCue.GameOver);
+        }
+        else if (Floor.Reached && Floor.Depth >= _run.Content.LastFloor)
+        {
+            (_over, _hitstop) = (1, 0);
+            Cues.Raise(SoundCue.Clear);
         }
         else if (Floor.Reached)
         {
@@ -857,6 +866,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_cleared > 0)
         {
             _view.DrawCleared(target, Floor.Depth);
+        }
+        else if (Won)
+        {
+            _view.DrawVictory(target, Floor.Depth, _slain, _over >= GameOverTicks);
         }
         else if (_over > 0)
         {
