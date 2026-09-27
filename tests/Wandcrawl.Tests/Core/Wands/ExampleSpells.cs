@@ -48,7 +48,7 @@ public sealed partial class ExampleSpells : IMod
 
     public static string Name(SpellId id) => Loaded.Spells[id].Id.Name;
 
-    /// <summary>A Projectile as the tests read it: "spark-bolt 13", one carrying a Payload "spark-bolt 13 [bouncing-burst 3]".</summary>
+    /// <summary>A Projectile as the tests read it: "spark-bolt 13", one carrying a Payload "spark-bolt 13 [bouncing-burst 13]".</summary>
     public static string Describe(CastProjectile p) =>
         $"{Name(p.Spell)} {p.Stats.Damage}" + (p.Payload is { } payload ? $" [{string.Join(", ", payload.Select(Describe))}]" : "");
 

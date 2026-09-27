@@ -121,8 +121,8 @@ public sealed class Wand : IStateHashed
         IsOpen(slot) && (_spells[spell].Kind == SpellKind.Modifier) == (KindOf(slot) == SlotKind.Socket);
 
     /// <summary>
-    /// What casting place <paramref name="place"/> costs, in 1/<see cref="ManaUnit"/> Mana: its Projectile's Mana
-    /// times each of its Modifiers' Mana Multiplier in turn, rounded toward zero each time, plus its Payloads' own Mana.
+    /// What casting place <paramref name="place"/> costs, in 1/<see cref="ManaUnit"/> Mana: its Projectile's Mana and
+    /// its Payloads' together, times each of its Modifiers' Mana Multiplier in turn, rounded toward zero each time.
     /// </summary>
     public int Cost(int place)
     {
@@ -131,20 +131,30 @@ public sealed class Wand : IStateHashed
             return 0;
         }
 
-        var (cost, payloads) = (_spells[id].Mana * ManaUnit, 0);
+        var cost = _spells[id].Mana * ManaUnit;
+        for (var s = 0; s < Stats.Sockets; s++)
+        {
+            if (_slots[PayloadSlot(place, s)] is { } payload)
+            {
+                cost += _spells[payload].Mana * ManaUnit;
+            }
+        }
+
+        return Multiplied(place, cost);
+    }
+
+    /// <summary><paramref name="mana"/> times each Mana Multiplier of place <paramref name="place"/>'s Modifiers in turn, rounded toward zero each time.</summary>
+    public int Multiplied(int place, int mana)
+    {
         for (var s = 0; s < Stats.Sockets; s++)
         {
             if (_slots[SocketSlot(place, s)] is { } modifier)
             {
-                cost = cost * _spells[modifier].ManaMultiplier / 100;
-                if (_slots[PayloadSlot(place, s)] is { } payload)
-                {
-                    payloads += _spells[payload].Mana * ManaUnit;
-                }
+                mana = mana * _spells[modifier].ManaMultiplier / 100;
             }
         }
 
-        return cost + payloads;
+        return mana;
     }
 
     /// <summary>
@@ -364,9 +374,12 @@ public sealed class Wand : IStateHashed
     }
 
     /// <summary>What place <paramref name="place"/> fires: its Projectile with each of its Modifiers applied in Socket order.</summary>
-    public SupportedProjectile Supported(int place)
+    public SupportedProjectile Supported(int place) => Supported(place, _slots[place]!.Value);
+
+    /// <summary>Projectile <paramref name="projectile"/> with each Modifier of place <paramref name="place"/> applied in Socket order, as the place fires it or a Payload of it.</summary>
+    public SupportedProjectile Supported(int place, SpellId projectile)
     {
-        var spell = _spells[_slots[place]!.Value];
+        var spell = _spells[projectile];
         var supported = new SupportedProjectile(spell.Projectile, 1, spell.CastDelay, spell.RechargeTime, Stats.Spread + spell.Spread);
         for (var s = 0; s < Stats.Sockets; s++)
         {
@@ -387,7 +400,8 @@ public sealed class Wand : IStateHashed
 
     /// <summary>
     /// The copies of place <paramref name="place"/>'s supported Projectile, each carrying the Payloads of its Triggers
-    /// and rolled its Spread. The Payloads' rolls come first, in Socket order.
+    /// and rolled its Spread. A Payload is supported by the place's Modifiers too. The Payloads' rolls come first, in
+    /// Socket order, copy by copy.
     /// </summary>
     private void Fire(int place, List<CastProjectile> fired, ref int delay)
     {
@@ -402,9 +416,13 @@ public sealed class Wand : IStateHashed
                 payload ??= [];
                 if (_slots[PayloadSlot(place, s)] is { } releasedId)
                 {
-                    var released = _spells[releasedId];
-                    PendingRechargeTime += released.RechargeTime;
-                    payload.Add(new CastProjectile(releasedId, released.Projectile, Roll(Stats.Spread + released.Spread), null));
+                    // The Modifiers' Cast Delay and Recharge Time already count once, with the place.
+                    var released = Supported(place, releasedId);
+                    PendingRechargeTime += _spells[releasedId].RechargeTime;
+                    for (var i = 0; i < released.Copies; i++)
+                    {
+                        payload.Add(new CastProjectile(releasedId, released.Stats, Roll(released.Spread), null));
+                    }
                 }
             }
         }

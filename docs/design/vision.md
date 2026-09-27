@@ -28,7 +28,7 @@ Tie-breakers, applied in this order:
 
 ## Wands
 
-See [ADR 0009](../adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md) and [ADR 0013](../adr/0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md). The rules below follow Noita's wand mechanics as documented on the Noita wiki (sources at the end), except that Modifiers work as Path of Exile's support gems: each sits in a Socket of one Projectile and changes only it (marked "Wandcrawl's own"). Where the wiki does not settle a case, the rule is marked "Decided for Wandcrawl".
+See [ADR 0009](../adr/0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md), [ADR 0013](../adr/0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md) and [ADR 0014](../adr/0014-a-payload-takes-its-projectiles-modifiers-and-flies-on-through-the-body-it-is-released-on.md). The rules below follow Noita's wand mechanics as documented on the Noita wiki (sources at the end), except that Modifiers work as Path of Exile's support gems: each sits in a Socket of one Projectile and changes only it and its Payloads (marked "Wandcrawl's own"). Where the wiki does not settle a case, the rule is marked "Decided for Wandcrawl".
 
 ### Wand stats
 
@@ -67,10 +67,10 @@ Mechanically, as Noita does it, with Wandcrawl's Sockets:
    2. If the Projectile costs more Mana than the Wand holds right now, it is **skipped** whole, Modifiers and Payloads with it: it goes straight to the Discard, is not cast, and the next Projectile is drawn in its place without using up the draw. The exception: if the skipped Projectile was the last one in the Deck, the draw is used up.
    3. Otherwise the Wand pays its cost at once, the Projectile goes into the Hand, and it fires (step 4).
 4. **What a drawn Projectile fires** (Wandcrawl's own, [ADR 0013](../adr/0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md)):
-   - Its **cost** is its own Mana multiplied by the Mana Multiplier of each of its Modifiers in turn, rounded toward zero after each (in 1/60 Mana), plus each of its Payloads' own Mana, which no Multiplier raises.
-   - Each **Modifier** in its Sockets changes it, in Socket order, and adds its Cast Delay, Recharge Time and Spread to the Projectile's. No Modifier reaches another Projectile.
+   - Its **cost** is its own Mana plus each of its Payloads' Mana, multiplied by the Mana Multiplier of each of its Modifiers in turn, rounded toward zero after each (in 1/60 Mana).
+   - Each **Modifier** in its Sockets changes it, in Socket order, and adds its Cast Delay, Recharge Time and Spread to the Projectile's. No Modifier reaches another place's Projectile.
    - A **Double Spell** fires one more copy of it, each copy with every Modifier applied.
-   - A **Trigger** has a Payload Socket of its own, holding one Projectile: the Payload. Every copy of the Projectile carries it and releases it where it hits. A Trigger with an empty Payload Socket gives a Payload of nothing. A Payload's Projectile has no Sockets, so no Modifier reaches it and it holds no Payload of its own.
+   - A **Trigger** has a Payload Socket of its own, holding one Projectile: the Payload. Every copy of the Projectile carries it and releases it where it hits. A Trigger with an empty Payload Socket gives a Payload of nothing. Every Modifier of the place reaches the Payload as it reaches the Projectile, in Socket order, before or after the Trigger ([ADR 0014](../adr/0014-a-payload-takes-its-projectiles-modifiers-and-flies-on-through-the-body-it-is-released-on.md)): Damage Plus raises its damage, Fire Trail sets it alight, a Modifier's Spread widens it, and a Double Spell releases two of it. A Payload's Projectile has no Sockets and holds no Payload of its own.
 5. **What the count means.** No draw sets off another, so with no Double Spell a cast fires exactly Spells per Cast Projectiles. A Double Spell adds more. Skipped Projectiles and an empty Wand can leave fewer.
 6. **Release.** When every draw is done, the cast's Projectiles leave the Wand together.
 7. **Payload release.** A Projectile carrying a Payload releases the Payload's Projectile when it hits something. The Payload was paid for once, during the cast, not at the hit.
@@ -116,8 +116,8 @@ Wandcrawl's own ([ADR 0013](../adr/0013-modifiers-sit-in-sockets-of-the-projecti
 
 - A Projectile's Spread is the Wand's Spread plus its own Spread modifier and its Modifiers'. Negative Spread only cancels positive Spread; it never adds accuracy past zero.
 - Decided for Wandcrawl: each Projectile leaves at the aim plus a uniform random integer angle between minus and plus its Spread, one roll per Projectile from the Wand's Rng stream.
-- Decided for Wandcrawl: a Payload's Projectile takes Spread from the Wand and itself, around the direction the Projectile carrying it was flying when it hit.
-- Decided for Wandcrawl: every Spread roll of a cast is made during the cast, Projectile by Projectile in draw order, its Payloads (in Socket order) before its copies, and kept with its Projectile; every copy carrying a Payload releases it with the same rolls, each around its own direction when it hits. A Projectile whose Spread is zero takes no roll.
+- Decided for Wandcrawl: a Payload's Projectile takes Spread from the Wand, itself and the Modifiers of its place, around the direction the Projectile carrying it was flying when it hit.
+- Decided for Wandcrawl: every Spread roll of a cast is made during the cast, Projectile by Projectile in draw order, its Payloads (in Socket order, copy by copy) before its copies, and kept with its Projectile; every copy carrying a Payload releases it with the same rolls, each around its own direction when it hits. A Projectile whose Spread is zero takes no roll.
 
 ### Capacity
 
@@ -132,7 +132,7 @@ Wandcrawl's own ([ADR 0013](../adr/0013-modifiers-sit-in-sockets-of-the-projecti
 - Decided for Wandcrawl: a Projectile flies at the height of the Wand's orb, 10 Cells over its point on the ground, and meets walls, Training Dummies and Materials at that ground point. It moves a Cell at a time, so it never passes through a wall. A cast leaves from the orb, 15 Cells from the Wizard along the Aim, but on its first tick crosses from the Wizard to the orb, meeting walls and bodies there without leaving a trail, so it never skips a wall or an enemy pressed against the Wizard.
 - Decided for Wandcrawl: a wall stops a Projectile unless it has bounces left (Bouncing Burst), when it turns back off the side it met. A wall is a hit, so a Projectile carrying a Payload releases it there, from the last open Cell, along the way it was flying. A bounce is not a hit: a Bouncing Burst carrying a Payload releases it only where it is stopped or hits a body.
 - Decided for Wandcrawl: a Projectile past its lifetime is gone without a hit, so it releases no Payload then. One launched inside a wall hits that wall at once, and a cast aimed into a wall the Wizard stands against hits it on its first tick.
-- Decided for Wandcrawl: a Payload released where its Projectile hit a Training Dummy or an enemy can hit it again at once, as in Noita.
+- Decided for Wandcrawl ([ADR 0014](../adr/0014-a-payload-takes-its-projectiles-modifiers-and-flies-on-through-the-body-it-is-released-on.md)): a Payload released where its Projectile hit a Training Dummy or an enemy flies on through that body, unlike Noita, so the release is seen: it meets other bodies and walls, and meets that body again only once out of its reach and flying away from it (a Bouncing Burst coming back off a wall).
 - Decided for Wandcrawl: the fire-trail Modifier is Fire Trail (Mana x130%, no Cast Delay). Its Projectile sets fire to each Cell it passes that is not water or ice, so it lights oil and grass and glazes sand, and leaves ice to melt by the Reactions; crossing water puts its trail out, with a hiss of steam.
 - Decided for Wandcrawl: any Projectile that flies through fire catches it, as if Fire Trail were on it, with a burst of flames and the sound of fire catching, until water puts it out; fire it crosses again lights it again. The flame of a lit brazier lights it the same, when its ground point passes within 3 Cells of the brazier's foot, across and down alike. A cast catches nothing between the Wizard and the orb.
 - Decided for Wandcrawl: in the test Room Projectiles hit Training Dummies, which count the damage and show it rising over them; on a Floor they hit enemies (see Combat).
@@ -160,7 +160,7 @@ Wand: Spells per Cast 1, Shuffle No, Capacity 3, Sockets 2, Mana 100, Mana Charg
 
 Deck, in Wand order: 1 Spark Bolt (a) + Damage Plus + Trigger / Bouncing Burst, 2 Spark Bolt (b) + Double Spell, 3 Bouncing Burst.
 
-- Cast 1, tick 0, Mana 100: draws Spark Bolt a. Cost 5 x 150% x 120% = 9, plus the Payload's 5: 14, 86 left. Fires one Spark Bolt at 13 damage carrying a Bouncing Burst, released at 3 damage where it hits: Damage Plus does not reach the Payload. Cast Delay 10 + 3 + 5 = 18 ticks; the Payload's -2 does not count. Deck left: b, Bouncing Burst.
+- Cast 1, tick 0, Mana 100: draws Spark Bolt a. Cost (5 + the Payload's 5) x 150% x 120% = 18, 82 left. Fires one Spark Bolt at 13 damage carrying a Bouncing Burst, released at 13 damage where it hits: Damage Plus reaches the Payload too. Cast Delay 10 + 3 + 5 = 18 ticks; the Payload's -2 does not count. Deck left: b, Bouncing Burst.
 - Cast 2, tick 18, Mana 100 (full again): draws Spark Bolt b. Cost 5 x 200% = 10, 90 left. Fires two Spark Bolts at 3 damage. Cast Delay 13. Deck left: Bouncing Burst.
 - Cast 3, tick 31, Mana 100: draws Bouncing Burst (5, 95 left). Cast Delay 8. The Deck is empty, so the Wand recharges and waits 30 ticks.
 - Cast 4, tick 61: exactly as cast 1.
@@ -177,9 +177,9 @@ Wand as in example 1 but Spells per Cast 2. Deck: 1 Spark Bolt (a), 2 Spark Bolt
 
 Wand: Spells per Cast 1, Mana 15, Mana Charge Speed 12 (0.2 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks. Deck: 1 Spark Bolt + Trigger / Bouncing Burst, 2 Spark Bolt.
 
-- Cast 1, tick 0, Mana 15: the first place costs 5 x 120% = 6, plus 5 for its Payload: 11, 4 left. Fires a Spark Bolt carrying a Bouncing Burst. Cast Delay 13. Deck left: Spark Bolt.
-- Cast 2, tick 13, Mana 6.6: Spark Bolt (5, 1.6 left). Cast Delay 13. The Deck is empty: the Wand recharges and waits 30 ticks.
-- Cast 3, tick 43, Mana 7.6: the first place costs 11, so it is skipped whole, Trigger and Payload with it, and the draw goes on to Spark Bolt (5, 2.6 left), which fires. The Deck is empty: the Wand recharges.
+- Cast 1, tick 0, Mana 15: the first place costs (5 + 5 for its Payload) x 120% = 12, 3 left. Fires a Spark Bolt carrying a Bouncing Burst. Cast Delay 13. Deck left: Spark Bolt.
+- Cast 2, tick 13, Mana 5.6: Spark Bolt (5, 0.6 left). Cast Delay 13. The Deck is empty: the Wand recharges and waits 30 ticks.
+- Cast 3, tick 43, Mana 6.6: the first place costs 12, so it is skipped whole, Trigger and Payload with it, and the draw goes on to Spark Bolt (5, 1.6 left), which fires. The Deck is empty: the Wand recharges.
 
 ## Rooms and Floors
 

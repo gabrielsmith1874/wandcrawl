@@ -140,7 +140,7 @@ public static class BaseSpells
         Add(new(builder.Id(Trigger), SpellKind.Modifier)
         {
             Name = "TRIGGER",
-            Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD.",
+            Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD, WITH THE SAME MODIFIERS.",
             ManaMultiplier = 110,
             Trigger = true,
         });

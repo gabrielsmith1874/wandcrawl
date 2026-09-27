@@ -38,9 +38,9 @@ public class DrawRuleTests
 
         Assert.Equal([0L, 18, 31, 61], casts.Select(c => c.Tick));
 
-        // 5 x 150% x 120% = 9, and the Payload's own 5.
-        Assert.Equal(["spark-bolt 13 [bouncing-burst 3]"], casts[0].Fired);
-        Assert.Equal(86 * Unit, casts[0].ManaAfter);
+        // (5 + the Payload's 5) x 150% x 120% = 18, and Damage Plus reaches the Payload too.
+        Assert.Equal(["spark-bolt 13 [bouncing-burst 13]"], casts[0].Fired);
+        Assert.Equal(82 * Unit, casts[0].ManaAfter);
         Assert.Equal(18, casts[0].Result.CastDelay);
         Assert.False(casts[0].Result.Recharged);
         Assert.Equal(["spark-bolt", "bouncing-burst"], casts[0].Deck);
@@ -56,7 +56,7 @@ public class DrawRuleTests
         Assert.Equal(30, casts[2].Result.Wait);
 
         Assert.Equal(casts[0].Fired, casts[3].Fired);
-        Assert.Equal(86 * Unit, casts[3].ManaAfter);
+        Assert.Equal(82 * Unit, casts[3].ManaAfter);
     }
 
     [Fact]
@@ -90,18 +90,18 @@ public class DrawRuleTests
 
         Assert.Equal([0L, 13, 43, 73], casts.Select(c => c.Tick));
         Assert.Equal(["spark-bolt 3 [bouncing-burst 3]"], casts[0].Fired);
-        Assert.Equal(240, casts[0].ManaAfter);
+        Assert.Equal(180, casts[0].ManaAfter);
         Assert.Equal(13, casts[0].Result.CastDelay);
         Assert.False(casts[0].Result.Recharged);
 
         Assert.Equal(["spark-bolt 3"], casts[1].Fired);
-        Assert.Equal(96, casts[1].ManaAfter);
+        Assert.Equal(36, casts[1].ManaAfter);
         Assert.True(casts[1].Result.Recharged);
         Assert.Equal(30, casts[1].Result.Wait);
 
-        // 7.6 Mana: the first place costs 11 with its Trigger and Payload, so it is skipped whole and the draw goes on.
+        // 6.6 Mana: the first place costs 12 with its Trigger and Payload, so it is skipped whole and the draw goes on.
         Assert.Equal(["spark-bolt 3"], casts[2].Fired);
-        Assert.Equal(156, casts[2].ManaAfter);
+        Assert.Equal(96, casts[2].ManaAfter);
         Assert.True(casts[2].Result.Recharged);
     }
 
@@ -160,14 +160,25 @@ public class DrawRuleTests
     }
 
     [Fact]
-    public void Every_copy_carries_the_one_payload_its_trigger_holds()
+    public void Double_spell_doubles_the_payload_too_and_every_copy_carries_all_of_it()
     {
         var wand = Wand(Stats, "spark-bolt+double-spell+trigger/bouncing-burst");
 
         var cast = wand.Cast();
 
-        Assert.Equal(Enumerable.Repeat("spark-bolt 3 [bouncing-burst 3]", 2), cast.Projectiles.Select(Describe));
+        Assert.Equal(Enumerable.Repeat("spark-bolt 3 [bouncing-burst 3, bouncing-burst 3]", 2), cast.Projectiles.Select(Describe));
         Assert.Same(cast.Projectiles[0].Payload, cast.Projectiles[1].Payload);
+    }
+
+    [Fact]
+    public void Every_modifier_of_its_place_reaches_the_payload_before_or_after_the_trigger()
+    {
+        var wand = Wand(Stats with { Sockets = 3 }, "spark-bolt+damage-plus+trigger/bouncing-burst+damage-plus");
+
+        var cast = wand.Cast();
+
+        Assert.Equal(["spark-bolt 23 [bouncing-burst 23]"], cast.Projectiles.Select(Describe));
+        Assert.Equal(10 + 3 + 5 + 5, cast.CastDelay);
     }
 
     [Fact]
@@ -181,11 +192,11 @@ public class DrawRuleTests
     }
 
     [Fact]
-    public void A_payload_is_paid_at_its_own_cost_and_adds_its_recharge_time_but_not_its_cast_delay()
+    public void A_payload_is_paid_with_its_projectile_under_every_multiplier_and_adds_its_recharge_time_but_not_its_cast_delay()
     {
         var wand = Wand(Stats, "spark-bolt+trigger/bouncing-burst", "free-bolt+trigger/slow-bolt");
 
-        Assert.Equal(360 + 300, wand.Cost(0));
+        Assert.Equal((300 + 300) * 120 / 100, wand.Cost(0));
         var first = wand.Cast();
         Assert.Equal(10 + 3, first.CastDelay);
 

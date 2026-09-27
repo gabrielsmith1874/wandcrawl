@@ -30,7 +30,7 @@ public sealed class WandEditorView
         ("RECHARGE TIME", w => Seconds(w.Stats.RechargeTime), "THE WAIT ONCE THE LAST PROJECTILE IS CAST, WHILE EVERY SPELL RETURNS TO THE WAND."),
         ("SPREAD", w => Degrees(w.Stats.Spread), "HOW FAR EACH PROJECTILE MAY STRAY FROM THE AIM, EITHER WAY."),
         ("CAPACITY", w => Invariant($"{w.Places.Count(p => p is not null)} / {w.Stats.Capacity}"), "HOW MANY PROJECTILES THE WAND HOLDS, ONE IN EACH GEM SETTING."),
-        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. A MODIFIER CHANGES ONLY ITS OWN PROJECTILE."),
+        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. A MODIFIER CHANGES ONLY ITS OWN PROJECTILE AND ITS PAYLOADS."),
         ("SHUFFLE", w => w.Stats.Shuffle ? "YES" : "NO", "WHETHER THE WAND DRAWS ITS PROJECTILES IN A RANDOM ORDER INSTEAD OF LEFT TO RIGHT."),
     ];
 
@@ -165,7 +165,7 @@ public sealed class WandEditorView
             return kind switch
             {
                 SlotKind.Place => new("EMPTY SETTING", "PLACE", UiDraw.Faint, "HOLDS A PROJECTILE. THE WAND CASTS ITS PROJECTILES LEFT TO RIGHT, EACH WITH THE MODIFIERS BELOW IT.", []),
-                SlotKind.Socket => new("EMPTY SOCKET", "SOCKET", UiDraw.Faint, "HOLDS A MODIFIER, WHICH CHANGES ONLY THE PROJECTILE ABOVE IT.", []),
+                SlotKind.Socket => new("EMPTY SOCKET", "SOCKET", UiDraw.Faint, "HOLDS A MODIFIER, WHICH CHANGES ONLY THE PROJECTILE ABOVE IT AND ITS PAYLOADS.", []),
                 _ => new("EMPTY PAYLOAD", "PAYLOAD", UiDraw.Faint, "HOLDS A PROJECTILE THAT THE TRIGGER'S PROJECTILE RELEASES WHERE IT HITS.", []),
             };
         }
@@ -197,10 +197,16 @@ public sealed class WandEditorView
 
         if (kind == SlotKind.Payload)
         {
-            values.Add(("MANA", Mana(spell.Mana * Wand.ManaUnit)));
-            values.Add(("DAMAGE", Invariant($"{spell.Projectile.Damage}")));
-            values.Add(("SPREAD", Degrees(Math.Max(0, wand.Stats.Spread + spell.Spread))));
-            return new(spell.Name, "PAYLOAD", WandHud.KindColor(SpellKind.Projectile), spell.Description + " RELEASED WHERE THE TRIGGER'S PROJECTILE HITS. NO MODIFIER REACHES IT.", values);
+            var supported = wand.Supported(place, id);
+            values.Add(("MANA", Mana(wand.Multiplied(place, spell.Mana * Wand.ManaUnit))));
+            values.Add(("DAMAGE", Invariant($"{supported.Stats.Damage}")));
+            values.Add(("SPREAD", Degrees(Math.Max(0, supported.Spread))));
+            if (supported.Copies != 1)
+            {
+                values.Add(("PROJECTILES", Invariant($"{supported.Copies}")));
+            }
+
+            return new(spell.Name, "PAYLOAD", WandHud.KindColor(SpellKind.Projectile), spell.Description + " RELEASED WHERE THE TRIGGER'S PROJECTILE HITS, WITH EVERY MODIFIER OF THAT PROJECTILE.", values);
         }
 
         values.Add(("MANA", Invariant($"X{spell.ManaMultiplier}%")));

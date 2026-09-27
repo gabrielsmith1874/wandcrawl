@@ -31,7 +31,7 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// within <see cref="Dummy.Radius"/> of, or the first enemy past its spawn Telegraph it comes within
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
 /// sets it Burning); one carrying a Payload releases it where it hits, around the way it
-/// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
+/// was flying, and a Payload released on a body passes through that body until it is clear of it; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
@@ -53,7 +53,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     public const int EnemyKnock = Position.SubCells * 2;
 
     private readonly List<Entity> _gone = [];
-    private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
+    private readonly List<(Position At, int Angle, CastProjectile Projectile, Entity? Body)> _released = [];
     // Projectiles cast since the last tick and the orb each leaves from; empty between ticks.
     private readonly List<(Entity Entity, Position Orb)> _leaving = [];
     private readonly List<(Entity Entity, Position At)> _dummies = [];
@@ -72,12 +72,15 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
 
-    /// <summary>Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>.</summary>
-    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile)
+    /// <summary>
+    /// Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>,
+    /// passing through <paramref name="passing"/> until it is clear of it.
+    /// </summary>
+    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile, Entity? passing = null)
     {
         var (sin, cos) = IntMath.SinCos(angle);
         var speed = projectile.Stats.Speed;
-        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload);
+        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload, passing);
         return world.Create(at, p);
     }
 
@@ -142,9 +145,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             world.Destroy(entity);
         }
 
-        foreach (var (at, angle, projectile) in _released)
+        foreach (var (at, angle, projectile, body) in _released)
         {
-            Launch(world, at, angle, projectile);
+            Launch(world, at, angle, projectile, body);
         }
 
         _gone.Clear();
@@ -226,10 +229,10 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             at = next;
             foreach (var (entity, foot) in _dummies)
             {
-                if (Steering.Within(at, foot, Dummy.Radius))
+                if (Meets(ref p, entity, at, foot, Dummy.Radius))
                 {
                     world.Get<Dummy>(entity).Hit(p.Stats.Damage);
-                    Hit(ImpactKind.Dummy, p, at);
+                    Hit(ImpactKind.Dummy, p, at, entity);
                     return Flight.Gone;
                 }
             }
@@ -237,7 +240,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             foreach (var (entity, foot, reach, knock) in _enemies)
             {
                 ref var health = ref world.Get<Health>(entity);
-                if (!health.Dead && Steering.Within(at, foot, reach))
+                if (Meets(ref p, entity, at, foot, reach) && !health.Dead)
                 {
                     var (kx, ky) = Steering.Toward((long)p.Vx * 64, (long)p.Vy * 64, knock);
                     health.Hurt(p.Stats.Damage, 0, kx, ky);
@@ -246,7 +249,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
                         health.Burning = Math.Max(health.Burning, HealthSystem.EnemyBurnTicks);
                     }
 
-                    Hit(ImpactKind.Enemy, p, at);
+                    Hit(ImpactKind.Enemy, p, at, entity);
                     return Flight.Gone;
                 }
             }
@@ -256,6 +259,27 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     }
 
     private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;
+
+    /// <summary>
+    /// Whether a Projectile at <paramref name="at"/> meets <paramref name="body"/>, standing at <paramref name="foot"/>, within
+    /// <paramref name="reach"/> Cells: never the body it passes through, until it is out of reach and flying away from it.
+    /// </summary>
+    private static bool Meets(ref Projectile p, Entity body, Position at, Position foot, int reach)
+    {
+        var within = Steering.Within(at, foot, reach);
+        if (p.Passing != body)
+        {
+            return within;
+        }
+
+        // Flying away, not just out of reach: a body knocked on ahead of it is not met again at once.
+        if (!within && (((long)(foot.X - at.X) * p.Vx) + ((long)(foot.Y - at.Y) * p.Vy)) < 0)
+        {
+            p.Passing = null;
+        }
+
+        return false;
+    }
 
     /// <summary>Turns the velocity off the wall at (cx, cy): the side it crossed, or straight back off a corner.</summary>
     private void Bounce(ref Projectile p, Position at, int cx, int cy)
@@ -275,14 +299,14 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         p.Stats = p.Stats with { Bounces = p.Stats.Bounces - 1 };
     }
 
-    /// <summary>Records the hit and the Payload to release where it hit, around the way it was flying.</summary>
-    private void Hit(ImpactKind kind, in Projectile p, Position at)
+    /// <summary>Records the hit and the Payload to release where it hit, around the way it was flying, passing through <paramref name="body"/>.</summary>
+    private void Hit(ImpactKind kind, in Projectile p, Position at, Entity? body = null)
     {
         _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY, kind is ImpactKind.Enemy or ImpactKind.Dummy ? p.Stats.Damage : 0, p.Payload is { Count: > 0 }));
         var heading = IntMath.Angle(p.Vx, p.Vy);
         foreach (var released in p.Payload ?? [])
         {
-            _released.Add((at, heading + released.Offset, released));
+            _released.Add((at, heading + released.Offset, released, body));
         }
     }
 
