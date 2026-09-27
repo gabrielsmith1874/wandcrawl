@@ -20,8 +20,9 @@ public enum EnemyEvent : byte
 
 /// <summary>
 /// Runs every enemy in Entity order: counts down its spawn Telegraph, lets its brain think, walks it
-/// (slowed by its Footing, kept apart from the others), fires its Shots and rings of Shots and throws its
-/// Lobs; an enemy touching the Wizard hurts it and knocks it away. Adds it summons are asked of the
+/// (slowed by its Footing, kept apart from the others) unless it is rooted, fires its Shots and rings of
+/// Shots and throws its Lobs; one that bursts splashes its spores where it stands, hurting the Wizard
+/// within reach, and dies. An enemy touching the Wizard hurts it and knocks it away. Adds it summons are asked of the
 /// <see cref="EncounterSystem"/> through <see cref="Summons"/>. Draws from its own Rng stream.
 /// </summary>
 public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : ISystem
@@ -101,8 +102,22 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
                 }
 
                 var act = kind.Brain.Think(ref enemy, new EnemySense(at, target, kind, rng));
-                Move(ref enemy, ref at, act, kind.Radius, index);
+                if (kind.Brain.Rooted(enemy))
+                {
+                    enemy.Stuck = 0;
+                }
+                else
+                {
+                    Move(ref enemy, ref at, act, kind.Radius, index);
+                }
+
                 Act(enemy, at, act, target);
+                if (act.Burst)
+                {
+                    _lobbed.Add((at, new Lob(at.X, at.Y, 1, MaterialId.Gas, kind.Spores, 1)));
+                    healths[i].Points = 0;
+                    continue;
+                }
 
                 if (!hurt.Dead && !vanished && Steering.Within(at, target, kind.Radius + WizardSystem.Radius + 1))
                 {

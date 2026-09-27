@@ -29,7 +29,7 @@ public class RoomMapTests
         var kinds = Content.Base.RoomKinds;
 
         Assert.Equal(RoomMaps.All().Select(m => m.Name), kinds.Handles.Where(h => !kinds.IsExcluded(h)).Select(h => kinds[h].Id.Key));
-        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
+        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum, RoomKind.BlightGarden], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 3), FloorPlan.RoomCount, 20);
@@ -145,7 +145,7 @@ public class RoomMapTests
             var one = FloorPlan.Generate(seed, Content.Base, depth: 1);
             var two = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
             var three = FloorPlan.Generate(seed, NoBoss.On(3), depth: 3);
-            var six = FloorPlan.Generate(seed, Content.Base, depth: 6);
+            var six = FloorPlan.Generate(seed, NoBoss.On(6), depth: 6);
 
             Assert.True(Content.Base.RoomKinds[one.Rooms[one.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[two.Rooms[two.Start].Kind].Quiet);

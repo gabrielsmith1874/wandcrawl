@@ -37,6 +37,10 @@ public static class PlaceholderAtlas
             ["frost-wisp"] = new("", 12, 8, 9, 8, 4, 7),
             ["rime-hurler"] = new("", 12, 8, 9, 8, 4, 7),
             ["rime-lich"] = new("", 12, 8, 9, 8, 4, 7),
+            ["puffball"] = new("", 12, 8, 9, 8, 4, 7),
+            ["thornvine"] = new("", 12, 8, 9, 8, 4, 7),
+            ["husk"] = new("", 12, 8, 9, 8, 4, 7),
+            ["hollow-bloom"] = new("", 12, 8, 9, 8, 4, 7),
         };
         var cursor = (X: 0, Y: GeneratedTop, Row: 0);
         var sprites = new List<SpriteRect>();

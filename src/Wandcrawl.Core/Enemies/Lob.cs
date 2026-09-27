@@ -84,7 +84,8 @@ public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
 
                 at = new Position(lob.ToX, lob.ToY);
                 Splash(lob, at.CellX, at.CellY);
-                if (!health.Dead && !vanished && Steering.Within(at, target, Lob.Reach))
+                // Hurt(0) would still grant Grace, so a harmless Lob touches no one.
+                if (lob.Damage > 0 && !health.Dead && !vanished && Steering.Within(at, target, Lob.Reach))
                 {
                     var (kx, ky) = Steering.Toward((long)(target.X - at.X) * 64, (long)(target.Y - at.Y) * 64, EnemySystem.WizardKnock);
                     health.Hurt(lob.Damage, EnemySystem.WizardGrace, kx, ky);
