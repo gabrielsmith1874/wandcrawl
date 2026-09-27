@@ -184,10 +184,16 @@ _Avoid_: Crosshair
 One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
 
 **Room Kind**:
-One way of building a Room by code, such as a plain hall, a flooded room or an oil storeroom. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
+One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
+
+**Room Map**:
+A Room Kind drawn by hand as rows of glyphs, each glyph a square of Cells: its floors, pools, walls, props and Vents. The Room's walls, Doors and exit stairs are laid round it as for any Room.
+
+**Vent**:
+A spot in a Room that puts out a Material on a timer, such as a spring refilling a pool, a spark coil firing or a seep of marsh gas.
 
 **Mood**:
-The ambient light of a Room Kind, which the view turns to as it settles into a Room of that kind, such as the cold violet of the pillared crypt.
+The ambient light of a Room Kind, which the view turns to as it settles into a Room of that kind, such as the sea-green of the sunken bath.
 
 **Door**:
 An opening in a Room's wall where a Passage leads to another Room. It is open, closed (shut until the Wizard comes up to it) or locked (shut until its Room is cleared).
