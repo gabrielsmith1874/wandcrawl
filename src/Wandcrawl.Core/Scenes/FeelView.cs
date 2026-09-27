@@ -57,6 +57,7 @@ internal sealed class FeelView(WandView wand)
     private static readonly Rgba32 Arcane = Rgba32.FromRgb(0x9a7cff);
 
     private readonly ScreenShake _shake = new();
+    private readonly Lantern _lantern = new();
     // Each number rises from its first hit's tick and fades from its last.
     private readonly List<(int Damage, int X, int Y, long First, long Last)> _numbers = [];
     // Where a Blink left or brought back the Wizard, and when.
@@ -85,6 +86,7 @@ internal sealed class FeelView(WandView wand)
         _time++;
         _shake.Step();
         (_leanBefore, _kickBefore) = (_lean, _kick);
+        _lantern.Hold();
         if (!advanced)
         {
             return;
@@ -104,6 +106,7 @@ internal sealed class FeelView(WandView wand)
     public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
     {
         Step(tick, input, true);
+        _lantern.Follow(at);
         if (body.Blink == WizardSystem.VanishTicks)
         {
             _sparks.Add((at.CellX, at.CellY, _tick));
@@ -213,6 +216,9 @@ internal sealed class FeelView(WandView wand)
         wand.QueueWand(renderer, x, y, aim);
         Queue(renderer.Lights, x, y, flashes);
     }
+
+    /// <summary>Queues the Wizard's lantern by its feet drawn at <paramref name="drawn"/>, <paramref name="blend"/> of the way to the latest tick, where they stand at <paramref name="now"/>.</summary>
+    public void QueueLantern(LightList lights, Position drawn, Position now, int blend) => _lantern.Queue(lights, drawn, now, blend, _tick);
 
     /// <summary>Queues the violet flash where a Blink took the Wizard away or brought it back.</summary>
     public void QueueSparks(LightList lights, bool flashes)

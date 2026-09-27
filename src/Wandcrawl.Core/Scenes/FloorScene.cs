@@ -86,7 +86,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile>();
 
-    private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
@@ -752,6 +751,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
+        _renderer.Lights.Detail = Settings.Lighting;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
@@ -771,8 +771,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
-        _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
-        _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
+        _feel.QueueLantern(_renderer.Lights, wizard, now, blend);
         if (Settings.Flashes)
         {
             _effects.QueueLights(_renderer.Lights, blend);
@@ -780,7 +779,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer.Weather = Motes;
         _renderer.AmbientLight = MoodAt(wizard, hold);
-        _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
 

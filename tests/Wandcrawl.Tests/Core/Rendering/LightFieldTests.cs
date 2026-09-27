@@ -238,6 +238,84 @@ public class LightFieldTests
     }
 
     [Fact]
+    public void A_light_shown_only_shadowed_lights_nothing_past_the_strongest_few_and_as_a_shadowed_one_within_them()
+    {
+        using var layer = Grass((x, _) => x == 12);
+        void Crowd(LightList lights)
+        {
+            // Plain shadowed lights take none of its shadows; stronger ones like it take them all. All stand in bins it never touches.
+            for (var i = 0; i < LightList.MostShadowed; i++)
+            {
+                lights.AddShadowed(32, -24 + (i * 3), 6, Rgba32.Black, 4000);
+            }
+
+            for (var i = 0; i < LightList.MostShadowedOnly; i++)
+            {
+                lights.AddShadowedOnly(33, -24 + (i * 3), 6, Rgba32.Black, 4000, (33, -24 + (i * 3)));
+            }
+        }
+
+        var over = Render(layer, l =>
+        {
+            Crowd(l);
+            l.AddShadowedOnly(6, 0, 16, Warm, 256, (6, 0));
+        });
+
+        Assert.Equal(Render(layer, Crowd).Pixels.ToArray(), over.Pixels.ToArray());
+        Assert.Equal(Render(layer, l => l.AddShadowed(6, 0, 16, Warm)).Pixels.ToArray(), Render(layer, l => l.AddShadowedOnly(6, 0, 16, Warm, 256, (6, 0))).Pixels.ToArray());
+    }
+
+    [Fact]
+    public void A_light_shown_only_shadowed_lights_nothing_where_a_full_bin_has_no_room_for_it()
+    {
+        using var layer = Grass((x, _) => x == 12);
+        void Crowd(LightList lights)
+        {
+            // Stronger narrow lights fill every bin it touches.
+            for (var i = 0; i < LightList.BinCap(LightingDetail.High); i++)
+            {
+                lights.Add(6, 0, 18, Rgba32.Black, 4000);
+            }
+        }
+
+        var crowd = Render(layer, Crowd).Pixels.ToArray();
+        var only = Render(layer, l =>
+        {
+            Crowd(l);
+            l.AddShadowedOnly(6, 0, 16, Warm, 256, (6, 0));
+        });
+        var shadowed = Render(layer, l =>
+        {
+            Crowd(l);
+            l.AddShadowed(6, 0, 16, Warm);
+        });
+
+        Assert.Equal(crowd, only.Pixels.ToArray());
+        Assert.NotEqual(crowd, shadowed.Pixels.ToArray());
+    }
+
+    [Fact]
+    public void A_light_shown_only_shadowed_leaves_the_exposure_of_the_rest_of_a_crowded_frame_alone()
+    {
+        using var layer = Grass((_, _) => false);
+        void Bursts(LightList lights)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                lights.AddShadowed(-30 + (i * 4), -20, 30, Warm, 300);
+            }
+        }
+
+        var waver = Render(layer, l =>
+        {
+            Bursts(l);
+            l.AddShadowedOnly(30, 20, 12, Warm, 400, (30, 20));
+        });
+
+        Assert.Equal(Render(layer, Bursts)[15, 15], waver[15, 15]);
+    }
+
+    [Fact]
     public void A_shadowed_light_draws_the_same_whatever_it_ranked_in_earlier_frames()
     {
         using var layer = Grass((x, y) => x == 12 && Math.Abs(y) <= 4);
