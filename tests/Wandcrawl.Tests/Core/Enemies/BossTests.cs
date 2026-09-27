@@ -261,7 +261,8 @@ public class BossTests
     [Fact]
     public void Wand_casts_slay_the_brood_mother_its_brood_dies_with_it_and_the_room_opens()
     {
-        using var host = new SimulationHost(new FloorScene(2, Content.Base, deck: BaseSpells.StartingDeck));
+        // Two Spark Bolts: the fall's tick count holds exactly two kill Hitstops, the Boss's and its brood's.
+        using var host = new SimulationHost(new FloorScene(2, Content.Base, deck: [BaseSpells.SparkBolt, BaseSpells.SparkBolt]));
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
         IntoBossRoom(host, scene);

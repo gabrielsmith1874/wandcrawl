@@ -212,7 +212,7 @@ _Avoid_: Crosshair
 One enclosed space of a Floor, built from Cells, where a fight takes place. Doors join it to other Rooms.
 
 **Room Kind**:
-One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. A quiet Room Kind holds no hazard, so a Floor may start and end in it.
+One way of building a Room by code, such as the sunken bath, the colonnade or the Brood Nest. A quiet Room Kind holds no hazard, so a Floor may start and end in it. No two Rooms of a Floor are of one Room Kind.
 
 **Room Map**:
 A Room Kind drawn by hand as rows of glyphs, each glyph a square of Cells: its floors, pools, walls, props and Vents. The Room's walls, Doors and exit stairs are laid round it as for any Room.
