@@ -1,6 +1,6 @@
 # The Trigger is a Modifier whose Payload its whole group carries
 
-Status: accepted
+Status: superseded by [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md)
 
 Amends [ADR 0008](0008-content-is-typed-data-in-open-registries-and-mods-register-namespaced-content.md) and [ADR 0009](0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md). Adds no package and changes no layering.
 
