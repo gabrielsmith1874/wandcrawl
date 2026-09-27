@@ -5,6 +5,7 @@ using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Ui;
 using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Floors;
@@ -98,6 +99,36 @@ public class FloorSceneTests
         Assert.Equal(next.Start, next.RoomAt(at.CellX, at.CellY));
         Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
         Assert.Equal(FloorScene.WizardHealth, scene.Health.Points);
+    }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    public void Fighting_down_to_the_foot_of_the_last_floors_stairs_wins_the_run_and_a_press_asks_for_the_next(ulong seed)
+    {
+        using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: TestDecks.Fighting));
+        var scene = (FloorScene)host.Scene;
+        var pilot = new FloorPilot();
+
+        while (!scene.Over)
+        {
+            Assert.True(host.Tick < 50_000, $"The run stuck on Floor {scene.Floor.Depth} at {scene.WizardPosition}.");
+            host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
+        }
+
+        Assert.True(scene.Won, $"The Wizard died in Room {scene.Floor.Current} of Floor {scene.Floor.Depth}.");
+        Assert.Equal((Content.Base.LastFloor, 0), (scene.Floor.Depth, scene.Cleared));
+
+        var at = scene.WizardPosition;
+        var press = new TickInput(0, 0, 0, 0, InputActions.Confirm);
+        for (var i = 0; i < FloorScene.GameOverTicks; i++)
+        {
+            host.Step(press);
+        }
+
+        Assert.True(scene.RestartRequested);
+        Assert.Equal((Content.Base.LastFloor, at), (scene.Floor.Depth, scene.WizardPosition));
     }
 
     [Fact]

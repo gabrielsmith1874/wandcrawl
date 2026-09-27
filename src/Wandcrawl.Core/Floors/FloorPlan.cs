@@ -43,7 +43,7 @@ public readonly record struct DoorPlan(int Room, int Passage, Side Side, Box Ope
 public readonly record struct PassagePlan(int From, int To, int FromDoor, int ToDoor, Box Floor, bool Across);
 
 /// <summary>
-/// The layout of one Floor, a pure function of its Rng and the Room kinds of a <see cref="Content"/>:
+/// The layout of one Floor, a pure function of its Rng and the Room kinds of its Floor in a <see cref="Content"/>:
 /// Rooms grown one by one into free neighboring bays of a grid from a random start bay (so every Room
 /// is reachable from the start), a few extra links between neighbors to make loops, and each link a
 /// straight Passage between two Doors. A Room of a kind with a size of its own, such as a Room Map, is
@@ -132,7 +132,7 @@ public sealed class FloorPlan
         var links = plan.Grow(rng);
         plan.Start = 0;
         plan.Exit = plan.Farthest(links);
-        plan.PickKinds(rng, content);
+        plan.PickKinds(rng, content, depth);
         plan.FitKinds(content);
         if (content.BossOf(depth) is { } boss && content.Enemies[boss].Arena is { } arena)
         {
@@ -311,13 +311,13 @@ public sealed class FloorPlan
         return plan with { Bounds = bounds, Inside = inside };
     }
 
-    private void PickKinds(Rng rng, Content content)
+    private void PickKinds(Rng rng, Content content, int depth)
     {
-        var all = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h)).ToArray();
+        var all = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h) && content.RoomKinds[h].Floor == depth).ToArray();
         var quiet = all.Where(h => content.RoomKinds[h].Quiet).ToArray();
         if (all.Length == 0 || quiet.Length == 0)
         {
-            throw new InvalidOperationException("A Floor needs at least one Room kind, and one of them quiet.");
+            throw new InvalidOperationException($"Floor {depth} needs at least one Room kind, and one of them quiet.");
         }
 
         for (var i = 0; i < _rooms.Count; i++)
