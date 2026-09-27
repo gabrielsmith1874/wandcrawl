@@ -18,7 +18,10 @@ public interface IPlayScene : IScene
     /// <summary>The camera of the last frame drawn; its sub-Cell offset is how far the shell shifts the upscaled world.</summary>
     Camera View { get; }
 
-    /// <summary>Where on the last frame drawn the Wizard's Projectiles leave from, in framebuffer Cells: what the shell measures the mouse's Aim from. Presentation only.</summary>
+    /// <summary>
+    /// Where on the last frame drawn the Wizard's Wand floats round, at its chest, in framebuffer Cells: what the shell measures the mouse's Aim from.
+    /// The Wand's orb, where Projectiles leave from, lies on the line from it to the pointer. Presentation only.
+    /// </summary>
     (int X, int Y) AimOrigin => (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
     /// <summary>Whether a screen that takes the pointer is open, the Wand Editing Screen or the Travel Map, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>

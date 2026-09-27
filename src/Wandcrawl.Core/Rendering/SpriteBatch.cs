@@ -21,7 +21,7 @@ public enum SpriteLayer : byte
 /// Standing Sprite gets a dithered ground shadow. The
 /// Wizard's marker ring is drawn over every other Sprite, and wherever another Sprite covers the
 /// Wizard, its outline shows through in the ring's gold over a dithered ghost of it, so the Wizard
-/// can always be picked out of a crowd.
+/// can always be picked out of a crowd; neither covers a Sprite held with the Wizard, such as its Wand.
 /// </summary>
 public sealed class SpriteBatch
 {
@@ -35,7 +35,7 @@ public sealed class SpriteBatch
     public const byte Cover = Covered | Outline;
 
     /// <summary>
-    /// Also marked where the Wizard, its shadow, ring or silhouette shows: the shell keeps these still
+    /// Also marked where the Wizard, its shadow, ring or silhouette, or a Sprite held with it, shows: the shell keeps these still
     /// on screen while it shifts the world by the camera's sub-Cell offset, since the camera follows the Wizard.
     /// </summary>
     public const byte Still = 4;
@@ -45,6 +45,9 @@ public sealed class SpriteBatch
 
     /// <summary>Marked where a Sprite lying on the ground shines like water, as a puddle does.</summary>
     public const byte Wet = 16;
+
+    /// <summary>Marked where a Sprite held with the Wizard shows, such as its floating Wand, which the Wizard's ring and silhouette leave alone.</summary>
+    public const byte Held = 32;
 
     /// <summary>The ring's gold, for the Wizard's outline where something covers it.</summary>
     public static readonly Rgba32 WizardGold = Rgba32.FromRgb(0xf0c860);
@@ -97,7 +100,7 @@ public sealed class SpriteBatch
 
         // Back to front by Y, then in the order added; the order makes every key unique, so the sort has one result. Ground Sprites sort before any Y.
         _keys[_count] = ((long)(layer == SpriteLayer.Ground ? int.MinValue : y) << 32) | (uint)_count;
-        _queued[_count++] = new Queued(sprite, x, y - lift, flipX, false, scaleX, scaleY, layer, lift, wet);
+        _queued[_count++] = new Queued(sprite, x, y - lift, flipX, 0, scaleX, scaleY, layer, lift, wet);
     }
 
     /// <summary>
@@ -107,8 +110,18 @@ public sealed class SpriteBatch
     public void AddWizard(int sprite, int x, int y, bool flipX, int marker, int markerY)
     {
         Add(sprite, x, y, flipX);
-        _queued[_count - 1] = _queued[_count - 1] with { Wizard = true };
+        _queued[_count - 1] = _queued[_count - 1] with { Marks = Still };
         _wizard = (sprite, x, y, flipX, marker, markerY);
+    }
+
+    /// <summary>
+    /// Queues a Sprite that moves with the Wizard, such as its floating Wand: standing, sorted by row <paramref name="y"/>,
+    /// drawn <paramref name="lift"/> Cells above it with its shadow on that row, and marked <see cref="Still"/> and <see cref="Held"/>.
+    /// </summary>
+    public void AddWithWizard(int sprite, int x, int y, int lift)
+    {
+        Add(sprite, x, y, SpriteLayer.Standing, lift: lift);
+        _queued[_count - 1] = _queued[_count - 1] with { Marks = Still | Held };
     }
 
     public void Clear()
@@ -143,7 +156,9 @@ public sealed class SpriteBatch
             var left = q.FlipX ? sx - (wide - 1 - pivotX) : sx - pivotX;
             var foot = q.Layer == SpriteLayer.Ground ? (short)-1 : (short)Math.Clamp(sy + q.Lift, short.MinValue, short.MaxValue);
             var ground = q.Layer == SpriteLayer.Standing ? (byte)0 : q.Wet ? Wet : Matte;
-            _placed[i] = new Placed(r.X, r.Y, r.Width, r.Height, wide, high, left, sy - pivotY, sx, sy, Math.Max(1, r.Width * 2 / 5), q.FlipX, q.Wizard ? Still : (byte)0, ground, foot);
+            // A held Sprite floats over its shadow; any other lifted one keeps its shadow under it.
+            var shadowY = (q.Marks & Held) != 0 ? sy + q.Lift : sy;
+            _placed[i] = new Placed(r.X, r.Y, r.Width, r.Height, wide, high, left, sy - pivotY, sx, shadowY, Math.Max(1, r.Width * 2 / 5), q.FlipX, q.Marks, ground, foot);
         }
 
         var bands = (height + bandRows - 1) / bandRows;
@@ -310,6 +325,7 @@ public sealed class SpriteBatch
                 ref var at = ref to[x + column];
                 switch (paint)
                 {
+                    case Paint.Ring or Paint.Silhouette when !mark.IsEmpty && (mark[x + column] & Held) != 0:
                     case Paint.Ring when Opaque(atlas, behind, x + column, y + row):
                     case Paint.Silhouette when at == pixel || pixel.A != 255:
                     case Paint.Silhouette when !outline && ((x + column + y + row) & 1) != 0:
@@ -391,10 +407,10 @@ public sealed class SpriteBatch
         }
     }
 
-    // Y is where it is drawn, Lift above the row it sorts by.
-    private readonly record struct Queued(int Sprite, int X, int Y, bool FlipX, bool Wizard, int ScaleX = FullScale, int ScaleY = FullScale, SpriteLayer Layer = SpriteLayer.Standing, int Lift = 0, bool Wet = false);
+    // Y is where it is drawn, Lift above the row it sorts by; Marks the extra marks of its pixels (Still, Held).
+    private readonly record struct Queued(int Sprite, int X, int Y, bool FlipX, byte Marks, int ScaleX = FullScale, int ScaleY = FullScale, SpriteLayer Layer = SpriteLayer.Standing, int Lift = 0, bool Wet = false);
 
     // A queued Sprite placed on the frame: its atlas rectangle, the size it is drawn at, its top-left pixel, its shadow's center and half width;
-    // Ground, for a Scenery or Ground Sprite, unshadowed and lit as the ground, what it marks (Matte or Wet), else 0; Foot the frame row it sorts by, -1 for a Ground Sprite.
+    // Still, the extra marks of its pixels (Still, Held); Ground, for a Scenery or Ground Sprite, unshadowed and lit as the ground, what it marks (Matte or Wet), else 0; Foot the frame row it sorts by, -1 for a Ground Sprite.
     private readonly record struct Placed(int AtlasX, int AtlasY, int Width, int Height, int DrawWidth, int DrawHeight, int Left, int Top, int ShadowX, int ShadowY, int HalfWidth, bool FlipX, byte Still, byte Ground, short Foot);
 }

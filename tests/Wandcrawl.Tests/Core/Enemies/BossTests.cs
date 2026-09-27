@@ -277,8 +277,8 @@ public class BossTests
             Assert.True(host.Tick < 20_000, "The Brood Mother outlived the Wand.");
             KeepAlive(scene);
             var at = scene.World.Get<Position>(boss);
-            var focus = WandSystem.Focus(scene.WizardPosition, at.X < scene.WizardPosition.X);
-            host.Step(new TickInput(0, 0, 0, 0, InputActions.Cast, (short)IntMath.Angle(at.X - focus.X, at.Y - focus.Y)));
+            var feet = scene.WizardPosition;
+            host.Step(new TickInput(0, 0, 0, 0, InputActions.Cast, (short)IntMath.Angle(at.X - feet.X, at.Y - feet.Y)));
             seenAdds |= Bodies(scene.World).Any(b => b.Enemy.Kind != Mother);
             scene.Cues.TakeInto(heard);
         }

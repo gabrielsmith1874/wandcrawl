@@ -10,10 +10,10 @@ using Wandcrawl.Core.Wands;
 namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
-/// How the Wand's work looks: every Projectile at its height over its ground point, facing the way it
+/// How the Wand and its work look: the Wand floating by the Wizard with its orb alight, every Projectile at its height over its ground point, facing the way it
 /// flies and lit by its own glow, the Training Dummies flashing as they are hit with the damage rising
 /// over them, and the Reticle; and the VFX of each Spell, by its <see cref="SpellEffect"/>: a flash at
-/// the held focus on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
+/// the Wand's orb on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
 /// Modifier made stronger) and the sparks and flash, or the blast of a Spell that explodes, where one hits. Presentation only.
 /// </summary>
 internal sealed class WandView
@@ -22,6 +22,7 @@ internal sealed class WandView
     public const int ReticleReach = 56;
 
     private const int GlowRadius = 18;
+    private const int OrbRadius = 16;
     private const int Sub = Position.SubCells;
     private const int Air = Projectile.Height * Sub;
 
@@ -29,6 +30,7 @@ internal sealed class WandView
     private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
     private static readonly Rgba32 DamageInk = Rgba32.FromRgb(0xffe07a);
     private static readonly Rgba32 BigDamageInk = Rgba32.FromRgb(0xffb24a);
+    private static readonly Rgba32 OrbLight = LightColors.Dimmed(LightColors.Fire, 140);
 
     private readonly Registry<SpellId, SpellDef> _spells;
     private readonly Effects _effects;
@@ -36,6 +38,7 @@ internal sealed class WandView
     private readonly int _dummy;
     private readonly int _dummyHit;
     private readonly int _reticle;
+    private readonly int[] _wand;
 
     public WandView(SpriteAtlas atlas, Registry<SpellId, SpellDef> spells, Effects effects)
     {
@@ -47,17 +50,18 @@ internal sealed class WandView
         _dummy = atlas.IndexOf(SpriteNames.Dummy);
         _dummyHit = atlas.IndexOf(SpriteNames.DummyHit);
         _reticle = atlas.IndexOf(SpriteNames.Reticle);
+        _wand = [.. Enumerable.Range(0, SpriteNames.WandDirections).Select(d => atlas.IndexOf(SpriteNames.Wand(d)))];
     }
 
     /// <summary>
-    /// Emits the VFX of the tick just stepped: the flash of <paramref name="cast"/> at <paramref name="focus"/>
+    /// Emits the VFX of the tick just stepped: the flash of <paramref name="cast"/> at the Wand's orb over <paramref name="orb"/>
     /// along <paramref name="aim"/>, the trail of every Projectile in <paramref name="world"/> and each of <paramref name="impacts"/>.
     /// </summary>
-    public void Record(World world, IReadOnlyList<Impact> impacts, CastResult? cast, Position focus, int aim, long tick, bool flashes = true)
+    public void Record(World world, IReadOnlyList<Impact> impacts, CastResult? cast, Position orb, int aim, long tick, bool flashes = true)
     {
         if (cast is not null)
         {
-            Cast(cast, focus, aim, flashes);
+            Cast(cast, orb, aim, flashes);
         }
 
         foreach (ref var chunk in world.Query(Flying))
@@ -104,6 +108,14 @@ internal sealed class WandView
         }
     }
 
+    /// <summary>Queues the Wand held with the Wizard, its orb at <see cref="Projectile.Height"/> over world Cell (<paramref name="x"/>, <paramref name="y"/>) and pointing along <paramref name="aim"/>, and the orb's light.</summary>
+    public void QueueWand(WorldRenderer renderer, int x, int y, int aim)
+    {
+        var (dx, dy) = IntMath.Around(0, 0, Sub, aim);
+        renderer.Sprites.AddWithWizard(_wand[SpriteNames.Direction(dx, dy)], x, y, Projectile.Height);
+        renderer.Lights.Add(x, y - Projectile.Height, OrbRadius, OrbLight);
+    }
+
     /// <summary>Draws the damage each Training Dummy shows, rising over it.</summary>
     public static void DrawDamage(Framebuffer target, Camera camera, World world)
     {
@@ -145,8 +157,8 @@ internal sealed class WandView
         renderer.Lights.Add(x, y - Projectile.Height, GlowRadius, Glow(p.Spell, p.Stats.Trail), 190);
     }
 
-    /// <summary>The flare of <paramref name="cast"/> at the held focus <paramref name="focus"/>, in the first Projectile's colors, with <paramref name="flashes"/>, and sparks along <paramref name="aim"/> for each Projectile.</summary>
-    internal void Cast(CastResult cast, Position focus, int aim, bool flashes = true)
+    /// <summary>The flare of <paramref name="cast"/> at the Wand's orb over <paramref name="orb"/>, in the first Projectile's colors, with <paramref name="flashes"/>, and sparks along <paramref name="aim"/> for each Projectile.</summary>
+    internal void Cast(CastResult cast, Position orb, int aim, bool flashes = true)
     {
         var count = cast.Projectiles.Count;
         if (count == 0)
@@ -156,13 +168,13 @@ internal sealed class WandView
 
         if (flashes)
         {
-            _effects.Burst(_spells[cast.Projectiles[0].Spell].Effect.Look, focus.X, focus.Y, Air, 3 + count, 7, BurstParts.Core);
+            _effects.Burst(_spells[cast.Projectiles[0].Spell].Effect.Look, orb.X, orb.Y, Air, 3 + count, 7, BurstParts.Core);
         }
 
         for (var i = 0; i < count; i++)
         {
             var effect = _spells[cast.Projectiles[i].Spell].Effect;
-            _effects.Spray(MoteKind.Spark, effect.Look, focus.X, focus.Y, Air, 3, 360, aim + cast.Projectiles[i].Offset, 340, 8, lift: 40);
+            _effects.Spray(MoteKind.Spark, effect.Look, orb.X, orb.Y, Air, 3, 360, aim + cast.Projectiles[i].Offset, 340, 8, lift: 40);
         }
     }
 

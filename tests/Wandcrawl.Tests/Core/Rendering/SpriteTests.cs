@@ -236,6 +236,33 @@ public class SpriteTests
     }
 
     [Fact]
+    public void A_sprite_held_with_the_wizard_floats_over_its_shadow_stays_still_and_neither_ring_nor_silhouette_covers_it()
+    {
+        // A 5x5 Wizard, a 3x3 Wand pivoted on its middle and a 9x1 ring.
+        var green = new Rgba32(0, 200, 0);
+        var pixels = new Framebuffer(17, 5);
+        pixels.FillRect(0, 0, 5, 5, Red);
+        pixels.FillRect(5, 0, 3, 3, green);
+        pixels.FillRect(8, 0, 9, 1, Blue);
+        var atlas = new SpriteAtlas(pixels, [new("wizard", 0, 0, 5, 5, 2, 4), new("wand", 5, 0, 3, 3, 1, 1), new("ring", 8, 0, 9, 1, 4, 0)]);
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+        frame.Clear(Rgba32.White);
+        var drawn = new byte[frame.Pixels.Length];
+
+        // The Wizard covers (8..12, 6..10) and its ring row 8 from 6 to 14; the Wand sorts at row 12, in front, and floats 4 above, over (12..14, 7..9).
+        batch.AddWizard(0, 10, 10, false, 2, 8);
+        batch.AddWithWizard(1, 13, 12, lift: 4);
+        batch.Draw(frame, atlas, default, drawn);
+
+        Assert.All(new[] { (12, 7), (12, 8), (13, 8), (14, 8), (14, 9) }, p => Assert.Equal(green, frame[p.Item1, p.Item2]));
+        Assert.Equal(Blue, frame[6, 8]);
+        Assert.Equal(SpriteBatch.Still | SpriteBatch.Held, drawn[(8 * 20) + 13] & (SpriteBatch.Still | SpriteBatch.Held));
+        Assert.NotEqual(Rgba32.White, frame[13, 12]);
+        Assert.Equal(Rgba32.White, frame[13, 10]);
+    }
+
+    [Fact]
     public void An_uncovered_wizard_draws_as_it_is_with_its_ring_around_its_feet()
     {
         var pixels = new Framebuffer(14, 5);

@@ -4,7 +4,7 @@ namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
 /// The Wizard's look, the Emberwright: a tall bent hat with a gold band, a white beard under the brim, a deep indigo
-/// robe and a staff crowned with a burning orb, held on the right.
+/// robe with a gold trim, the hands empty: the Wand floats by itself (<see cref="WandScripts"/>).
 /// </summary>
 internal static class EmberwrightScript
 {
@@ -15,26 +15,25 @@ internal static class EmberwrightScript
     public static Canvas Pose(WizardFacing facing, Gait gait)
     {
         var c = new Canvas(Width, WizardScript.Height);
-        var (bob, stride, tip, glow) = (gait.Bob, gait.Stride, gait.Sway, gait.Glow);
+        var (bob, stride, tip) = (gait.Bob, gait.Stride, gait.Sway);
         switch (facing)
         {
             case WizardFacing.Down:
-                Front(c, bob, stride, tip, glow, back: false);
+                Front(c, bob, stride, tip, back: false);
                 break;
             case WizardFacing.Up:
-                Front(c, bob, stride, tip, glow, back: true);
+                Front(c, bob, stride, tip, back: true);
                 break;
             default:
-                Side(c, bob, stride, tip, glow, gait.Walking);
+                Side(c, bob, stride, tip, gait.Walking);
                 break;
         }
 
         return c;
     }
 
-    private static void Front(Canvas c, int bob, int stride, int tip, double glow, bool back)
+    private static void Front(Canvas c, int bob, int stride, int tip, bool back)
     {
-        Staff(c, 13, bob, stride);
         Feet(c, stride, side: false);
         c.Cone(Center + (stride * 0.3), 11 + bob, 20, 3.2, 5.4, Palette.Robe, ambient: 0.16);
         c.Ball(Center, 12.6 + bob, 4.2, 2.1, Palette.Robe, ambient: 0.2);
@@ -47,10 +46,11 @@ internal static class EmberwrightScript
             }
         }
 
-        // The far arm hangs in its sleeve; the near arm reaches out to the staff.
+        // Both arms hang in their sleeves, the hands just showing.
         c.Ball(4.4, 15.2 + bob, 1.7, 2.6, Palette.Robe, ambient: 0.14);
         c.Put(4, 17 + bob, Palette.Skin, 0.4);
-        c.Ball(11.6, 14.4 + bob, 1.8, 2.0, Palette.Robe, ambient: 0.2);
+        c.Ball(12.6, 15.2 + bob, 1.7, 2.6, Palette.Robe, ambient: 0.2);
+        c.Put(12, 17 + bob, Palette.Skin, 0.6);
 
         Sash(c, 5, 11, bob);
 
@@ -68,14 +68,11 @@ internal static class EmberwrightScript
             c.Put(9, 13 + bob, Palette.Gold, 0.5);
         }
 
-        c.Ball(13.2, 15.3 + bob, 1.2, 1.2, Palette.Skin, ambient: 0.3);
         Hat(c, Center, 0, bob, tip, lean: -1.6);
-        StaffHead(c, 13.5, 8.5 + bob, glow);
     }
 
-    private static void Side(Canvas c, int bob, int stride, int tip, double glow, bool walking)
+    private static void Side(Canvas c, int bob, int stride, int tip, bool walking)
     {
-        Staff(c, 13, bob, stride);
         Feet(c, stride, side: true, walking);
         c.Cone(Center - 0.5, 11 + bob, 20, 2.6, 4.6, Palette.Robe, ambient: 0.16);
         c.Ball(Center - 0.5, 12.8 + bob, 3.2, 2.2, Palette.Robe, ambient: 0.2);
@@ -84,13 +81,12 @@ internal static class EmberwrightScript
         c.Set(10, 10 + bob, Palette.Outline);
         Beard(c, Center + 1.6, bob, side: true);
 
-        // The arm reaches forward along the body to the staff.
-        c.Ball(10.8, 14.6 + bob, 2.4, 1.6, Palette.Robe, ambient: 0.22);
+        // The arm hangs along the body, the hand at the hip.
+        c.Ball(9.6, 15.0 + bob, 1.6, 2.4, Palette.Robe, ambient: 0.22);
+        c.Put(10, 17 + bob, Palette.Skin, 0.6);
         Sash(c, 5, 10, bob);
 
-        c.Ball(13.2, 15.3 + bob, 1.2, 1.2, Palette.Skin, ambient: 0.3);
         Hat(c, Center + 0.6, -0.4, bob, tip, lean: -3.2);
-        StaffHead(c, 13.5, 8.5 + bob, glow);
     }
 
     // A dark sash at the waist and a gold trim along the hem.
@@ -103,7 +99,7 @@ internal static class EmberwrightScript
                 c.Put(x, 16 + bob, Palette.Robe, 0.08);
             }
 
-            if (c.Filled(x, 20) && x != 13)
+            if (c.Filled(x, 20))
             {
                 c.Put(x, 20, Palette.Gold, x < PivotX ? 0.42 : 0.26);
             }
@@ -164,24 +160,6 @@ internal static class EmberwrightScript
         }
 
         c.Put((int)(cx + 1), 4 + bob, Palette.Gold, 0.9);
-    }
-
-    private static void Staff(Canvas c, int x, int bob, int stride)
-    {
-        var top = 9 + bob;
-        for (var y = top; y <= 21; y++)
-        {
-            var sx = x + (y > 17 ? stride : 0);
-            c.Put(sx, y, Palette.Wood, 0.75 - (0.4 * (y - top) / (21.0 - top)));
-        }
-    }
-
-    private static void StaffHead(Canvas c, double x, double y, double glow)
-    {
-        c.Put((int)x - 1, (int)y - 1, Palette.Wood, 0.6);
-        c.Put((int)x + 1, (int)y - 1, Palette.Wood, 0.4);
-        WizardScript.Glow(c, x, y + 0.2, 1.5, Palette.Fire, glow);
-        c.Set((int)x - 1, (int)y, Palette.Fire[Palette.Fire.Count - 1]);
     }
 
     private static void Feet(Canvas c, int stride, bool side, bool walking = false)

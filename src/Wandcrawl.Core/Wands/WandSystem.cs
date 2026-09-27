@@ -1,4 +1,5 @@
 using Arch.Core;
+using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
@@ -8,22 +9,25 @@ namespace Wandcrawl.Core.Wands;
 
 /// <summary>
 /// The Wizard's Wand, stepped every tick by the held cast input. While the cast input is held the
-/// Wizard faces the way it aims; each cast launches its main group from the Wizard's held focus
-/// along the Aim, each Projectile turned by its Spread.
+/// Wizard faces the way it aims; each cast launches its main group from the orb of the Wand, which
+/// floats <see cref="Reach"/> Cells from the Wizard along the Aim, each Projectile turned by its Spread.
 /// </summary>
-public sealed class WandSystem(Entity wizard, Wand wand) : ISystem
+public sealed class WandSystem(Entity wizard, Wand wand, ProjectileSystem projectiles) : ISystem
 {
-    /// <summary>The held focus lies this many Cells to the side the Wizard faces, <see cref="Projectile.Height"/> above its feet.</summary>
-    public const int FocusSide = 5;
+    /// <summary>How far the Wand's orb floats from the Wizard along the Aim, in Cells, <see cref="Projectile.Height"/> above the ground.</summary>
+    public const int Reach = 15;
 
     public Wand Wand { get; } = wand;
 
     /// <summary>The cast of the last tick, or null.</summary>
     public CastResult? LastCast { get; private set; }
 
-    /// <summary>The ground point under the held focus of a Wizard standing at <paramref name="feet"/>.</summary>
-    public static Position Focus(Position feet, bool facingLeft) =>
-        feet with { X = feet.X + ((facingLeft ? -FocusSide : FocusSide) * Position.SubCells) };
+    /// <summary>The ground point under the Wand's orb of a Wizard standing at <paramref name="feet"/> and aiming at <paramref name="aim"/>.</summary>
+    public static Position Orb(Position feet, int aim)
+    {
+        var (x, y) = IntMath.Around(0, 0, Reach * Position.SubCells, aim);
+        return new Position(feet.X + x, feet.Y + y);
+    }
 
     public void Update(Run run)
     {
@@ -44,10 +48,11 @@ public sealed class WandSystem(Entity wizard, Wand wand) : ISystem
             return;
         }
 
-        var from = Focus(run.World.Get<Position>(wizard), body.FacingLeft);
+        var feet = run.World.Get<Position>(wizard);
+        var orb = Orb(feet, aim);
         foreach (var projectile in LastCast.Projectiles)
         {
-            ProjectileSystem.Launch(run.World, from, aim + projectile.Offset, projectile);
+            projectiles.Cast(run.World, feet, orb, aim + projectile.Offset, projectile);
         }
     }
 }
