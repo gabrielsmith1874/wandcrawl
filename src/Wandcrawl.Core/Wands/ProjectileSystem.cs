@@ -409,7 +409,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>
     /// A Blast of <paramref name="stats"/> at <paramref name="at"/>: every living body within its radius but Entity
-    /// <paramref name="struck"/>, the body it went off on, is hurt and knocked outward, and, when it ignites, every Cell within it that is not a wall or water is set alight.
+    /// <paramref name="struck"/>, the body it went off on, is hurt and knocked outward, and, when it ignites, every Cell within it that is not a wall, a chasm or water is set alight.
     /// </summary>
     private void Explode(World world, SpellId spell, in ProjectileStats stats, Position at, Entity? struck = null)
     {
@@ -433,7 +433,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             for (var x = -radius; x <= radius; x++)
             {
                 var (cx, cy) = (at.CellX + x, at.CellY + y);
-                if ((x * x) + (y * y) <= radius * radius && !Walled(cx, cy) && layer.TryGetCell(cx, cy, out var cell)
+                if ((x * x) + (y * y) <= radius * radius && layer.TryGetCell(cx, cy, out var cell) && !FootingCatalog.Of(cell).Impassable
                     && cell.Material is not (MaterialId.Water or MaterialId.ChargedWater or MaterialId.Ice or MaterialId.Fire))
                 {
                     layer.Place(cx, cy, MaterialId.Fire);
@@ -486,7 +486,8 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         (p.Vx, p.Vy) = ((int)IntMath.Scale(p.Stats.Speed, sin), -(int)IntMath.Scale(p.Stats.Speed, cos));
     }
 
-    private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;
+    // A chasm is flown over, never walled.
+    private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).StopsFlight;
 
     /// <summary>Turns the velocity off the wall at (cx, cy): the side it crossed, or straight back off a corner.</summary>
     private void Bounce(ref Projectile p, Position at, int cx, int cy)
@@ -527,7 +528,8 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     private void Trail(ref Projectile p, int x, int y)
     {
-        if (!layer.TryGetCell(x, y, out var cell))
+        // Nothing is laid in a chasm flown over: it would fill it and let walkers in.
+        if (!layer.TryGetCell(x, y, out var cell) || FootingCatalog.Of(cell).Impassable)
         {
             return;
         }

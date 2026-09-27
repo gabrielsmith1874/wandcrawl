@@ -144,6 +144,21 @@ public class ProjectileHitTests
     }
 
     [Fact]
+    public void An_igniting_blast_sets_no_chasm_alight()
+    {
+        using var range = new Range(ProjectileTests.Chasm);
+        range.Dummy(26, 0);
+        range.Launch(Bolt(s => s with { Blast = 6, Ignites = true }));
+
+        range.Step(10);
+
+        Assert.True(Assert.Single(range.Impacts, i => i.Kind == ImpactKind.Blast).X >= 20);
+        var cells = range.Layer.Cells();
+        Assert.Contains(cells, c => c.Cell.Material == MaterialId.Fire);
+        Assert.All(cells.Where(c => ProjectileTests.Chasm(c.X, c.Y) is not null), c => Assert.Equal(MaterialId.Stone, c.Cell.Material));
+    }
+
+    [Fact]
     public void An_igniting_blast_leaves_water_and_ice_as_they_were()
     {
         using var range = new Range((x, y) => y > 1 ? Cell.Bare(MaterialId.Water, 50) : y < -1 ? Cell.Bare(MaterialId.Ice, 50) : null);
