@@ -10,7 +10,7 @@ namespace Wandcrawl.Core.Movement;
 /// Moves the Wizard's body by the Tick Input's move intent, slowed by Footing and stopped by impassable
 /// Cells. Its walk reaches full speed over a few ticks and stops over fewer, so it has weight but never
 /// lags the stick. The dodge input starts a Blink along the move input (the Aim when standing): the
-/// Wizard vanishes where it stands, then reappears a short way on, stopped by walls. Hasted, it walks
+/// Wizard vanishes where it stands, then reappears a short way on, stopped by walls but carried over a chasm. Hasted, it walks
 /// twice as fast; a Blink goes as far.
 /// </summary>
 public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
@@ -49,9 +49,11 @@ public sealed class WizardSystem(Entity wizard, MaterialLayer layer) : ISystem
         {
             if (--body.Blink == 0)
             {
-                // The whole way is walked at once, so walls and shut Doors stop it as they stop a walk.
+                // The whole way is flown at once, so walls and shut Doors stop it as they stop a walk, but a chasm
+                // is crossed; one it would end over stops it at the brink instead.
                 var (dx, dy) = IntMath.Around(0, 0, BlinkCells * Position.SubCells, body.BlinkAngle);
-                p = Body.Walk(layer, p, dx, dy, Radius);
+                var over = Body.Walk(layer, p, dx, dy, Radius, flying: true);
+                p = Body.Fits(layer, over, Radius) ? over : Body.Walk(layer, p, dx, dy, Radius);
                 body.BlinkRest = BlinkRestTicks;
                 if (dx != 0)
                 {

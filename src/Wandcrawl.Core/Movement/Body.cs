@@ -32,7 +32,7 @@ public static class Body
     private static readonly (int X, int Y)[][] Rims = [.. Enumerable.Range(0, MaxRadius + 1).Select(RimOf)];
 
     /// <summary>Whether a body of <paramref name="radius"/> at <paramref name="p"/> overlaps no impassable Cell.</summary>
-    public static bool Fits(MaterialLayer layer, Position p, int radius) => Overlap(layer, p, radius) == 0;
+    public static bool Fits(MaterialLayer layer, Position p, int radius) => Overlap(layer, p, radius, flying: false) == 0;
 
     /// <summary>Whether a body of <paramref name="radius"/> standing on world Cell (x, y) overlaps no impassable Cell.</summary>
     public static bool Fits(MaterialLayer layer, int x, int y, int radius) => Fits(layer, Position.FromCells(x, y), radius);
@@ -63,8 +63,11 @@ public static class Body
         return (x, y);
     }
 
-    /// <summary>Moves a body of <paramref name="radius"/> by (dx, dy) sub-cells as far as the walls allow, sliding along them.</summary>
-    public static Position Walk(MaterialLayer layer, Position p, int dx, int dy, int radius)
+    /// <summary>
+    /// Moves a body of <paramref name="radius"/> by (dx, dy) sub-cells as far as the walls allow, sliding along them;
+    /// when <paramref name="flying"/>, chasms are no walls, so it may end over one.
+    /// </summary>
+    public static Position Walk(MaterialLayer layer, Position p, int dx, int dy, int radius, bool flying = false)
     {
         if (dx == 0 && dy == 0)
         {
@@ -72,21 +75,21 @@ public static class Body
         }
 
         var steps = Math.Max(1, (Math.Max(Math.Abs(dx), Math.Abs(dy)) + Sub - 1) / Sub);
-        var overlap = Overlap(layer, p, radius);
+        var overlap = Overlap(layer, p, radius, flying);
         for (var s = 0; s < steps; s++)
         {
             var sx = (int)(((long)dx * (s + 1) / steps) - ((long)dx * s / steps));
             var sy = (int)(((long)dy * (s + 1) / steps) - ((long)dy * s / steps));
-            if (!TryMove(layer, ref p, ref overlap, sx, sy, radius) && !Slide(layer, ref p, ref overlap, sx, sy, radius))
+            if (!TryMove(layer, ref p, ref overlap, sx, sy, radius, flying) && !Slide(layer, ref p, ref overlap, sx, sy, radius, flying))
             {
                 // One axis at a time; a slip stands in for the whole step, so the other axis cannot take it back.
-                if (sx != 0 && TryMove(layer, ref p, ref overlap, sx, 0, radius))
+                if (sx != 0 && TryMove(layer, ref p, ref overlap, sx, 0, radius, flying))
                 {
-                    TryMove(layer, ref p, ref overlap, 0, sy, radius);
+                    TryMove(layer, ref p, ref overlap, 0, sy, radius, flying);
                 }
-                else if (!Slip(layer, ref p, ref overlap, sx, 0, radius, Math.Sign(sy)) && !TryMove(layer, ref p, ref overlap, 0, sy, radius))
+                else if (!Slip(layer, ref p, ref overlap, sx, 0, radius, Math.Sign(sy), flying) && !TryMove(layer, ref p, ref overlap, 0, sy, radius, flying))
                 {
-                    Slip(layer, ref p, ref overlap, 0, sy, radius, Math.Sign(sx));
+                    Slip(layer, ref p, ref overlap, 0, sy, radius, Math.Sign(sx), flying);
                 }
             }
         }
@@ -99,7 +102,7 @@ public static class Body
     /// points it would put in a wall, again from each wall the slide meets, up to <see cref="Slides"/>
     /// times. A step nearly head on into a wall stays blocked.
     /// </summary>
-    private static bool Slide(MaterialLayer layer, ref Position p, ref int overlap, int sx, int sy, int radius)
+    private static bool Slide(MaterialLayer layer, ref Position p, ref int overlap, int sx, int sy, int radius, bool flying)
     {
         var rim = Rims[Math.Clamp(radius + NormalReach, 0, MaxRadius)];
         var length = ((long)sx * sx) + ((long)sy * sy);
@@ -108,7 +111,7 @@ public static class Body
             long nx = 0, ny = 0;
             foreach (var (ox, oy) in rim)
             {
-                if (FootingCatalog.At(layer, (p.X + sx + ox) >> Position.SubCellShift, (p.Y + sy + oy) >> Position.SubCellShift).Impassable)
+                if (Blocks(layer, (p.X + sx + ox) >> Position.SubCellShift, (p.Y + sy + oy) >> Position.SubCellShift, flying))
                 {
                     (nx, ny) = (nx - ox, ny - oy);
                 }
@@ -129,7 +132,7 @@ public static class Body
                 return false;
             }
 
-            if (TryMove(layer, ref p, ref overlap, sx, sy, radius))
+            if (TryMove(layer, ref p, ref overlap, sx, sy, radius, flying))
             {
                 return true;
             }
@@ -143,7 +146,7 @@ public static class Body
     /// toward the nearer side where the step is free, the <paramref name="prefer"/> side first at equal
     /// distance. Returns whether it slipped.
     /// </summary>
-    private static bool Slip(MaterialLayer layer, ref Position p, ref int overlap, int ax, int ay, int radius, int prefer)
+    private static bool Slip(MaterialLayer layer, ref Position p, ref int overlap, int ax, int ay, int radius, int prefer, bool flying)
     {
         if (ax == 0 && ay == 0)
         {
@@ -158,9 +161,9 @@ public static class Body
             foreach (var sign in (ReadOnlySpan<int>)[first, -first])
             {
                 var (ox, oy) = (sign * sx * k * Sub, sign * sy * k * Sub);
-                if (Allowed(Overlap(layer, new Position(p.X + ox, p.Y + oy), radius), overlap) && Allowed(Overlap(layer, new Position(p.X + ox + ax, p.Y + oy + ay), radius), overlap))
+                if (Allowed(Overlap(layer, new Position(p.X + ox, p.Y + oy), radius, flying), overlap) && Allowed(Overlap(layer, new Position(p.X + ox + ax, p.Y + oy + ay), radius, flying), overlap))
                 {
-                    return TryMove(layer, ref p, ref overlap, sign * sx * Math.Min(step, k * Sub), sign * sy * Math.Min(step, k * Sub), radius);
+                    return TryMove(layer, ref p, ref overlap, sign * sx * Math.Min(step, k * Sub), sign * sy * Math.Min(step, k * Sub), radius, flying);
                 }
             }
         }
@@ -168,10 +171,10 @@ public static class Body
         return false;
     }
 
-    private static bool TryMove(MaterialLayer layer, ref Position p, ref int overlap, int ax, int ay, int radius)
+    private static bool TryMove(MaterialLayer layer, ref Position p, ref int overlap, int ax, int ay, int radius, bool flying)
     {
         var next = new Position(p.X + ax, p.Y + ay);
-        var o = Overlap(layer, next, radius);
+        var o = Overlap(layer, next, radius, flying);
         if (!Allowed(o, overlap))
         {
             return false;
@@ -183,19 +186,25 @@ public static class Body
 
     private static bool Allowed(int after, int before) => after == 0 || before >= CenterWeight || after <= before;
 
-    /// <summary>Impassable center and rim points of a body at <paramref name="p"/>.</summary>
-    private static int Overlap(MaterialLayer layer, Position p, int radius)
+    /// <summary>Center and rim points of a body at <paramref name="p"/> in a Cell that blocks it.</summary>
+    private static int Overlap(MaterialLayer layer, Position p, int radius, bool flying)
     {
-        var count = FootingCatalog.At(layer, p.CellX, p.CellY).Impassable ? CenterWeight : 0;
+        var count = Blocks(layer, p.CellX, p.CellY, flying) ? CenterWeight : 0;
         foreach (var (ox, oy) in Rims[Math.Clamp(radius, 0, MaxRadius)])
         {
-            if (FootingCatalog.At(layer, (p.X + ox) >> Position.SubCellShift, (p.Y + oy) >> Position.SubCellShift).Impassable)
+            if (Blocks(layer, (p.X + ox) >> Position.SubCellShift, (p.Y + oy) >> Position.SubCellShift, flying))
             {
                 count++;
             }
         }
 
         return count;
+    }
+
+    private static bool Blocks(MaterialLayer layer, int x, int y, bool flying)
+    {
+        var footing = FootingCatalog.At(layer, x, y);
+        return flying ? footing.StopsFlight : footing.Impassable;
     }
 
     /// <summary>Rim points of a body of <paramref name="radius"/> Cells, in sub-cells, at most about two Cells apart.</summary>

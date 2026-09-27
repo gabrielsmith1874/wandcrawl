@@ -68,7 +68,7 @@ The character the player controls; there is one player. The player moves the Wiz
 _Avoid_: Hero, player (when meaning the Entity), avatar
 
 **Blink**:
-The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it.
+The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it, but it crosses a Chasm it does not end over.
 _Avoid_: Dodge Roll
 
 **Haste**:
@@ -78,6 +78,10 @@ _Avoid_: Sprint
 **Footing**:
 How a Cell treats whoever walks on it: open, slowing (water, oil, ice) or impassable (stone, walls, cliffs).
 _Avoid_: Walkability, terrain type
+
+**Chasm**:
+Impassable ground sunk far below the floor. Nothing walks into it, but Projectiles, Shots and a Blink pass over it.
+_Avoid_: Cavern
 
 ### Wands
 

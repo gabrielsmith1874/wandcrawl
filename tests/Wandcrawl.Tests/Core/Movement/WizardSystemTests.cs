@@ -142,6 +142,38 @@ public class WizardSystemTests
     }
 
     [Fact]
+    public void A_blink_crosses_a_chasm_it_does_not_end_over()
+    {
+        using var walker = new Walker((x, y) => x is >= 10 and < 20 ? Cell.Bare(MaterialId.Stone, 0) : Walker.Grass(x, y));
+
+        walker.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        walker.Step(WizardSystem.VanishTicks);
+
+        Assert.Equal(Position.FromCells(WizardSystem.BlinkCells, 0), walker.At);
+    }
+
+    [Fact]
+    public void A_blink_that_would_end_over_a_chasm_stops_at_its_brink()
+    {
+        using var walker = new Walker((x, y) => x >= 20 ? Cell.Bare(MaterialId.Stone, 0) : Walker.Grass(x, y));
+
+        walker.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        walker.Step(WizardSystem.VanishTicks);
+
+        Assert.InRange(walker.At.CellX, 20 - WizardSystem.Radius - 2, 20 - WizardSystem.Radius - 1);
+    }
+
+    [Fact]
+    public void The_wizard_never_walks_into_a_chasm()
+    {
+        using var walker = new Walker((x, y) => x >= 20 ? Cell.Bare(MaterialId.Stone, 0) : Walker.Grass(x, y));
+
+        walker.Step(60, Walker.Move(TickInput.MoveMax, 0));
+
+        Assert.InRange(walker.At.CellX, 20 - WizardSystem.Radius - 2, 20 - WizardSystem.Radius - 1);
+    }
+
+    [Fact]
     public void Footing_slows_the_wizard_in_water()
     {
         using var dry = new Walker();

@@ -422,6 +422,23 @@ public class EnemyTests
     }
 
     [Fact]
+    public void A_shot_flies_over_a_chasm_and_hits_the_wizard_beyond()
+    {
+        using var arena = new Arena((x, y) => x is >= 10 and < 20 ? Cell.Bare(MaterialId.Stone, 0) : null);
+        arena.World.Create(Position.FromCells(30, 0), new Shot(-Position.SubCells, 0, 1));
+        var ends = new List<(ShotEnd End, int X, int Y)>();
+
+        for (var i = 0; i < 40; i++)
+        {
+            arena.Step();
+            ends.AddRange(arena.Shots.Ends);
+        }
+
+        Assert.Equal(ShotEnd.Wizard, Assert.Single(ends).End);
+        Assert.Equal(9, arena.WizardHealth.Points);
+    }
+
+    [Fact]
     public void Shots_and_touches_pass_the_wizard_while_it_vanishes_in_a_blink_but_land_once_it_is_back()
     {
         using var arena = new Arena();

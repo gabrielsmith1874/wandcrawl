@@ -60,6 +60,21 @@ public class RoomMapTests
     }
 
     [Fact]
+    public void A_chasm_glyph_is_a_chasm_nothing_walks_into_but_what_flies_passes_over()
+    {
+        var map = RoomMaps.All().First(m => m.Name == "chasm");
+        var room = Build(map);
+        var rows = map.Rows();
+        var row = Array.FindIndex(rows, r => r.Contains("___")) + 1;
+        var col = rows[row].IndexOf("___") + 1;
+
+        var footing = FootingCatalog.Of(room.CellAt((col * RoomMap.Glyph) + (RoomMap.Glyph / 2), (row * RoomMap.Glyph) + (RoomMap.Glyph / 2), default));
+
+        Assert.True(footing.Impassable);
+        Assert.False(footing.StopsFlight);
+    }
+
+    [Fact]
     public void Every_glyph_has_one_meaning_and_a_map_of_every_glyph_builds()
     {
         Assert.Equal(RoomMap.Glyphs.Length, RoomMap.Glyphs.Distinct().Count());
