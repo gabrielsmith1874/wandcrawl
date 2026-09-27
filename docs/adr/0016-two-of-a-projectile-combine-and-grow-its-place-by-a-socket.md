@@ -1,6 +1,6 @@
 # Two of a Projectile combine and grow its place by a Socket
 
-Status: proposed
+Status: accepted
 
 Amends [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md) and [ADR 0015](0015-a-projectile-holds-one-modifier-of-each-family-and-two-of-a-modifier-combine.md). Adds no package and changes no layering.
 
