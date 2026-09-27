@@ -112,7 +112,7 @@ public class RoomMapTests
     {
         for (var seed = 1UL; seed <= 24; seed++)
         {
-            for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+            foreach (var depth in Content.Base.Floors)
             {
                 var plan = FloorPlan.Generate(seed, Content.Base, depth);
 

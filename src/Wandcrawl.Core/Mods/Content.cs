@@ -44,8 +44,14 @@ public sealed class Content
     /// <summary>The Boss of Floor <paramref name="depth"/>, the first Enemy Kind that names it; null for a Floor without one.</summary>
     public EnemyKindId? BossOf(int depth) => Enemies.Handles.Where(h => Enemies[h].BossOf == depth).Select(h => (EnemyKindId?)h).FirstOrDefault();
 
+    /// <summary>Every Floor some Room kind is rolled on, shallowest first: the Floors of a run, in the order it goes down them.</summary>
+    public IReadOnlyList<int> Floors => [.. RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Select(h => RoomKinds[h].Floor).Distinct().Order()];
+
     /// <summary>The deepest Floor any Room kind is rolled on: the run is won at the foot of its exit stairs.</summary>
-    public int LastFloor => RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Max(h => RoomKinds[h].Floor);
+    public int LastFloor => Floors[^1];
+
+    /// <summary>The Floor the stairs of Floor <paramref name="depth"/> lead down to: the next one deeper that some Room kind is rolled on.</summary>
+    public int NextFloor(int depth) => Floors.First(floor => floor > depth);
 
     /// <summary>Every Registry, in a fixed order.</summary>
     public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds, Enemies, Calamities];

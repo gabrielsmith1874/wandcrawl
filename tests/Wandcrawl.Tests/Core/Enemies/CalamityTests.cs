@@ -22,7 +22,7 @@ public class CalamityTests
         var (rooms, struck) = (0, 0);
         for (var seed = 1UL; seed <= 30; seed++)
         {
-            for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+            foreach (var depth in Content.Base.Floors)
             {
                 var (floor, encounters) = Begin(seed, Content.Base, depth);
                 var again = Begin(seed, Content.Base, depth).Encounters;
