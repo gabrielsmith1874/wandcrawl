@@ -45,7 +45,7 @@ public class RegisteredContentTests
             Assert.Contains(content.Enemies.Included, k => k.Floor == depth && !k.IsBoss);
         }
 
-        Assert.All(content.Enemies.All, k => Assert.InRange(k.BossOf ?? k.Floor, 1, content.LastFloor));
+        Assert.All(content.Enemies.All, k => Assert.Contains(k.BossOf ?? k.Floor, content.Floors));
     }
 
     [Fact]

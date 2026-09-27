@@ -5,14 +5,19 @@ using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
+using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Wands;
+using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Enemies;
 
 public class BlightGardensTests
 {
+    private static readonly QueryDescription Bodies = new QueryDescription().WithAll<Enemy, Health, Position>();
+
     private static BloomBrain Bloom => (BloomBrain)Content.Base.Enemies[Arena.Kind(EnemyKind.HollowBloom)].Brain;
 
     [Fact]
@@ -35,6 +40,87 @@ public class BlightGardensTests
 
         Assert.Equal([Arena.Kind(EnemyKind.HollowBloom)], scene.Encounters.Roster(plan.Exit));
         Assert.Equal(RoomKind.BlightGarden, Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Id.Key);
+    }
+
+    [Fact]
+    public void The_hollow_bloom_rises_north_of_its_gardens_middle_leaving_the_middle_to_the_wizard()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
+        var scene = (FloorScene)host.Scene;
+        var exit = scene.Floor.Plan.Exit;
+        var (cx, cy) = scene.Floor.Plan.ShapeOf(exit).Center;
+        host.Step();
+        Place(scene, cx, cy + 90);
+        while (!scene.Encounters.HasSpawned(exit))
+        {
+            Assert.True(host.Tick < 20, "The Bloom never began to rise.");
+            host.Step();
+        }
+
+        var at = Assert.Single(All(scene.World)).At;
+        var (dx, dy) = Content.Base.Enemies[Arena.Kind(EnemyKind.HollowBloom)].RisesAt;
+        Assert.InRange(at.CellX - cx, dx - 6, dx + 6);
+        Assert.InRange(at.CellY - cy, dy - 6, dy + 6);
+    }
+
+    [Fact]
+    public void A_felled_husk_holds_its_room_shut_until_it_rises_and_is_slain_again()
+    {
+        var husk = Arena.Kind(EnemyKind.Husk);
+        foreach (var seed in Enumerable.Range(1, 12).Select(s => (ulong)s))
+        {
+            using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
+            var scene = (FloorScene)host.Scene;
+            var plan = scene.Floor.Plan;
+            var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
+            if (!scene.Encounters.Roster(room).Contains(husk))
+            {
+                continue;
+            }
+
+            var route = FloorRoute.Between(plan, plan.Start, room);
+            while (!scene.Encounters.HasSpawned(room))
+            {
+                Assert.True(host.Tick < 3000, $"No enemies spawned in Room {room}.");
+                host.Step(route.Next(scene.WizardPosition));
+            }
+
+            host.Run(Content.Base.Enemies[husk].RiseTicks);
+            SlayAll(scene.World, burning: false);
+            host.Step();
+            Assert.True(scene.Floor.IsGuarded(room), "The room opened with a husk still to rise.");
+            Assert.All(All(scene.World), b => Assert.Equal((husk, true, false), (b.Enemy.Kind, b.Enemy.Risen, b.Enemy.Active)));
+
+            // A little past its rise, for the hitstop of the kills.
+            host.Run(HealthSystem.RiseAgainTicks + 20);
+            Assert.All(All(scene.World), b => Assert.True(b.Enemy.Active, "A husk never rose again."));
+            SlayAll(scene.World, burning: false);
+            host.Run(20);
+            Assert.False(scene.Floor.IsGuarded(room), "The room stayed shut once its husks were slain again.");
+            return;
+        }
+
+        Assert.Fail("No seed rolled a husk into the first guarded room.");
+    }
+
+    [Fact]
+    public void An_enemy_that_rises_again_dies_for_good_with_its_boss()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
+        var scene = (FloorScene)host.Scene;
+        var exit = scene.Floor.Plan.Exit;
+        BossTests.IntoBossRoom(host, scene);
+        var (cx, cy) = scene.Floor.Plan.ShapeOf(exit).Center;
+        var husk = scene.World.Create(Position.FromCells(cx + 60, cy + 40), new Health(10, 10), new Enemy(Arena.Kind(EnemyKind.Husk), exit) { Phase = EnemyBrain.Start });
+        foreach (var body in All(scene.World).Where(b => b.Enemy.Kind == Arena.Kind(EnemyKind.HollowBloom)))
+        {
+            scene.World.Get<Health>(body.Entity).Points = 0;
+            scene.World.Get<Enemy>(body.Entity).Phase = EnemyBrain.Start;
+        }
+
+        host.Run(30);
+
+        Assert.False(scene.World.IsAlive(husk), "The husk fell to rise again after its Boss.");
     }
 
     [Fact]
@@ -247,6 +333,36 @@ public class BlightGardensTests
         arena.Step();
 
         Assert.Equal((10, 0), (arena.WizardHealth.Points, arena.WizardHealth.Grace));
+    }
+
+    private static List<(Entity Entity, Enemy Enemy, Position At)> All(World world)
+    {
+        var all = new List<(Entity, Enemy, Position)>();
+        world.Query(Bodies, (Entity entity, ref Enemy enemy, ref Position at) => all.Add((entity, enemy, at)));
+        return all;
+    }
+
+    private static void SlayAll(World world, bool burning)
+    {
+        foreach (ref var chunk in world.Query(Bodies))
+        {
+            var healths = chunk.GetSpan<Health>();
+            var enemies = chunk.GetSpan<Enemy>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                (healths[i].Points, healths[i].Burning) = (0, burning ? 50 : 0);
+                enemies[i].Phase = Math.Max(enemies[i].Phase, EnemyBrain.Start);
+            }
+        }
+    }
+
+    private static void Place(FloorScene scene, int x, int y)
+    {
+        scene.Layer.SetFocus(x, y);
+        (x, y) = Body.NearestFit(scene.Layer, x, y, WizardSystem.Radius);
+        var wizards = new List<Entity>();
+        scene.World.Query(new QueryDescription().WithAll<Wizard>(), entity => wizards.Add(entity));
+        scene.World.Get<Position>(Assert.Single(wizards)) = Position.FromCells(x, y);
     }
 
     private static Entity Rooted(Arena arena, int x, int y)

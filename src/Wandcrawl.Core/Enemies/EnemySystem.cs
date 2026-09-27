@@ -114,7 +114,8 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
                 Act(enemy, at, act, target);
                 if (act.Burst)
                 {
-                    _lobbed.Add((at, new Lob(at.X, at.Y, 1, MaterialId.Gas, kind.Spores, 1)));
+                    // The burst only hurts; its spores are laid as it is slain, as any slain puffball's are.
+                    _lobbed.Add((at, new Lob(at.X, at.Y, 1, MaterialId.Gas, 0, 1)));
                     healths[i].Points = 0;
                     continue;
                 }

@@ -1012,7 +1012,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
         else if (Won)
         {
-            _view.DrawVictory(target, Floor.Depth, _slain, _over >= GameOverTicks);
+            _view.DrawVictory(target, _run.Content.Floors.Count(f => f <= Floor.Depth), _slain, _over >= GameOverTicks);
         }
         else if (_over > 0)
         {

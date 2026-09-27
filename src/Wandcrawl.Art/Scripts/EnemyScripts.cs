@@ -663,7 +663,6 @@ internal static class EnemyScripts
         return c;
     }
 
-    /// <summary>A two-segment limb from the body up to a raised joint and down to the ground, one pixel wide.</summary>
     private static Canvas Puffball(int frame)
     {
         var c = new Canvas(13, 12);
@@ -826,6 +825,7 @@ internal static class EnemyScripts
         return c;
     }
 
+    /// <summary>A two-segment limb from the body up to a raised joint and down to the ground, one pixel wide.</summary>
     private static void Limb(Canvas c, (int X, int Y) root, (int X, int Y) joint, (int X, int Y) end, Rgba32 color)
     {
         c.Line(root.X, root.Y, joint.X, joint.Y, color);

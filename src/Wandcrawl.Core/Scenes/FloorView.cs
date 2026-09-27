@@ -445,10 +445,10 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     }
 
     /// <summary>The Victory screen: the Floors cleared and the enemies slain, and once <paramref name="ready"/>, how to play again.</summary>
-    public void DrawVictory(Framebuffer target, int depth, int slain, bool ready)
+    public void DrawVictory(Framebuffer target, int cleared, int slain, bool ready)
     {
         Span<char> text = stackalloc char[32];
-        DrawRunOver(target, "VICTORY", UiDraw.Gold, UiDraw.Format(text, $"{depth} FLOORS CLEARED   {slain} SLAIN"), "CLICK OR PRESS ENTER TO PLAY AGAIN", ready);
+        DrawRunOver(target, "VICTORY", UiDraw.Gold, UiDraw.Format(text, $"{cleared} FLOORS CLEARED   {slain} SLAIN"), "CLICK OR PRESS ENTER TO PLAY AGAIN", ready);
     }
 
     private static void DrawRunOver(Framebuffer target, string title, Rgba32 color, ReadOnlySpan<char> line, string again, bool ready)
