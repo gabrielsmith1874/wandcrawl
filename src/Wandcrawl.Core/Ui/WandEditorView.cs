@@ -362,8 +362,7 @@ public sealed class WandEditorView
     private void DrawTooltip(Framebuffer target, int anchorX, int top, Tooltip tooltip)
     {
         var lines = UiDraw.Wrap(tooltip.Text, TooltipWidth - 16);
-        var rows = (tooltip.Values.Count + 1) / 2;
-        var height = 8 + 7 + 4 + (lines.Count * 7) + (rows > 0 ? 4 + (rows * 8) : 0) + 5;
+        var height = Height(tooltip);
         var left = Math.Clamp(anchorX - (TooltipWidth / 2), WandEditor.PanelLeft + 8, WandEditor.PanelLeft + WandEditor.PanelWidth - 8 - TooltipWidth);
         _art.Panel(target, left, top, TooltipWidth, height, gold: true);
         var (x, y) = (left + 8, top + 7);
@@ -384,6 +383,13 @@ public sealed class WandEditorView
             UiDraw.Text(target, tooltip.Values[i].Label, cx, cy, UiDraw.Faint);
             UiDraw.TextRight(target, tooltip.Values[i].Value, cx + Column - 4, cy, UiDraw.Ink);
         }
+    }
+
+    /// <summary>The height of <paramref name="tooltip"/>'s panel: its title, its text wrapped, and its values two to a row.</summary>
+    internal static int Height(Tooltip tooltip)
+    {
+        var rows = (tooltip.Values.Count + 1) / 2;
+        return 8 + 7 + 4 + (UiDraw.Wrap(tooltip.Text, TooltipWidth - 16).Count * 7) + (rows > 0 ? 4 + (rows * 8) : 0) + 5;
     }
 
     /// <summary>What the tooltip shows: a title, what kind of thing it is (in its color), what it does, and its values in pairs.</summary>

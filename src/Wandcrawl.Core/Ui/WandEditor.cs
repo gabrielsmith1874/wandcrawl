@@ -23,7 +23,8 @@ public enum EditRefusal : byte
 /// (a place, a Socket, an open Payload Socket, or the drop well), the Spell picked up, and why it last
 /// refused to open. Keys or the stick move the highlight to the nearest slot that way, and Confirm picks
 /// a Spell up and puts it down, swapping it with what was there when each fits; the pointer drags a
-/// Spell, or clicks it up and clicks it down. A Spell put in the drop well leaves the Wand. Simulation
+/// Spell, or clicks it up and clicks it down. A Spell put in the drop well leaves the Wand. One staff holds
+/// <see cref="PerRow"/> places; the screen has room for one staff, so a larger Capacity needs a new layout. Simulation
 /// state: its changes reach the Wand, so it is hashed, and its scene holds the world still while it is
 /// open (a Standstill, ADR 0006).
 /// </summary>

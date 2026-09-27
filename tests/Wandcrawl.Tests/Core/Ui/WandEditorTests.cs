@@ -379,6 +379,45 @@ public class WandEditorTests
     }
 
     [Fact]
+    public void Every_tooltip_of_a_base_spell_fits_the_band_under_the_staff()
+    {
+        var view = new WandEditorView(new UiArt(PlaceholderAtlas.Create()), Content.Base.Spells);
+        var projectiles = Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Projectile).Select(s => s.Id.Key).ToList();
+        var modifiers = Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Modifier).Select(s => s.Id.Key).ToList();
+        foreach (var projectile in projectiles)
+        {
+            foreach (var modifier in modifiers)
+            {
+                var wand = BaseSpells.Make(Content.Base, Stats, [$"{projectile}+{modifier}+{BaseSpells.Trigger}/{projectile}"], new Rng(1));
+                foreach (var slot in Enumerable.Range(0, WandEditor.Well(wand) + 1))
+                {
+                    Assert.InRange(WandEditorView.Height(view.Describe(wand, slot)), 0, WandEditor.TooltipBand);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Hovering_a_wand_stat_lights_its_label_and_shows_its_tooltip_in_place_of_the_highlight_s()
+    {
+        var wand = Filled();
+        var editor = Opened(wand);
+        var view = new WandEditorView(new UiArt(PlaceholderAtlas.Create()), Content.Base.Spells);
+        var (x, y) = (WandEditor.PanelLeft + 12 + 144, WandEditor.PanelTop(wand) + 28 + 9);
+        var still = Framebuffer.CreateWorld();
+        var hovered = Framebuffer.CreateWorld();
+
+        view.Draw(still, editor, wand, 4, 4);
+        view.Draw(hovered, editor, wand, x + 2, y + 2);
+
+        int Gold(Framebuffer f, int top, int bottom) => Enumerable.Range(top, bottom - top).Sum(row => Enumerable.Range(x, 60).Count(col => f[col, row] == UiDraw.Gold));
+        Assert.True(Gold(hovered, y, y + 6) > Gold(still, y, y + 6), "The hovered Wand Stat's label turns gold.");
+        var band = WandEditor.TooltipTop(wand);
+        var rows = Enumerable.Range(band, WandEditor.TooltipBand);
+        Assert.Contains(rows, row => !still.Row(row).SequenceEqual(hovered.Row(row)));
+    }
+
+    [Fact]
     public void The_screen_draws_the_whole_wand_and_the_refusal_within_the_frame()
     {
         var wand = Filled();
