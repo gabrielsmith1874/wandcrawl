@@ -23,10 +23,13 @@ public sealed record RoomShape(int Index, Box Bounds, Box Inside, IReadOnlyList<
 
     public const int Steps = 4;
 
+    /// <summary>Cells across the exit stairs.</summary>
+    public const int StairsWidth = 40;
+
     public (int X, int Y) Center => Inside.Center;
 
     /// <summary>The exit stairs: <see cref="Steps"/> steps going down southward, so their risers face the view, in the middle of the Room.</summary>
-    public Box Stairs => new(Center.X - 20, Center.Y - (Steps * StepRows / 2), Center.X + 19, Center.Y + (Steps * StepRows / 2) - 1);
+    public Box Stairs => new(Center.X - (StairsWidth / 2), Center.Y - (Steps * StepRows / 2), Center.X + (StairsWidth / 2) - 1, Center.Y + (Steps * StepRows / 2) - 1);
 
     /// <summary>The foot of the exit stairs, where the Wizard leaves the Floor.</summary>
     public Box Landing => Stairs with { Top = Stairs.Bottom - StepRows + 1 };
