@@ -160,9 +160,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             var at = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
-                if (enemies[i].Active)
+                var kind = run.Content.Enemies[enemies[i].Kind];
+                if (enemies[i].Active && !kind.Brain.Untouchable(enemies[i]))
                 {
-                    var kind = run.Content.Enemies[enemies[i].Kind];
                     _targets.Add(new(chunk.Entities[i], at[i], kind.Radius + EnemyReach, EnemyKnock * kind.KnockPercent / 100, IsDummy: false));
                 }
             }

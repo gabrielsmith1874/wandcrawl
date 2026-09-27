@@ -35,6 +35,10 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string FrostWisp = "frost-wisp";
     public const string RimeHurler = "rime-hurler";
     public const string RimeLich = "rime-lich";
+    public const string DuneLurker = "dune-lurker";
+    public const string TombShroud = "tomb-shroud";
+    public const string SandSeer = "sand-seer";
+    public const string HollowPharaoh = "hollow-pharaoh";
 
     public int Health { get; init; } = 10;
 
@@ -182,14 +186,42 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.RimeSanctum),
         });
         kinds.Exclude(builder.Id(RimeLich));
+
+        // The Sunken Tombs, Floor 4.
+        kinds.Register(new EnemyKind(builder.Id(TombShroud), new ShroudBrain()) { Health = 20, Speed = Sub * 7 / 20, Radius = 5, Sprite = TombShroud, Weight = 5, Floor = 4, Telegraph = new(230, 200, 140) });
+        kinds.Register(new EnemyKind(builder.Id(DuneLurker), new BurrowBrain()) { Health = 14, Speed = Sub * 3 / 10, Sprite = DuneLurker, Weight = 3, MostPerRoom = 2, Floor = 4, Telegraph = new(240, 170, 80) });
+        kinds.Register(new EnemyKind(builder.Id(SandSeer), new SeerBrain()) { Health = 16, Speed = Sub * 7 / 20, Sprite = SandSeer, Weight = 3, MostPerRoom = 2, Floor = 4, Telegraph = new(255, 220, 110) });
+
+        // Floor 4's Boss.
+        kinds.Register(new EnemyKind(builder.Id(HollowPharaoh), new PharaohBrain([builder.Id(TombShroud), builder.Id(TombShroud)]))
+        {
+            Health = 420,
+            Speed = Sub / 4,
+            Radius = 9,
+            KnockPercent = 10,
+            Sprite = HollowPharaoh,
+            Name = "THE HOLLOW PHARAOH",
+            Epithet = "LORD OF THE SUNKEN SANDS",
+            RiseTicks = 210,
+            Arrival = Arrival.Unearth,
+            Telegraph = new(255, 200, 90),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.PharaohDirge,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 4,
+            BossOf = 4,
+            Arena = builder.Id(RoomKind.PharaohsVault),
+        });
+        kinds.Exclude(builder.Id(HollowPharaoh));
     }
 }
 
-/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, or gathering out of frost.</summary>
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, or unearthed as the sand drains away from it.</summary>
 public enum Arrival : byte
 {
     Rise,
     Descend,
     Emerge,
     Gather,
+    Unearth,
 }

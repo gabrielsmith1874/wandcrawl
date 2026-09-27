@@ -127,10 +127,16 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich", "tomb-shroud", "dune-lurker", "sand-seer", "hollow-pharaoh"];
 
-    /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
-    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich"];
+    /// <summary>The Bosses' Sprites.</summary>
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich", "hollow-pharaoh"];
+
+    /// <summary>
+    /// The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>):
+    /// the Bosses, and the Sunken Tombs' own, whose fallen frame is a heap of wrappings or a back showing above the sand.
+    /// </summary>
+    public static IReadOnlyList<string> Posed { get; } = [.. Bosses, "tomb-shroud", "dune-lurker", "sand-seer"];
 
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
@@ -400,7 +406,7 @@ public static class SpriteNames
             }
 
             names.Add(EnemyHit(enemy));
-            if (Bosses.Contains(enemy))
+            if (Posed.Contains(enemy))
             {
                 names.AddRange([EnemyWindup(enemy), EnemyDead(enemy)]);
             }
