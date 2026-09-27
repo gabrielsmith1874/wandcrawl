@@ -231,6 +231,16 @@ public class WandEditingTests
         Assert.Equal(["free-bolt 3", "free-bolt 3", "free-bolt 3"], wand.Cast().Projectiles.Select(Describe));
     }
 
+    [Fact]
+    public void A_trigger_never_combines_so_no_payload_is_left_behind()
+    {
+        var wand = Wand(Stats, "spark-bolt+twin-trigger/bouncing-burst", "free-bolt+twin-trigger");
+        var before = Hash(wand);
+
+        Assert.False(wand.Combine(wand.SocketSlot(0, 0), wand.SocketSlot(1, 0)));
+        Assert.Equal(before, Hash(wand));
+    }
+
     [Theory]
     [InlineData("different")]
     [InlineData("stronger")]

@@ -243,11 +243,12 @@ public sealed class Wand : IStateHashed
 
     /// <summary>
     /// Combines the Modifier in Socket <paramref name="from"/> with the same Modifier in Socket <paramref name="to"/>: <paramref name="to"/>
-    /// then holds the Modifier two of them combine into and <paramref name="from"/> is empty. Returns whether they combined.
+    /// then holds the Modifier two of them combine into and <paramref name="from"/> is empty. A Trigger never combines, so no
+    /// Payload is left behind. Returns whether they combined.
     /// </summary>
     public bool Combine(int from, int to)
     {
-        if (from == to || KindOf(from) != SlotKind.Socket || _slots[from] is not { } spell || _slots[to] != spell
+        if (from == to || KindOf(from) != SlotKind.Socket || _slots[from] is not { } spell || _slots[to] != spell || _spells[spell].Trigger
             || _spells[spell].CombinesInto is not { } into || !_spells.TryGet(into, out var combined))
         {
             return false;
