@@ -26,8 +26,8 @@ public enum LightingDetail
 /// the workers, and kept while a light stands still. The cost is bounded however many lights
 /// crowd a frame: lights off screen are culled and the rest ranked by how much of the screen they
 /// light; the strongest few queued with <see cref="AddShadowed"/> are stopped by what the field's
-/// Cells stop; the frame is cut into bins, each summing at most a few lights at full resolution
-/// from its own list; wide unshadowed lights, and any light a full bin has no room for, are summed
+/// Cells stop, and a few more queued with <see cref="AddShadowedOnly"/>; the frame is cut into bins,
+/// each summing at most a few lights at full resolution from its own list; wide unshadowed lights, and any light a full bin has no room for, are summed
 /// at a quarter of the resolution and smoothly scaled back up, dithered to the world. Sums are
 /// integers added four channels at a time, so any machine and any worker count give the same frame.
 /// A Sprite's pixels take the light of the Cell just before their Sprite's foot, so a wall's face and
@@ -45,6 +45,9 @@ public sealed class LightList
 
     /// <summary>Most lights one frame casts shadows for, at <see cref="LightingDetail.High"/>.</summary>
     public const int MostShadowed = 8;
+
+    /// <summary>Most lights queued with <see cref="AddShadowedOnly"/> one frame casts shadows for besides, at <see cref="LightingDetail.High"/>: they are seen from baked lights, whose sights are kept, so they cost little.</summary>
+    public const int MostShadowedOnly = 8;
 
     // Of those, how many cast from their whole disc.
     private const int FineShadows = 2;
@@ -116,7 +119,7 @@ public sealed class LightList
     private byte[] _kind = [];
     private int[] _sightOf = [];
     private int[] _shares = [];
-    private readonly Sight[] _sights = new Sight[MostShadowed];
+    private readonly Sight[] _sights = new Sight[MostShadowed + MostShadowedOnly];
     private int _sightCount;
 
     // The full-resolution lights of each bin, and the four-lane sums of every frame pixel.
@@ -174,7 +177,7 @@ public sealed class LightList
     public static int BinCap(LightingDetail detail) => detail == LightingDetail.High ? 12 : 6;
 
     /// <summary>Queues a light on world Cell (<paramref name="x"/>, <paramref name="y"/>) with <paramref name="strength"/>/256 of <paramref name="color"/> at its center; past 256 it flares.</summary>
-    public void Add(int x, int y, int radius, Rgba32 color, int strength = 256) => Queue(x, y, radius, color, strength, false, x, y);
+    public void Add(int x, int y, int radius, Rgba32 color, int strength = 256) => Queue(x, y, radius, color, strength, false, false, x, y);
 
     /// <summary>
     /// Queues a light as <see cref="Add"/> does whose light the <see cref="Field"/>'s Cells stop, casting
@@ -185,8 +188,16 @@ public sealed class LightList
     public void AddShadowed(int x, int y, int radius, Rgba32 color, int strength = 256, (int X, int Y)? from = null)
     {
         var (fx, fy) = from ?? (x, y);
-        Queue(x, y, radius, color, strength, true, fx, fy);
+        Queue(x, y, radius, color, strength, true, false, fx, fy);
     }
+
+    /// <summary>
+    /// Queues a light as <see cref="AddShadowed"/> does that lights nothing in a frame it casts no
+    /// shadows in, rather than lighting through walls as a plain one: the wavering part of a light whose
+    /// steady part the <see cref="Field"/> bakes.
+    /// </summary>
+    public void AddShadowedOnly(int x, int y, int radius, Rgba32 color, int strength, (int X, int Y) from) =>
+        Queue(x, y, radius, color, strength, true, true, from.X, from.Y);
 
     /// <summary>Clears the queued lights and the field's queued statics.</summary>
     public void Clear()
@@ -314,7 +325,7 @@ public sealed class LightList
         return (dx * dx) + (dy * dy) <= r * r;
     }
 
-    private void Queue(int x, int y, int radius, Rgba32 color, int strength, bool shadowed, int fx, int fy)
+    private void Queue(int x, int y, int radius, Rgba32 color, int strength, bool shadowed, bool only, int fx, int fy)
     {
         if (strength <= 0 || radius <= 0)
         {
@@ -326,7 +337,7 @@ public sealed class LightList
             Array.Resize(ref _lights, _count * 2);
         }
 
-        _lights[_count++] = new Light(x, y, Math.Min(radius, MaxRadius), color, strength, shadowed, fx, fy);
+        _lights[_count++] = new Light(x, y, Math.Min(radius, MaxRadius), color, strength, shadowed, only, fx, fy);
     }
 
     /// <summary>Grows the per-frame scratch to the frame and the lights queued; it is kept, so a steady frame allocates nothing.</summary>
@@ -376,7 +387,9 @@ public sealed class LightList
             if (wide > 0 && high > 0)
             {
                 var influence = (long)light.Strength * wide * high;
-                _influence += influence;
+
+                // The eye adapts to bursts, not to the waver of a baked light, or every flame would pump the whole frame.
+                _influence += light.Only ? 0 : influence;
                 _order[_visible++] = (influence << 24) | (uint)(0xFFFFFF - i);
             }
         }
@@ -387,12 +400,17 @@ public sealed class LightList
     /// <summary>The light of rank <paramref name="rank"/>, 0 the strongest.</summary>
     private int Ranked(int rank) => 0xFFFFFF - (int)(_order[_visible - 1 - rank] & 0xFFFFFF);
 
-    /// <summary>Gives the strongest shadowed lights the sight of the field's Cells from where they are seen, as many as the detail casts; a light seen from the Cell of one already given a wide enough sight shares it.</summary>
+    /// <summary>
+    /// Gives the strongest shadowed lights the sight of the field's Cells from where they are seen, as
+    /// many as the detail casts, and as many again of those shown only shadowed; a light seen from the
+    /// Cell of one already given a wide enough sight shares it.
+    /// </summary>
     private void Shadow()
     {
         _sightCount = 0;
         var most = Shadowed(Detail);
-        for (var rank = 0; rank < _visible && most > 0; rank++)
+        var mostOnly = Detail == LightingDetail.High ? MostShadowedOnly : 0;
+        for (var rank = 0; rank < _visible && most + mostOnly > 0; rank++)
         {
             var i = Ranked(rank);
             ref readonly var light = ref _lights[i];
@@ -411,14 +429,16 @@ public sealed class LightList
 
             if (shared < 0)
             {
-                if (_sightCount == most)
+                if ((light.Only ? mostOnly : most) == 0)
                 {
                     continue;
                 }
 
                 // The strongest few cast from their whole disc, with penumbrae that widen from what casts them; the rest from their middle.
+                // One shown only shadowed casts as the baked light it wavers over, whose sight is kept, from its whole disc.
+                (most, mostOnly) = light.Only ? (most, mostOnly - 1) : (most - 1, mostOnly);
                 shared = _sightCount++;
-                _sights[shared] = new Sight(Field.SeenFrom(light.FromX, light.FromY, reach, shared < FineShadows), light.FromX, light.FromY, reach);
+                _sights[shared] = new Sight(Field.SeenFrom(light.FromX, light.FromY, reach, light.Only || shared < FineShadows), light.FromX, light.FromY, reach);
             }
 
             _sightOf[i] = shared;
@@ -439,6 +459,11 @@ public sealed class LightList
         {
             var i = Ranked(rank);
             var light = _lights[i];
+            if (light.Only && _sightOf[i] < 0)
+            {
+                continue;
+            }
+
             var (cx, cy) = _centers[i];
             var r = light.Radius;
             var share = _shares.AsSpan(i * ShareLength, ShareLength);
@@ -460,7 +485,7 @@ public sealed class LightList
                 }
             }
 
-            _kind[i] = (byte)(fits ? Kind.Fine : Kind.Coarse);
+            _kind[i] = (byte)(fits ? Kind.Fine : light.Only ? Kind.Culled : Kind.Coarse);
             if (!fits)
             {
                 _sightOf[i] = -1;
@@ -506,7 +531,7 @@ public sealed class LightList
                 _anyCoarse = true;
             }
 
-            if (light.Strength > HazeFrom && Detail == LightingDetail.High)
+            if (light.Strength > HazeFrom && Detail == LightingDetail.High && _kind[i] != (byte)Kind.Culled)
             {
                 SplatLight(_centers[i], Math.Max(2, light.Radius * HazeReach / 4), 0, 0, 0, 255 * (light.Strength - HazeFrom) / HazeShare);
                 _anyCoarse = true;
@@ -830,7 +855,7 @@ public sealed class LightList
         return new Rgba32((byte)Math.Min(255, p.R + (r * amount >> 7)), (byte)Math.Min(255, p.G + (g * amount >> 7)), (byte)Math.Min(255, p.B + (b * amount >> 7)), p.A);
     }
 
-    private readonly record struct Light(int X, int Y, int Radius, Rgba32 Color, int Strength, bool Shadowed, int FromX, int FromY);
+    private readonly record struct Light(int X, int Y, int Radius, Rgba32 Color, int Strength, bool Shadowed, bool Only, int FromX, int FromY);
 
     /// <summary>What a light sees of the field's Cells from world Cell (<see cref="X"/>, <see cref="Y"/>), in a square <see cref="Radius"/> Cells out.</summary>
     private readonly record struct Sight(byte[] Seen, int X, int Y, int Radius);
