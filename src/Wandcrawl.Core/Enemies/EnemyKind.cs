@@ -1,5 +1,6 @@
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
 
@@ -43,6 +44,19 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     /// <summary>The name shown over a Boss's Health bar.</summary>
     public string Name { get; init; } = "";
 
+    /// <summary>The line under a Boss's name in its Boss Intro.</summary>
+    public string Epithet { get; init; } = "";
+
+    /// <summary>Ticks it rises behind its spawn Telegraph before it moves; a Boss's Boss Intro plays over them.</summary>
+    public int RiseTicks
+    {
+        get;
+        init => field = value >= 1 ? value : throw new ArgumentOutOfRangeException(nameof(RiseTicks), value, "An enemy rises for at least one tick.");
+    } = EncounterSystem.SpawnTicks;
+
+    /// <summary>Whether it rises by dropping from the ceiling on a thread of silk, not up out of its spawn sigils. Presentation only.</summary>
+    public bool Descends { get; init; }
+
     /// <summary>The color of its Telegraphs: the glow as it winds up and the line it will strike along.</summary>
     public Rgba32 Telegraph { get; init; } = new(230, 70, 60);
 
@@ -64,6 +78,9 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 
     public bool IsBoss => BossOf is not null;
 
+    /// <summary>The Room kind a Boss's Room is built as, in place of a quiet kind; null keeps the Floor's roll.</summary>
+    public NamespacedId? Arena { get; init; }
+
     /// <summary>The base game's Enemy Kinds.</summary>
     internal static void Register(ModBuilder builder)
     {
@@ -80,11 +97,15 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             KnockPercent = 10,
             Sprite = BroodMother,
             Name = "THE BROOD MOTHER",
+            Epithet = "MATRON OF THE DEEP NEST",
+            RiseTicks = 210,
+            Descends = true,
             Telegraph = new(190, 110, 255),
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.BossRoar,
             SlainCue = SoundCue.BossSlain,
             BossOf = 1,
+            Arena = builder.Id(RoomKind.BroodNest),
         });
         kinds.Exclude(builder.Id(BroodMother));
     }

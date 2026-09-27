@@ -3,6 +3,7 @@ using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
 
 namespace Wandcrawl.Core.Floors;
 
@@ -45,7 +46,8 @@ public readonly record struct PassagePlan(int From, int To, int FromDoor, int To
 /// The layout of one Floor, a pure function of its Rng and the Room kinds of a <see cref="Content"/>:
 /// Rooms grown one by one into free neighboring bays of a grid from a random start bay (so every Room
 /// is reachable from the start), a few extra links between neighbors to make loops, and each link a
-/// straight Passage between two Doors. The exit Room is the one most Doors away from the start.
+/// straight Passage between two Doors. The exit Room is the one most Doors away from the start; on a
+/// Floor whose Boss names an arena, it is that arena, as large as fits the view, in the middle of its bay.
 /// </summary>
 public sealed class FloorPlan
 {
@@ -81,6 +83,10 @@ public sealed class FloorPlan
     private const int Reach = DoorHalf + 16;
     private const int Pad = 12;
 
+    // An arena's bounds fit the 480x270 view, so the whole fight shows without the camera moving.
+    private const int ArenaHalfWidth = MaxHalfWidth;
+    private const int ArenaHalfHeight = (Framebuffer.WorldHeight - 1) / 2;
+
     // How far a Door keeps from the corners of the Inside it opens from.
     private const int DoorCorner = DoorHalf + 8;
 
@@ -114,8 +120,11 @@ public sealed class FloorPlan
     /// <summary>Every Cell of the Floor lies in this box.</summary>
     public Box Area { get; }
 
-    /// <summary>Lays out a Floor from <paramref name="seed"/>, its west edge at world column <paramref name="left"/>, its Rooms of the kinds in <paramref name="content"/>.</summary>
-    public static FloorPlan Generate(ulong seed, Content content, int left = 0)
+    /// <summary>
+    /// Lays out Floor <paramref name="depth"/> of a run from <paramref name="seed"/>, its west edge at world
+    /// column <paramref name="left"/>, its Rooms of the kinds in <paramref name="content"/>.
+    /// </summary>
+    public static FloorPlan Generate(ulong seed, Content content, int depth, int left = 0)
     {
         var rng = new Rng(seed);
         var plan = new FloorPlan(seed, left);
@@ -123,6 +132,11 @@ public sealed class FloorPlan
         plan.Start = 0;
         plan.Exit = plan.Farthest(links);
         plan.PickKinds(rng, content);
+        if (content.BossOf(depth) is { } boss && content.Enemies[boss].Arena is { } arena)
+        {
+            plan.BuildArena(plan.Exit, content.RoomKinds.HandleOf(arena));
+        }
+
         foreach (var (a, b) in links)
         {
             plan.Link(rng, a, b);
@@ -258,6 +272,19 @@ public sealed class FloorPlan
         }
 
         return Array.IndexOf(steps, steps.Max());
+    }
+
+    /// <summary>
+    /// Makes Room <paramref name="room"/> an arena of <paramref name="kind"/>, as large as fits the view in the
+    /// middle of its bay, before its Doors are laid. No Rng is drawn, so the other Rooms come out as they would.
+    /// </summary>
+    private void BuildArena(int room, RoomKindId kind)
+    {
+        var plan = _rooms[room];
+        var (cx, cy) = (Area.Left + (plan.Column * BayWidth) + (BayWidth / 2), Area.Top + (plan.Row * BayHeight) + (BayHeight / 2));
+        var bounds = new Box(cx - ArenaHalfWidth, cy - ArenaHalfHeight, cx + ArenaHalfWidth, cy + ArenaHalfHeight);
+        var inside = new Box(bounds.Left + Wall, bounds.Top + NorthWall, bounds.Right - Wall, bounds.Bottom - Wall);
+        _rooms[room] = plan with { Bounds = bounds, Inside = inside, Kind = kind };
     }
 
     private void PickKinds(Rng rng, Content content)

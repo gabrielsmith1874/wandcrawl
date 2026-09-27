@@ -74,6 +74,9 @@ public enum SoundCue : byte
 
     /// <summary>A Boss is slain.</summary>
     BossSlain,
+
+    /// <summary>A Boss lands in its Room at the end of its Boss Intro.</summary>
+    BossLand,
 }
 
 /// <summary>

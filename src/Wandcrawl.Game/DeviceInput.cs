@@ -61,7 +61,7 @@ public sealed class DeviceInput
             actions |= InputActions.Confirm;
         }
 
-        // Space both confirms and rolls: in play a confirm does nothing, on the menus and the editing screen no roll can run, and the Game Over screen takes Space as a roll.
+        // Space both confirms and rolls: in play a confirm does nothing, on the menus and the editing screen no roll can run, and the Game Over screen and a Boss Intro take Space as a roll.
         var trigger = pad.Triggers.Left > TriggerThreshold && _pad.Triggers.Left <= TriggerThreshold;
         if (KeyEdge(keys, Keys.Space) || (mouse.RightButton == ButtonState.Pressed && _mouse.RightButton != ButtonState.Pressed) || trigger || PadEdge(pad, Buttons.LeftShoulder))
         {

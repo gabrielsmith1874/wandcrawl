@@ -96,7 +96,7 @@ public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
         ArgumentOutOfRangeException.ThrowIfLessThan(depth, 1);
         while (_floors.Count < depth)
         {
-            var plan = FloorPlan.Generate(SeedOf(runSeed, _floors.Count + 1), content, _floors.Count * Stride);
+            var plan = FloorPlan.Generate(SeedOf(runSeed, _floors.Count + 1), content, _floors.Count + 1, _floors.Count * Stride);
             _floors.Add(new Built(plan, plan.Build(content)));
         }
 
