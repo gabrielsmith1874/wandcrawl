@@ -1,5 +1,6 @@
 using Arch.Core;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Simulation;
@@ -23,6 +24,7 @@ internal sealed class Range : IDisposable
         Run.Register<Position>();
         Run.Register<Projectile>();
         Run.Register<Dummy>();
+        Run.Register<Breakable>();
         _system = new ProjectileSystem(Layer, braziers);
         Run.Add(_system);
     }
@@ -34,6 +36,8 @@ internal sealed class Range : IDisposable
     public World World => Run.World;
 
     public List<Impact> Impacts { get; } = [];
+
+    public List<(PropKind Look, int X, int Y)> Broken { get; } = [];
 
     public static SpellId Spell(string name) => Content.Base.Spells.HandleOf(NamespacedId.Of(name));
 
@@ -49,6 +53,8 @@ internal sealed class Range : IDisposable
 
     public Entity Dummy(int x, int y) => World.Create(Position.FromCells(x, y), default(Dummy));
 
+    public Entity Breakable(int x, int y, MaterialId spill = MaterialId.None) => World.Create(Position.FromCells(x, y), new Breakable(PropKind.Urn, spill));
+
     public void Step(int ticks = 1)
     {
         for (var i = 0; i < ticks; i++)
@@ -56,6 +62,7 @@ internal sealed class Range : IDisposable
             Run.Step(i, default);
             Layer.Step();
             Impacts.AddRange(_system.Impacts);
+            Broken.AddRange(_system.Broken);
         }
     }
 

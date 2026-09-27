@@ -66,6 +66,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     private const int FootstepTicks = 14;
 
+    // How hard the view shakes when a Breakable breaks, in percent of the most trauma: a tap, under a hit's.
+    private const int BreakShake = 8;
+
     // The music surges with the Wizard down to this many Hearts.
     private const int LowHearts = 2;
 
@@ -104,6 +107,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly Entity _wizard;
     private readonly WorldRenderer _renderer;
     private readonly StructureView _props;
+    private readonly BreakableView _breakables;
     private readonly DoorView _doorView;
     private readonly StairsView _stairs;
     private readonly FloorView _view;
@@ -207,6 +211,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Add(_walk);
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
+        _run.Register<Breakable>();
         var rng = _run.Stream("wand.wizard");
         _projectiles = new ProjectileSystem(_layer, _braziers);
         _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? [], rng), _projectiles);
@@ -230,6 +235,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
+        _breakables = new BreakableView(_props, _effects);
         _doorView = new DoorView(atlas, _effects);
         _stairs = new StairsView(atlas, _effects);
         var frames = SpriteNames.WizardPoses().ToList();
@@ -289,7 +295,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>The Floor's Encounters.</summary>
     public EncounterSystem Encounters => _encounters;
 
-    /// <summary>The Entities: the Wizard, the enemies, their Shots, the Projectiles and the Loose Spells.</summary>
+    /// <summary>The Entities: the Wizard, the enemies, their Shots, the Projectiles, the Loose Spells and the Breakables.</summary>
     public World World => _run.World;
 
     /// <summary>The Wizard's Wand.</summary>
@@ -415,6 +421,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _effects.Step();
         _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Orb(at, stepped.Aim), stepped.Aim, _ticks, Settings.Flashes);
         _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks, _lobs.Splashes);
+        _breakables.Record(_projectiles.Broken);
         foreach (var (what, where, kind) in _enemies.Events)
         {
             if (what == EnemyEvent.Impact)
@@ -534,6 +541,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
+        foreach (ref var chunk in _run.World.Query(BreakableView.Standing))
+        {
+            var breakables = chunk.GetSpan<Breakable>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                writer.WriteLine(string.Create(inv, $"breakable: {breakables[i].Look.ToString().ToLowerInvariant()} x={positions[i].CellX} y={positions[i].CellY} spill={breakables[i].Spill.ToString().ToLowerInvariant()}"));
+            }
+        }
+
         _run.DumpState(writer);
         _layer.DumpState(writer);
     }
@@ -554,6 +571,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
         _run.World.Destroy(Lobs);
+        _run.World.Destroy(BreakableView.Standing);
         _effects.Clear();
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
@@ -564,6 +582,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _floorProps.AddRange(_chunks.Structures(depth).SelectMany(s => s.Props));
         _braziers.Clear();
         _braziers.AddRange(_floorProps.Where(p => p.Kind == PropKind.Brazier).Select(p => (p.X, p.Y)));
+        foreach (var room in _chunks.Structures(depth).OfType<RoomScript>())
+        {
+            foreach (var (breakable, bx, by) in room.Breakables)
+            {
+                _run.World.Create(Position.FromCells(bx, by), breakable);
+            }
+        }
+
         _vented.Clear();
         _vented.AddRange(_chunks.Structures(depth).OfType<RoomScript>().Where(r => r.Vents.Count > 0));
         var (x, y) = Floor.Plan.ShapeOf(Floor.Plan.Start).Center;
@@ -656,13 +682,18 @@ public sealed class FloorScene : IPlayScene, IDisposable
         return open || _map.IsOpen;
     }
 
-    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met, what Burning took from enemies, the enemies slain and a hurt.</summary>
+    /// <summary>Tells the game feel what the tick did: a cast, what the Projectiles met and broke, what Burning took from enemies, the enemies slain and a hurt.</summary>
     private void Feel(in TickInput input, int health)
     {
         _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
         foreach (var (x, y, damage) in _health.Burns)
         {
             _feel.Wounded(x, y, damage);
+        }
+
+        if (_projectiles.Broken.Count > 0)
+        {
+            _feel.Shake(BreakShake);
         }
 
         foreach (var (what, _, _, _) in _health.Events)
@@ -783,6 +814,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
             Cues.Raise(impact, _run.Content.Spells[impact.Spell], wizard.CellX, wizard.CellY);
         }
 
+        foreach (var (_, x, y) in _projectiles.Broken)
+        {
+            Cues.Raise(SoundCue.Shatter, x - wizard.CellX, y - wizard.CellY);
+        }
+
         if (_loose.Taken.Count > 0)
         {
             Cues.Raise(SoundCue.SpellFound);
@@ -846,6 +882,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Lights.Field.Roofed = true;
         _renderer.Lights.Detail = Settings.Lighting;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
+        _breakables.Queue(_renderer, camera, target.Width, target.Height, _run.World, _ticks);
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         _stairs.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks, _layer);
         QueueFloorLights(_renderer.Lights);

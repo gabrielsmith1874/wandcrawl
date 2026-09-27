@@ -106,6 +106,49 @@ public class RoomDressingTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Breakables_stand_by_the_walls_off_the_lanes_and_doorways_on_dry_open_floor_clear_of_props(ulong seed)
+    {
+        foreach (var room in Rooms(seed))
+        {
+            var (shape, clear) = (room.Shape, Clear(room.Shape));
+            Assert.InRange(room.Breakables.Count, 0, RoomScript.MostBreakables);
+            foreach (var (breakable, x, y) in room.Breakables)
+            {
+                var box = Box.Around(x, y, x, y, Reach[breakable.Look]);
+                Assert.False(clear.Exists(c => Overlap(box, c)), $"{breakable} at ({x}, {y}) in {room.GetType().Name} stands in a lane or the middle.");
+                Assert.False(shape.Doors.Any(d => Overlap(box, d.Opening.Inset(-4))), $"{breakable} at ({x}, {y}) in {room.GetType().Name} stands in a doorway.");
+                var fromWall = Math.Min(Math.Min(x - shape.Inside.Left, shape.Inside.Right - x), Math.Min(y - shape.Inside.Top, shape.Inside.Bottom - y));
+                Assert.True(fromWall < 22, $"{breakable} at ({x}, {y}) in {room.GetType().Name} stands {fromWall} Cells from the walls.");
+
+                var cell = room.CellAt(x, y, default);
+                Assert.True(cell.IsBare && !FootingCatalog.Of(cell).Impassable && MaterialCatalog.Get(cell.Material).Phase == MaterialPhase.Solid, $"{breakable} in {room.GetType().Name} stands on {cell.Material}.");
+                Assert.DoesNotContain(room.Props, p => p.Kind < PropKind.Bones && Math.Max(Math.Abs(p.X - x), Math.Abs(p.Y - y)) < 6);
+                Assert.DoesNotContain(room.Breakables, o => o != (breakable, x, y) && Math.Max(Math.Abs(o.X - x), Math.Abs(o.Y - y)) < 6);
+            }
+        }
+    }
+
+    [Fact]
+    public void Mapped_rooms_stand_breakables_and_a_bosss_arena_none()
+    {
+        var rooms = Enumerable.Range(1, 12).SelectMany(s => Rooms((ulong)s)).ToList();
+        var mapped = rooms.OfType<MappedRoomScript>().ToList();
+
+        Assert.All(rooms.Where(r => r is not MappedRoomScript), r => Assert.Empty(r.Breakables));
+        Assert.True(mapped.Count(r => r.Breakables.Count > 0) * 4 >= mapped.Count * 3, "Most mapped Rooms stand no Breakables.");
+        Assert.Contains(mapped, r => r.Breakables.Any(b => b.Breakable.Spill == MaterialId.Oil));
+    }
+
+    [Fact]
+    public void A_rooms_breakables_are_the_same_every_time_it_is_built()
+    {
+        static List<string> All(ulong seed) => [.. Rooms(seed).SelectMany(r => r.Breakables.Select(b => b.ToString()))];
+
+        Assert.Equal(All(5), All(5));
+    }
+
     private static IEnumerable<RoomScript> Rooms(ulong seed)
     {
         var chunks = new FloorChunks(seed, Content.Base);

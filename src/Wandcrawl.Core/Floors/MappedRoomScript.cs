@@ -9,6 +9,7 @@ namespace Wandcrawl.Core.Floors;
 /// Walls stand exactly where the map puts them; every other edge between glyphs is roughened by noise,
 /// so pools, moss and sand do not run in straight lines. The lanes to the Doors and the middle are laid
 /// with the map's Ground whatever the map puts there, and no prop or Vent that would reach them is kept.
+/// Breakables are scattered by the walls once the marks are placed.
 /// </summary>
 public sealed class MappedRoomScript : RoomScript
 {
@@ -47,6 +48,8 @@ public sealed class MappedRoomScript : RoomScript
                 }
             }
         }
+
+        ScatterBreakables();
     }
 
     public RoomMap Map { get; }

@@ -1,4 +1,6 @@
+using Arch.Core;
 using Wandcrawl.Core.Enemies;
+using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
@@ -13,6 +15,11 @@ namespace Wandcrawl.Tests.Core.Floors;
 
 public class FloorSceneTests
 {
+    private static readonly QueryDescription Breakables = new QueryDescription().WithAll<Breakable, Position>();
+
+    private static List<(int X, int Y)> Planned(FloorChunks chunks, int depth) =>
+        [.. chunks.Structures(depth).OfType<RoomScript>().SelectMany(r => r.Breakables.Select(b => (b.X, b.Y)))];
+
     [Fact]
     public void The_wizard_starts_on_open_floor_in_the_middle_of_the_start_room()
     {
@@ -101,6 +108,21 @@ public class FloorSceneTests
         Assert.Equal(next.Start, next.RoomAt(at.CellX, at.CellY));
         Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
         Assert.Equal(FloorScene.WizardHealth, scene.Health.Points);
+        Assert.Equal(Planned(new FloorChunks(seed, Content.Base), 2).Count, scene.World.CountEntities(Breakables));
+    }
+
+    [Fact]
+    public void A_floor_stands_the_breakables_its_rooms_place_and_none_in_the_boss_room()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
+        var scene = (FloorScene)host.Scene;
+        var plan = scene.Floor.Plan;
+        var standing = new List<(int X, int Y)>();
+        scene.World.Query(Breakables, (ref Position at) => standing.Add((at.CellX, at.CellY)));
+
+        Assert.Equal(Planned(new FloorChunks(1, Content.Base), 1).Order(), standing.Order());
+        Assert.True(standing.Select(b => plan.RoomAt(b.X, b.Y)).Distinct().Count() >= plan.Rooms.Count / 2);
+        Assert.DoesNotContain(standing, b => plan.RoomAt(b.X, b.Y) == plan.Exit);
     }
 
     [Theory]

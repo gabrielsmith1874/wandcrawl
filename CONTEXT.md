@@ -187,6 +187,10 @@ How much larger a Projectile reaches: how near it must pass a body to hit it, an
 A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand where it fits: a Projectile into the first empty place, a Modifier into the first empty Socket whose Projectile holds none of its Family; a Wand with no room leaves it lying.
 _Avoid_: Pickup
 
+**Breakable**:
+An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood. Nothing collides with it, and no Chain or Homing seeks it.
+_Avoid_: Destructible, pot
+
 **Training Dummy**:
 A straw figure on a post that Projectiles hit and that counts the damage they deal. It never dies and never moves; it stands where Spells are tried out.
 _Avoid_: Target dummy, test enemy
