@@ -307,7 +307,7 @@ The short scene that plays as a Boss rises in its Room: the view settles on the 
 _Avoid_: Cutscene
 
 **Epithet**:
-The line shown under a Boss's name in its Boss Intro, such as the Brood Mother's "Matron of the Deep Nest".
+The line shown under a Boss's name in its Boss Intro, such as the Brood Mother's "Matron of the Deep Nest", or under a Calamity's name in its banner.
 
 **Add**:
 An enemy a Boss summons during its fight, rising behind the spawn Telegraph. A Boss's Adds die with it.
@@ -317,8 +317,14 @@ _Avoid_: Minion
 The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
 
 **Calamity**:
-A rare, deadly turn a guarded Room other than the Boss Room may take as its Doors lock, rolled when its Floor begins and announced by a banner: burning oil raining down on the Wizard, more waves of enemies, enemies of the Floor below, or a full pack with more Health.
+A rare, deadly turn a guarded Room other than the Boss Room may take as its Doors lock, rolled when its Floor begins and announced by a banner.
 _Avoid_: Room event, random event, curse
+
+**Wave**:
+One group of the enemies a Calamity sends into its Room, each spawning once the one before is slain.
+
+**Barrage**:
+The Lobs a Calamity drops on the Wizard from its Room's ceiling, time after time, while the fight lasts.
 
 **Health**:
 What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.
@@ -339,7 +345,7 @@ What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls sto
 _Avoid_: Bullet, enemy projectile
 
 **Lob**:
-A glob of a Material an enemy throws in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
+A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
 
 **Burning**:
 Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
