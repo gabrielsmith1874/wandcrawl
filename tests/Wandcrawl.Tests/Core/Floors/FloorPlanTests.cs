@@ -152,7 +152,7 @@ public class FloorPlanTests
     public void Every_floor_rolls_every_room_kind_of_its_own_and_none_of_another_floors()
     {
         var kinds = Content.Base.RoomKinds;
-        Assert.Equal(3, Content.Base.LastFloor);
+        Assert.Equal(6, Content.Base.LastFloor);
         foreach (var depth in Content.Base.Floors)
         {
             var seen = Enumerable.Range(1, 16).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth).Rooms.Select(r => r.Kind)).ToHashSet();
