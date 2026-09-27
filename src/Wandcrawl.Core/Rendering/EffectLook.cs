@@ -32,8 +32,8 @@ public sealed record EffectLook(Ramp Colors, Rgba32 Light)
     /// <summary>Steam, pale and cool.</summary>
     public static EffectLook Steam { get; } = new(Ramp.Of(0x5e5c6c, 0x7e7c8c, 0xa6a4b2, 0xd0cfd8, 0xeceaf2), new(200, 210, 230));
 
-    /// <summary>Shards of fired clay, the Palette's Rust.</summary>
-    public static EffectLook Clay { get; } = new(Ramp.Of(0x24120e, 0x4a2216, 0x76381e, 0xa6582a, 0xd08a44, 0xf0c078), Rgba32.Black);
+    /// <summary>Shards of fired clay: the Palette's Rust without its highlight, which would read as a spark or fire.</summary>
+    public static EffectLook Clay { get; } = new(Ramp.Of(0x24120e, 0x4a2216, 0x76381e, 0xa6582a, 0xd08a44), Rgba32.Black);
 
     /// <summary>Splinters of wood, the Palette's Wood.</summary>
     public static EffectLook Wood { get; } = new(Ramp.Of(0x1e1218, 0x3a2220, 0x5e3a28, 0x8a5a36, 0xb4804c), Rgba32.Black);

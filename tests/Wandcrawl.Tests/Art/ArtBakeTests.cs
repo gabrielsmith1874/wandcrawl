@@ -14,7 +14,7 @@ public class ArtBakeTests
     {
         static List<Rgba32> Colors(Ramp ramp) => [.. Enumerable.Range(0, ramp.Count).Select(i => ramp[i])];
 
-        Assert.Equal(Colors(Palette.Rust), Colors(EffectLook.Clay.Colors));
+        Assert.Equal(Colors(Palette.Rust)[..^1], Colors(EffectLook.Clay.Colors));
         Assert.Equal(Colors(Palette.Wood), Colors(EffectLook.Wood.Colors));
     }
 

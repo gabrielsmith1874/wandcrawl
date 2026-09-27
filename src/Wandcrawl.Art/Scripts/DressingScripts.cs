@@ -294,7 +294,8 @@ internal static class DressingScripts
             {
                 var onTop = row < top;
                 var plank = onTop ? column % 4 == 3 : row % 3 == 2;
-                c.Put(x + column, y + row, Palette.Wood, (onTop ? 0.72 : 0.42) - (0.015 * column) - (plank ? 0.14 : 0));
+                // The front stays a step above a dark floor, so a crate reads whole, not as a lid alone.
+                c.Put(x + column, y + row, Palette.Wood, (onTop ? 0.72 : 0.56) - (0.015 * column) - (plank ? (onTop ? 0.14 : 0.08) : 0));
             }
         }
 
