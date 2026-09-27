@@ -287,7 +287,7 @@ _Avoid_: Bullet, enemy projectile
 A glob of a Material an enemy throws in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
 
 **Burning**:
-Said of the Wizard or an enemy that fire has set alight: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
+Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
 **Game Over**:
 The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.

@@ -17,10 +17,12 @@ public enum BodyEvent : byte
 /// <summary>
 /// Tends every body with Health, the Wizard first, then the enemies in Entity order: counts down its
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
-/// sets it Burning; Burning hurts an enemy now and then, never the Wizard, and sets alight whatever
-/// burns underfoot, until it burns out or water puts it out. An enemy with no Health left is slain and taken out of the world.
+/// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
+/// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
+/// or water puts it out. An enemy with no Health left is slain and taken out of the world.
 /// </summary>
-public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
+/// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
+public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
 {
     /// <summary>Ticks the Wizard burns, and the steps standing in fire keeps it alight by; a whole number of the one in the other.</summary>
     public const int WizardBurnTicks = 70;
@@ -41,6 +43,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
 
     private readonly List<Entity> _slain = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
+    private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     /// <summary>What happened to bodies on the last tick. Output for sound and sight, never read back.</summary>
     public IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> Events => _events;
@@ -87,6 +90,20 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
         _slain.Clear();
     }
 
+    /// <summary>Whether world Cell (<paramref name="x"/>, <paramref name="y"/>) is within <paramref name="reach"/> Cells of one of <paramref name="braziers"/>, across and down alike.</summary>
+    internal static bool NearFlame(IReadOnlyList<(int X, int Y)> braziers, int x, int y, int reach)
+    {
+        for (var i = 0; i < braziers.Count; i++)
+        {
+            if (Math.Abs(braziers[i].X - x) <= reach && Math.Abs(braziers[i].Y - y) <= reach)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace)
     {
         if (health.Dead)
@@ -121,7 +138,8 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
             return;
         }
 
-        if (underfoot == MaterialId.Fire)
+        // An enemy's body touches a brazier's flame while its foot is within its radius of the brazier's.
+        if (underfoot == MaterialId.Fire || (kind is not null && NearFlame(_braziers, x, y, radius)))
         {
             if (health.Burning == 0)
             {

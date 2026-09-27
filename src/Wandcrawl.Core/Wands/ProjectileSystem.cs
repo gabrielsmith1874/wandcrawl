@@ -32,11 +32,12 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
 /// sets it Burning); one carrying a Payload releases it where it hits, around the way it
 /// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
-/// flies through gives it a fire trail; and a
+/// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
 /// </summary>
-public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
+/// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
+public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
 {
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly QueryDescription Dummies = new QueryDescription().WithAll<Dummy, Position>();
@@ -44,6 +45,9 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 
     /// <summary>How far past an enemy's body a Projectile's ground point may pass and still hit it, in Cells.</summary>
     public const int EnemyReach = 2;
+
+    /// <summary>How near a lit brazier's foot a Projectile's ground point passes through its flame, in Cells across and down alike.</summary>
+    public const int FlameReach = 3;
 
     /// <summary>How hard a Projectile knocks an enemy, in sub-Cells per tick at first.</summary>
     public const int EnemyKnock = Position.SubCells * 2;
@@ -55,6 +59,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
     private readonly List<(Entity Entity, Position At)> _dummies = [];
     private readonly List<(Entity Entity, Position At, int Reach, int Knock)> _enemies = [];
     private readonly List<Impact> _impacts = [];
+    private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     // How a leg of flight ended: still flying, turned off a wall, or gone.
     private enum Flight
@@ -291,7 +296,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
         var trail = p.Stats.Trail;
         if (trail == MaterialId.None)
         {
-            if (cell.Material == MaterialId.Fire)
+            if (cell.Material == MaterialId.Fire || HealthSystem.NearFlame(_braziers, x, y, FlameReach))
             {
                 p.Stats = p.Stats with { Trail = MaterialId.Fire };
                 _impacts.Add(new(ImpactKind.Kindle, p.Spell, x, y));

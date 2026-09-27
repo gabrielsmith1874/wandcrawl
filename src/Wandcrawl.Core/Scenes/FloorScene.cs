@@ -108,6 +108,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
 
+    // The foot of every brazier on the Floor, all lit, whose flames set enemies Burning and light Projectiles.
+    private readonly List<(int X, int Y)> _braziers = [];
+
     // The Floor's Rooms that have Vents, in the order of its Rooms.
     private readonly List<RoomScript> _vented = [];
 
@@ -191,12 +194,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
-        _projectiles = new ProjectileSystem(_layer);
+        _projectiles = new ProjectileSystem(_layer, _braziers);
         _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
         _shots = new ShotSystem(_wizard, _layer);
         _lobs = new LobSystem(_wizard, _layer);
-        _health = new HealthSystem(_wizard, _layer);
+        _health = new HealthSystem(_wizard, _layer, _braziers);
         _enemies = new EnemySystem(_wizard, _layer, _run.Stream("enemies.brains"));
         _encounters = new EncounterSystem(_wizard, _layer, _run.Stream("enemies.encounters"), _enemies);
         _run.Add(_wand);
@@ -500,6 +503,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _floorProps.Clear();
         _floorProps.AddRange(_chunks.Structures(depth).SelectMany(s => s.Props));
+        _braziers.Clear();
+        _braziers.AddRange(_floorProps.Where(p => p.Kind == PropKind.Brazier).Select(p => (p.X, p.Y)));
         _vented.Clear();
         _vented.AddRange(_chunks.Structures(depth).OfType<RoomScript>().Where(r => r.Vents.Count > 0));
         var (x, y) = Floor.Plan.ShapeOf(Floor.Plan.Start).Center;

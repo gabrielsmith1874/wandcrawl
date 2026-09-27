@@ -17,7 +17,7 @@ internal sealed class Arena : IDisposable
 {
     public const int WallX = 60;
 
-    public Arena(Func<int, int, Cell?>? cellAt = null)
+    public Arena(Func<int, int, Cell?>? cellAt = null, IReadOnlyList<(int X, int Y)>? braziers = null)
     {
         Layer = Layers.Create((x, y) => x >= WallX ? Cell.Bare(MaterialId.Masonry, 90) : cellAt?.Invoke(x, y) ?? Cell.Bare(MaterialId.Flagstone, 50));
         Run = new Run(1, Content.Base);
@@ -30,11 +30,11 @@ internal sealed class Arena : IDisposable
         Run.Register<Projectile>();
         TheWizard = World.Create(Position.FromCells(0, 0), default(Wizard), new Health(10, 10));
         Run.Add(new WizardSystem(TheWizard, Layer));
-        Projectiles = new ProjectileSystem(Layer);
+        Projectiles = new ProjectileSystem(Layer, braziers);
         Run.Add(Projectiles);
         Run.Add(new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains")));
         Shots = new ShotSystem(TheWizard, Layer);
-        Bodies = new HealthSystem(TheWizard, Layer);
+        Bodies = new HealthSystem(TheWizard, Layer, braziers);
         Run.Add(Shots);
         Run.Add(new LobSystem(TheWizard, Layer));
         Run.Add(Bodies);
@@ -178,6 +178,30 @@ public class EnemyTests
         arena.World.Get<Position>(enemy) = Position.FromCells(-40, 30);
         arena.Step();
         Assert.Equal(0, arena.World.Get<Health>(enemy).Burning);
+    }
+
+    [Fact]
+    public void A_brazier_sets_an_enemy_touching_it_burning_but_not_one_clear_of_it()
+    {
+        using var arena = new Arena(braziers: [(10, 30)]);
+        var touching = arena.Spawn(EnemyKind.Chaser, 13, 30);
+        var clear = arena.Spawn(EnemyKind.Chaser, 30, 30);
+
+        arena.Step();
+
+        Assert.True(arena.World.Get<Health>(touching).Burning > 0);
+        Assert.Contains(arena.Bodies.Events, e => e.What == BodyEvent.Ignited);
+        Assert.Equal(0, arena.World.Get<Health>(clear).Burning);
+    }
+
+    [Fact]
+    public void A_brazier_never_sets_the_wizard_burning()
+    {
+        using var arena = new Arena(braziers: [(0, 0)]);
+
+        arena.Step(10);
+
+        Assert.Equal(0, arena.WizardHealth.Burning);
     }
 
     [Fact]
