@@ -150,7 +150,7 @@ _Avoid_: Bullet
 The kind of Spell that sits in a Socket and changes only the Projectile of its place and that Projectile's Payloads, such as more damage, and raises their cost by its Mana Multiplier.
 
 **Socket**:
-Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
+Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place starts with; combining two of a Projectile grows a place by one, twice at most.
 
 **Mana Multiplier**:
 The percent a Modifier multiplies the Mana cost of its Projectile and that Projectile's Payloads by.
@@ -162,7 +162,7 @@ A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, c
 The Modifiers that count as one under a Projectile: a Modifier and its stronger form, such as Damage+ and Damage++. A Projectile holds at most one Modifier of each Family.
 
 **Combine**:
-To put a Modifier down on the same Modifier in the Wand, which turns the two into its stronger form, written with a second "+", and frees a Socket. A stronger form combines no further.
+To put a Spell down on the same Spell in the Wand. Two of a Modifier turn into its stronger form, written with a second "+", and free a Socket; a stronger form combines no further. Two of a Projectile become one, and the place it was put on grows by a Socket, at most twice.
 _Avoid_: Fuse, upgrade
 
 **Chain**:
