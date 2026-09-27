@@ -19,7 +19,9 @@ public enum BodyEvent : byte
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
 /// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
-/// or water puts it out. An enemy with no Health left is slain and taken out of the world.
+/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy with no
+/// Health left is slain, drops its Gold as Coins where it fell, and is taken out of the world. A Run that
+/// holds enemies worth Gold registers <see cref="Coin"/>, so the Coins are hashed.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
@@ -42,16 +44,22 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
 
     private readonly List<Entity> _slain = [];
+    private readonly List<(int X, int Y, int Gold)> _drops = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
+    private readonly List<(int X, int Y, int Damage)> _burns = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     /// <summary>What happened to bodies on the last tick. Output for sound and sight, never read back.</summary>
     public IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> Events => _events;
 
+    /// <summary>Where Burning hurt an enemy on the last tick, in Cells, and by how much. Output for sight, never read back.</summary>
+    public IReadOnlyList<(int X, int Y, int Damage)> Burns => _burns;
+
     public void Update(Run run)
     {
         var world = run.World;
         _events.Clear();
+        _burns.Clear();
         if (world.Get<Wizard>(wizard).Vanished)
         {
             // A vanished Wizard is not there to be pushed.
@@ -59,7 +67,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
             (held.KnockX, held.KnockY) = (0, 0);
         }
 
-        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace);
+        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace, false);
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -73,11 +81,16 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
                 }
 
                 var kind = enemies[i].Kind;
-                Tend(ref healths[i], ref positions[i], run.Content.Enemies[kind].Radius, kind, EnemyBurnTicks, EnemyBurnEvery, EnemyBurnDamage, 0);
+                var def = run.Content.Enemies[kind];
+                Tend(ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame);
                 if (healths[i].Dead)
                 {
                     _slain.Add(chunk.Entities[i]);
                     _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                    if (enemies[i].Gold > 0)
+                    {
+                        _drops.Add((positions[i].CellX, positions[i].CellY, enemies[i].Gold));
+                    }
                 }
             }
         }
@@ -88,6 +101,12 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         _slain.Clear();
+        foreach (var (x, y, gold) in _drops)
+        {
+            CoinSystem.Drop(world, layer, x, y, gold);
+        }
+
+        _drops.Clear();
     }
 
     /// <summary>Whether world Cell (<paramref name="x"/>, <paramref name="y"/>) is within <paramref name="reach"/> Cells of one of <paramref name="braziers"/>, across and down alike.</summary>
@@ -104,7 +123,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         return false;
     }
 
-    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace)
+    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame)
     {
         if (health.Dead)
         {
@@ -139,7 +158,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         // An enemy's body touches a brazier's flame while its foot is within its radius of the brazier's.
-        if (underfoot == MaterialId.Fire || (kind is not null && NearFlame(_braziers, x, y, radius)))
+        if (aflame || underfoot == MaterialId.Fire || (kind is not null && NearFlame(_braziers, x, y, radius)))
         {
             if (health.Burning == 0)
             {
@@ -159,9 +178,10 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         // Hurt(0) would still grant Grace and flash, so a body that takes no burn damage is never hurt.
-        if (--health.Burning % burnEvery == 0 && burnDamage > 0)
+        var points = health.Points;
+        if (--health.Burning % burnEvery == 0 && burnDamage > 0 && health.Hurt(burnDamage, grace) && kind is not null)
         {
-            health.Hurt(burnDamage, grace);
+            _burns.Add((x, y, points - health.Points));
         }
 
         if (health.Burning % SpreadEvery == 0 && underfoot != MaterialId.Fire && MaterialCatalog.Get(underfoot).BurnTicks > 0)

@@ -83,6 +83,21 @@ public enum SoundCue : byte
 
     /// <summary>A Projectile explodes in a Blast.</summary>
     Explosion,
+
+    /// <summary>The Cinder Colossus starts the Telegraph of an attack.</summary>
+    ColossusRoar,
+
+    /// <summary>A charging body slams into a wall.</summary>
+    Slam,
+
+    /// <summary>The Rime Lich starts the Telegraph of an attack.</summary>
+    LichWail,
+
+    /// <summary>The Wizard picks up Gold.</summary>
+    Coin,
+
+    /// <summary>The Wizard buys a Ware in the Shop.</summary>
+    Buy,
 }
 
 /// <summary>

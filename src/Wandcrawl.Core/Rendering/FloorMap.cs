@@ -10,7 +10,8 @@ namespace Wandcrawl.Core.Rendering;
 
 /// <summary>
 /// A debug overview of a whole Floor, one pixel per Cell, as its source generates it: each Cell in its
-/// Material's color, lighter the higher it stands and dark where it is rock; props as dots; each Room
+/// Material's color, lighter the higher it stands and dark where it is rock; props as dots, Breakables
+/// as faint ones; each Room
 /// labeled with its index and kind, the start and the exit marked. For the tools, not the game.
 /// </summary>
 public static class FloorMap
@@ -40,6 +41,11 @@ public static class FloorMap
         foreach (var prop in structures.SelectMany(s => s.Props))
         {
             map.FillRect(prop.X - area.Left - 2, prop.Y - area.Top - 2, 5, 5, prop.Kind == PropKind.Brazier ? UiDraw.Gold : UiDraw.Ink);
+        }
+
+        foreach (var (_, x, y) in structures.OfType<RoomScript>().SelectMany(r => r.Breakables))
+        {
+            map.FillRect(x - area.Left - 2, y - area.Top - 2, 5, 5, UiDraw.Faint);
         }
 
         foreach (var room in plan.Rooms)

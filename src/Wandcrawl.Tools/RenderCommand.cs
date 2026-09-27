@@ -71,7 +71,13 @@ public sealed record RenderCommand(string Scene, ulong Seed, int Ticks, string O
     {
         var atlas = ArtBake.Atlas();
         using var host = new SimulationHost(Content.Base.CreateScene(Scene, Seed, atlas));
-        host.Run(Ticks);
+        if (Ticks > 0 && host.Scene is FloorScene { Choice.IsOpen: true })
+        {
+            // Spark Bolt, highlighted as the Spell Choice opens, so the run plays; replay an Input Log to see the choice.
+            host.Step(TickInput.Idle with { Actions = InputActions.Confirm });
+        }
+
+        host.Run(Ticks - (int)host.Tick);
 
         var frame = Framebuffer.CreateWorld();
         host.Render(frame);

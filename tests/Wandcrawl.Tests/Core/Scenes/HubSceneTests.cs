@@ -34,7 +34,7 @@ public class HubSceneTests
         host.Step(South);
         var at = scene.WizardPosition;
 
-        for (var i = 1; i < Descent.Ticks; i++)
+        for (var i = 1; i < TrapdoorDrop.Ticks; i++)
         {
             host.Step(Busy);
             Assert.Null(scene.NextScene);
@@ -94,26 +94,6 @@ public class HubSceneTests
         Assert.Equal((FloorScene.Name, 5UL), (session.SceneName, session.Seed));
         Assert.Equal(0, session.Host.Tick);
         Assert.Equal(FloorScene.Name, session.Log().Scene);
-    }
-
-    [Fact]
-    public void Every_floor_begins_with_the_wizard_held_while_it_falls_in_and_lands()
-    {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
-        var scene = (FloorScene)host.Scene;
-        var at = scene.WizardPosition;
-        var busy = new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.Cast);
-        for (var i = 0; i < Descent.ArrivalTicks; i++)
-        {
-            Assert.True(scene.Arriving);
-            host.Step(busy);
-        }
-
-        Assert.False(scene.Arriving);
-        Assert.Equal(at, scene.WizardPosition);
-        Assert.Equal(0, scene.World.CountEntities(Flying));
-        host.Step(busy);
-        Assert.NotEqual(at, scene.WizardPosition);
     }
 
     private static void WalkToTrapdoor(SimulationHost host, HubScene scene)

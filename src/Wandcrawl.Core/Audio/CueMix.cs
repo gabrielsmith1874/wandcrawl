@@ -65,6 +65,13 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
         SoundCue.BossRing => new(Bus.Sfx, 2, 2, 200) { Positional = true, PitchCents = 50 },
         SoundCue.BossSlain => new(Bus.Sfx, 3, 1, 1000) { DuckDb = 6, DuckMs = 900, PitchCents = 0 },
         SoundCue.BossLand => new(Bus.Sfx, 3, 1, 500) { DuckDb = 4, DuckMs = 500, PitchCents = 0 },
+        SoundCue.ColossusRoar => new(Bus.Sfx, 3, 1, 400) { Positional = true, DuckDb = 2, DuckMs = 300, PitchCents = 40 },
+        SoundCue.Slam => new(Bus.Sfx, 3, 1, 300) { Positional = true, DuckDb = 3, DuckMs = 300, PitchCents = 30 },
+        SoundCue.LichWail => new(Bus.Sfx, 3, 1, 400) { Positional = true, DuckDb = 2, DuckMs = 300, PitchCents = 40 },
+
+        // Several Coins taken at once are one brighter chink, never a pile of them.
+        SoundCue.Coin => new(Bus.Sfx, 2, 2, 60) { PitchCents = 80, MergeDb = 0.5f },
+        SoundCue.Buy => new(Bus.Sfx, 3, 1, 200) { DuckDb = 3, DuckMs = 300, PitchCents = 0 },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No mix for this cue."),
     };
 }

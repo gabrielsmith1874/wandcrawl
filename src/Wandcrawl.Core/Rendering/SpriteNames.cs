@@ -86,6 +86,9 @@ public static class SpriteNames
     /// <summary>The stone stand a Spell waits on to be found.</summary>
     public const string Pedestal = "pedestal";
 
+    /// <summary>A Coin lies in <see cref="CoinFrames"/> frames: plain, then glinting.</summary>
+    public const int CoinFrames = 2;
+
     public const string Panel = "ui-panel";
     public const string PanelGold = "ui-panel-gold";
     public const string BarWell = "ui-bar";
@@ -124,10 +127,10 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich"];
 
     /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
-    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother"];
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich"];
 
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
@@ -160,6 +163,12 @@ public static class SpriteNames
     /// <summary>A clutch of cream eggs on a pad of silk, laid by the Brood Mother.</summary>
     public const string EggSac = "egg-sac";
 
+    /// <summary>The Shop's Stall: a counter draped in crimson, as wide as its row of Wares.</summary>
+    public const string Stall = "stall";
+
+    /// <summary>The Shopkeeper trembles in <see cref="ShopkeeperFrames"/> frames.</summary>
+    public const int ShopkeeperFrames = 2;
+
     /// <summary>Flat on the ground: a sheet of spider silk.</summary>
     public const string Web = "web";
 
@@ -181,12 +190,32 @@ public static class SpriteNames
     /// <summary>The red sigil that seals a locked Door.</summary>
     public const string DoorSeal = "door-seal";
 
+    /// <summary>Frames of the sigils round the Stairwell, pulsing while its stairs lead down.</summary>
+    public const int StairSigilFrames = 4;
+
+    /// <summary>The Stairwell seen from above: its stone rim and its steps going down into the dark.</summary>
+    public const string StairWell = "stair-well";
+
+    /// <summary>The Stairwell's rim alone, laid while fire burns on its steps or Materials cover much of them.</summary>
+    public const string StairRim = "stair-rim";
+
+    /// <summary>The red ward sealing the Stairwell while the Boss of its Room lives.</summary>
+    public const string StairWard = "stair-ward";
+
+    /// <summary>A stone post at a top corner of the Stairwell, its crystal lit once the stairs lead down, and dark before.</summary>
+    public const string StairPost = "stair-post";
+
+    public const string StairPostDark = "stair-post-dark";
+
     /// <summary>Minimap marks: the exit stairs, a Spell waiting on a Pedestal, a Room still guarded, and the Wizard.</summary>
     public const string MapStairs = "map-stairs";
 
     public const string MapSpell = "map-spell";
 
     public const string MapFoe = "map-foe";
+
+    /// <summary>The minimap's mark of the Shop.</summary>
+    public const string MapShop = "map-shop";
 
     public const string MapWizard = "map-wizard";
 
@@ -217,7 +246,7 @@ public static class SpriteNames
 
     public const string ChainAcross = "ui-chain-across";
 
-    /// <summary>The drop well: a void ringed in red runes.</summary>
+    /// <summary>The drop well: a void ringed in red sigils.</summary>
     public const string DropWell = "ui-drop-well";
 
     /// <summary>Every Sprite name, each once, in a fixed order.</summary>
@@ -275,11 +304,20 @@ public static class SpriteNames
 
     public static string BrazierLit(int frame) => string.Create(CultureInfo.InvariantCulture, $"brazier-lit-{frame}");
 
+    /// <summary>Frame <paramref name="frame"/> of the Shopkeeper cowering behind the Stall, hands over its head.</summary>
+    public static string Shopkeeper(int frame) => string.Create(CultureInfo.InvariantCulture, $"shopkeeper-{frame}");
+
+    /// <summary>A Coin of Gold on the ground, and in the interface beside the Wizard's Gold.</summary>
+    public static string Coin(int frame) => string.Create(CultureInfo.InvariantCulture, $"coin-{frame}");
+
     /// <summary>Frame <paramref name="frame"/> of a torch burning in its bracket on a Room's north wall.</summary>
     public static string Torch(int frame) => string.Create(CultureInfo.InvariantCulture, $"torch-{frame}");
 
     /// <summary>Frame <paramref name="frame"/> of a cluster of candles burning on the floor.</summary>
     public static string Candles(int frame) => string.Create(CultureInfo.InvariantCulture, $"candles-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of the sigils round the Stairwell, laid over it.</summary>
+    public static string StairSigils(int frame) => string.Create(CultureInfo.InvariantCulture, $"stair-sigils-{frame}");
 
     /// <summary>Frame <paramref name="frame"/> of a Door's iron gate seen from above, across a doorway in a north or south wall; frame 0 is shut.</summary>
     public static string DoorAcross(int frame) => string.Create(CultureInfo.InvariantCulture, $"door-across-{frame}");
@@ -386,6 +424,11 @@ public static class SpriteNames
         names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
         names.AddRange([Reticle, Dummy, DummyHit]);
         names.Add(Pedestal);
+        for (var f = 0; f < CoinFrames; f++)
+        {
+            names.Add(Coin(f));
+        }
+
         names.AddRange([Spit, SpawnSigil, HeartFull, HeartHalf, HeartEmpty]);
         for (var f = 0; f < FlameFrames; f++)
         {
@@ -393,7 +436,12 @@ public static class SpriteNames
             names.Add(Candles(f));
         }
 
-        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, EggSac, Bones, Crack, Rug, Pebbles, Web, Cobweb]);
+        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, EggSac, Stall, Bones, Crack, Rug, Pebbles, Web, Cobweb]);
+        for (var f = 0; f < ShopkeeperFrames; f++)
+        {
+            names.Add(Shopkeeper(f));
+        }
+
         for (var f = 0; f < GateFrames; f++)
         {
             names.Add(DoorAcross(f));
@@ -420,12 +468,19 @@ public static class SpriteNames
                 names.Add(Hero(facing, f));
             }
         }
+
         for (var f = 0; f < TrapdoorFrames; f++)
         {
             names.Add(Trapdoor(f));
         }
 
-        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
+        names.AddRange([StairWell, StairRim, StairWard, StairPost, StairPostDark]);
+        for (var f = 0; f < StairSigilFrames; f++)
+        {
+            names.Add(StairSigils(f));
+        }
+
+        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, MapShop, ManaGem]);
         names.AddRange([Staff, StaffPommel, StaffHead, GemSetting, SocketRing, ProjectileGem, ModifierGem, PayloadGem, Chain, ChainAcross, DropWell]);
         return names;
     }

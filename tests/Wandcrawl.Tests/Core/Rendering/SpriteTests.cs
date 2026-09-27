@@ -135,6 +135,48 @@ public class SpriteTests
     }
 
     [Fact]
+    public void A_clipped_sprite_draws_nothing_on_or_below_its_clip_row()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 10, SpriteLayer.Scenery, clip: 9);
+        batch.Draw(frame, atlas, default);
+
+        Assert.Equal(Red, frame[10, 8]);
+        Assert.NotEqual(Red, frame[10, 9]);
+        Assert.NotEqual(Red, frame[10, 10]);
+    }
+
+    [Fact]
+    public void A_standing_sprite_clipped_above_its_foot_leaves_no_shadow()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 16, SpriteLayer.Standing, clip: 12);
+        batch.Draw(frame, atlas, default);
+
+        Assert.All(frame.Pixels.ToArray(), p => Assert.Equal(default, p));
+    }
+
+    [Fact]
+    public void A_standing_sprite_clipped_just_below_its_foot_casts_no_shadow_on_the_clip_row()
+    {
+        var atlas = TwoSquares();
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(20, 20);
+
+        batch.Add(0, 10, 11, SpriteLayer.Standing, clip: 12);
+        batch.Draw(frame, atlas, default);
+
+        Assert.NotEqual(default, frame[10, 11]);
+        Assert.All(Enumerable.Range(0, 20), x => Assert.Equal(default, frame[x, 12]));
+    }
+
+    [Fact]
     public void Sprites_lower_on_screen_draw_over_those_behind_whatever_the_add_order()
     {
         var atlas = TwoSquares();
@@ -351,25 +393,6 @@ public class SpriteTests
         // Lifted to row 5, over the red square standing there, since it sorts at row 11.
         Assert.Equal(Blue, frame[10, 5]);
         Assert.NotEqual(Blue, frame[10, 11]);
-    }
-
-    [Fact]
-    public void A_cut_sprite_shows_only_on_its_rows_casts_no_shadow_and_is_marked_still()
-    {
-        var pixels = new Framebuffer(1, 5);
-        pixels.FillRect(0, 0, 1, 5, Red);
-        var atlas = new SpriteAtlas(pixels, [new("rope", 0, 0, 1, 5, 0, 4)]);
-        var batch = new SpriteBatch();
-        var frame = new Framebuffer(10, 10);
-        var drawn = new byte[frame.Pixels.Length];
-
-        // Rows 3 to 7 before the cut; only rows 5 and 6 show.
-        batch.AddCut(0, 4, 7, lift: 0, top: 5, bottom: 6);
-        batch.Draw(frame, atlas, new Camera(2, 2), drawn);
-
-        Assert.Equal([false, false, false, true, true, false, false], [.. Enumerable.Range(0, 7).Select(y => frame[2, y] == Red)]);
-        Assert.Equal(SpriteBatch.Still, drawn[(3 * 10) + 2] & SpriteBatch.Still);
-        Assert.All(frame.Pixels.ToArray(), p => Assert.True(p == Red || p == default));
     }
 
     private static SpriteAtlas TwoSquares()

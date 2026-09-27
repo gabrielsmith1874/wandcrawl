@@ -32,7 +32,8 @@ internal sealed class Arena : IDisposable
         Run.Add(new WizardSystem(TheWizard, Layer));
         Projectiles = new ProjectileSystem(Layer, braziers);
         Run.Add(Projectiles);
-        Run.Add(new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains")));
+        Enemies = new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains"));
+        Run.Add(Enemies);
         Shots = new ShotSystem(TheWizard, Layer);
         Bodies = new HealthSystem(TheWizard, Layer, braziers);
         Run.Add(Shots);
@@ -47,6 +48,8 @@ internal sealed class Arena : IDisposable
     public World World => Run.World;
 
     public Entity TheWizard { get; }
+
+    public EnemySystem Enemies { get; }
 
     public ShotSystem Shots { get; }
 
@@ -270,6 +273,49 @@ public class EnemyTests
     }
 
     [Fact]
+    public void Every_point_a_burning_enemy_loses_is_reported_where_it_stands()
+    {
+        using var arena = new Arena();
+        var enemy = arena.Spawn(EnemyKind.Chaser, 30, 40);
+        arena.World.Get<Health>(enemy).Burning = HealthSystem.EnemyBurnTicks;
+        var start = arena.World.Get<Health>(enemy).Points;
+
+        var reported = 0;
+        for (var i = 0; i < HealthSystem.EnemyBurnTicks; i++)
+        {
+            arena.Step();
+            var at = arena.World.Get<Position>(enemy);
+            foreach (var (x, y, damage) in arena.Bodies.Burns)
+            {
+                Assert.Equal((at.CellX, at.CellY), (x, y));
+                reported += damage;
+            }
+        }
+
+        Assert.True(reported > 0, "Burning hurts an enemy.");
+        Assert.Equal(start - arena.World.Get<Health>(enemy).Points, reported);
+    }
+
+    [Fact]
+    public void No_burn_is_reported_for_the_wizard_or_an_aflame_enemy_which_it_never_hurts()
+    {
+        using var arena = new Arena();
+        var cinderling = arena.Spawn(EnemyKind.Cinderling, 30, 40);
+        var (wizardBurned, cinderlingBurned) = (false, false);
+        for (var i = 0; i < HealthSystem.EnemyBurnTicks; i++)
+        {
+            var at = arena.World.Get<Position>(arena.TheWizard);
+            arena.Layer.Place(at.CellX, at.CellY, MaterialId.Fire);
+            arena.Step();
+            Assert.Empty(arena.Bodies.Burns);
+            wizardBurned |= arena.WizardHealth.Burning > 0;
+            cinderlingBurned |= arena.World.Get<Health>(cinderling).Burning > 0;
+        }
+
+        Assert.True(wizardBurned && cinderlingBurned, "Both burn.");
+    }
+
+    [Fact]
     public void A_burning_enemy_sets_the_oil_under_it_alight()
     {
         using var arena = new Arena((x, y) => y > 20 ? Cell.Bare(MaterialId.Oil, 50) : null);
@@ -373,6 +419,23 @@ public class EnemyTests
 
         Assert.Equal([(ShotEnd.Wall, Arena.WallX, 20), (ShotEnd.Steam, 20, -20)], ends.OrderBy(e => e.End));
         Assert.Equal(10, arena.WizardHealth.Points);
+    }
+
+    [Fact]
+    public void A_shot_flies_over_a_chasm_and_hits_the_wizard_beyond()
+    {
+        using var arena = new Arena((x, y) => x is >= 10 and < 20 ? Cell.Bare(MaterialId.Stone, 0) : null);
+        arena.World.Create(Position.FromCells(30, 0), new Shot(-Position.SubCells, 0, 1));
+        var ends = new List<(ShotEnd End, int X, int Y)>();
+
+        for (var i = 0; i < 40; i++)
+        {
+            arena.Step();
+            ends.AddRange(arena.Shots.Ends);
+        }
+
+        Assert.Equal(ShotEnd.Wizard, Assert.Single(ends).End);
+        Assert.Equal(9, arena.WizardHealth.Points);
     }
 
     [Fact]

@@ -107,7 +107,7 @@ public class BaseSpellsTests
     }
 
     [Fact]
-    public void The_starting_wand_holds_two_spark_bolts_in_five_places()
+    public void The_starting_wand_holds_one_spark_bolt_in_five_places()
     {
         var wand = BaseSpells.StartingWand(Content.Base, new Rng(1));
         var casts = new List<string>();
@@ -120,7 +120,7 @@ public class BaseSpellsTests
         }
 
         Assert.Equal(5, wand.Places.Count);
-        Assert.Equal(3, wand.Places.Count(p => p is null));
+        Assert.Equal(4, wand.Places.Count(p => p is null));
         Assert.Equal(["spark-bolt 3", "spark-bolt 3", "spark-bolt 3"], casts);
     }
 
@@ -140,6 +140,10 @@ public class BaseSpellsTests
     [InlineData("spark-bolt+damage-plus+damage-plus")]
     [InlineData("spark-bolt+damage-plus-plus+damage-plus")]
     [InlineData("spark-bolt+trigger+trigger")]
+    [InlineData("spark-bolt*3")]
+    [InlineData("spark-bolt*-1")]
+    [InlineData("spark-bolt*x")]
+    [InlineData("spark-bolt*1+damage-plus+fire-trail+trigger+projectile-plus")]
     public void A_deck_that_puts_a_spell_where_it_cannot_go_is_refused(string place)
     {
         Assert.ThrowsAny<ArgumentException>(() => BaseSpells.Make(Content.Base, BaseSpells.StartingStats, [place], new Rng(1)));
@@ -148,7 +152,7 @@ public class BaseSpellsTests
     [Fact]
     public void A_wand_spelled_out_is_made_again_alike()
     {
-        string[] deck = ["spark-bolt+damage-plus+trigger/bouncing-burst", "-+fire-trail", "bouncing-burst+projectile-plus"];
+        string[] deck = ["spark-bolt*2+damage-plus+fire-trail+projectile-plus+trigger/bouncing-burst", "-*1+fire-trail", "bouncing-burst+projectile-plus"];
         var wand = BaseSpells.Make(Content.Base, BaseSpells.StartingStats, deck, new Rng(1));
 
         Assert.Equal(deck, BaseSpells.Spell(Content.Base.Spells, wand));
