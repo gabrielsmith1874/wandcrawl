@@ -9,8 +9,8 @@ namespace Wandcrawl.Core.Wands;
 /// </summary>
 public record struct Projectile(SpellId Spell, ProjectileStats Stats, int Vx, int Vy, int Age, IReadOnlyList<CastProjectile>? Payload) : IStateHashed
 {
-    /// <summary>How high above its ground point a Projectile flies and is drawn: the height of the Wizard's held focus, in Cells.</summary>
-    public const int Height = 12;
+    /// <summary>How high above its ground point a Projectile flies and is drawn: the height the Wand floats at by the Wizard's chest, in Cells.</summary>
+    public const int Height = 10;
 
     public readonly void AddTo(StateHasher hasher)
     {

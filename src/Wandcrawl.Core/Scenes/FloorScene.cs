@@ -188,8 +188,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
-        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng));
         _projectiles = new ProjectileSystem(_layer);
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
         _shots = new ShotSystem(_wizard, _layer);
         _lobs = new LobSystem(_wizard, _layer);
@@ -365,7 +365,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
         _effects.Step();
-        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Focus(at, _run.World.Get<Wizard>(_wizard).FacingLeft), stepped.Aim, _ticks, Settings.Flashes);
+        _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Orb(at, stepped.Aim), stepped.Aim, _ticks, Settings.Flashes);
         _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks, _lobs.Splashes);
         _doorView.Step(Floor, _doors, _ticks);
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
@@ -745,15 +745,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
 
-        var facingLeft = _run.World.Get<Wizard>(_wizard).FacingLeft;
         var (sprite, flip, lift) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
         var grace = Health.Grace;
         var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
         var (rx, ry) = _feel.Recoil();
         _renderer.Sprites.AddWizard(sprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
-        var focus = WandSystem.Focus(wizard, facingLeft);
-        AimOrigin = (leaned.ScreenX(focus.CellX), leaned.ScreenY(focus.CellY - Projectile.Height));
-        _feel.Queue(_renderer.Lights, focus.CellX + rx, focus.CellY + ry, Settings.Flashes);
+        _feel.QueueWand(_renderer, wizard, _run.Input.Aim, sprite, Settings.Flashes);
+        AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);

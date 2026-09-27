@@ -35,6 +35,9 @@ public static class SpriteNames
     /// <summary>The ring on the ground under the Wizard that keeps it easy to find in a crowd.</summary>
     public const string WizardMarker = "marker-ring";
 
+    /// <summary>The Wand floating by the Wizard is drawn pointing each of as many ways as a Projectile (<see cref="Direction"/>), its orb outward.</summary>
+    public const int WandDirections = ProjectileDirections;
+
     public const string Brazier = "brazier";
     public const string Statue = "statue";
 
@@ -169,6 +172,9 @@ public static class SpriteNames
     /// <summary>The pale flash of a Wizard frame, with its silhouette, shown for a moment after the Wizard is hurt.</summary>
     public static string WizardHit(WizardFacing facing, bool walking, int frame) => Wizard(facing, walking, frame) + "-hit";
 
+    /// <summary>The Wand floating by the Wizard, pointing in <paramref name="direction"/> (<see cref="Direction"/>), pivoted on its orb.</summary>
+    public static string Wand(int direction) => string.Create(CultureInfo.InvariantCulture, $"wand-{direction}");
+
     /// <summary>Walk frame <paramref name="frame"/> of the enemy Sprite <paramref name="sprite"/>, one of <see cref="Enemies"/>.</summary>
     public static string Enemy(string sprite, int frame) => string.Create(CultureInfo.InvariantCulture, $"{sprite}-{frame}");
 
@@ -269,6 +275,11 @@ public static class SpriteNames
         }
 
         names.Add(WizardMarker);
+        for (var d = 0; d < WandDirections; d++)
+        {
+            names.Add(Wand(d));
+        }
+
         foreach (var enemy in Enemies)
         {
             for (var f = 0; f < EnemyFrames; f++)

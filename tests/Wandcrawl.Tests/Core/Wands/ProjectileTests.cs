@@ -43,6 +43,10 @@ internal sealed class Range : IDisposable
     public Entity Launch(CastProjectile shot, int x = 0, int y = 0, int angle = East) =>
         ProjectileSystem.Launch(World, Position.FromCells(x, y), angle, shot);
 
+    /// <summary>Casts <paramref name="shot"/> as the Wizard's Wand does: from a Wizard standing at Cell (0, 0), leaving from the orb <paramref name="reach"/> Cells east.</summary>
+    public Entity Cast(CastProjectile shot, int reach) =>
+        _system.Cast(World, Position.FromCells(0, 0), Position.FromCells(reach, 0), East, shot);
+
     public Entity Dummy(int x, int y) => World.Create(Position.FromCells(x, y), default(Dummy));
 
     public void Step(int ticks = 1)
@@ -235,6 +239,57 @@ public class ProjectileTests
 
         Assert.Empty(range.Flying());
         Assert.Equal(ImpactKind.Wall, Assert.Single(range.Impacts).Kind);
+    }
+
+    [Fact]
+    public void A_cast_leaves_from_the_orb_and_flies_on_from_it()
+    {
+        using var range = new Range();
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Cast(shot, reach: 15);
+
+        range.Step();
+
+        Assert.Equal(new Position((15 * Position.SubCells) + shot.Stats.Speed, 0), Assert.Single(range.Flying()).At);
+    }
+
+    [Fact]
+    public void A_cast_hits_what_stands_between_the_wizard_and_the_orb()
+    {
+        using var range = new Range();
+        var dummy = range.Dummy(6, 0);
+        range.Cast(Range.Shot(BaseSpells.SparkBolt), reach: 15);
+
+        range.Step();
+
+        Assert.Empty(range.Flying());
+        Assert.Equal(Range.Shot(BaseSpells.SparkBolt).Stats.Damage, range.World.Get<Dummy>(dummy).Taken);
+    }
+
+    [Fact]
+    public void A_cast_never_leaves_through_a_wall_between_the_wizard_and_the_orb()
+    {
+        using var range = new Range((x, _) => x is >= 5 and < 15 ? Cell.Bare(MaterialId.Masonry, 90) : null);
+        range.Cast(Range.Shot(BaseSpells.SparkBolt), reach: 18);
+
+        range.Step();
+
+        Assert.Empty(range.Flying());
+        Assert.Equal([new Impact(ImpactKind.Wall, Range.Spell(BaseSpells.SparkBolt), 4, 0)], range.Impacts);
+    }
+
+    [Fact]
+    public void A_burning_cast_leaves_no_fire_between_the_wizard_and_the_orb()
+    {
+        using var range = new Range();
+        var shot = Range.Shot(BaseSpells.SparkBolt);
+        range.Cast(shot with { Stats = shot.Stats with { Trail = MaterialId.Fire } }, reach: 15);
+
+        range.Step(2);
+
+        var burning = range.Layer.Cells().Where(c => c.Cell.Material == MaterialId.Fire).ToList();
+        Assert.NotEmpty(burning);
+        Assert.All(burning, c => Assert.True(c.X > 15, $"Fire at {c.X} short of the orb."));
     }
 
     [Fact]

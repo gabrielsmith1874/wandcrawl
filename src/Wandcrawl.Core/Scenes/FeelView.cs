@@ -13,14 +13,14 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// Game feel over a play scene: the view leaning toward the pointer, screen shake on
-/// hits, kills and hurts and a kick at every cast, the Wizard's recoil and its held focus's Light
-/// Flash, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
+/// hits, kills and hurts and a kick at every cast, the Wizard's recoil, the Wand floating beside it and the Light
+/// Flash of its orb, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
 /// Wizard is hurt. Presentation only: never hashed, never read by a system. The scene tells it what
 /// each tick did and it steps with the ticks, so a headless render of a tick is exact.
 /// </summary>
 internal sealed class FeelView(WandView wand)
 {
-    /// <summary>Ticks the Wizard's sprite recoils and its focus flares after a cast.</summary>
+    /// <summary>Ticks the Wizard's sprite and its Wand recoil and the Wand's orb flares after a cast.</summary>
     public const int RecoilTicks = 3;
 
     /// <summary>Ticks a damage number shows.</summary>
@@ -49,6 +49,9 @@ internal sealed class FeelView(WandView wand)
     private const int IdleTicks = 36;
     private const int RollFrameTicks = 3;
     private const int LandTicks = 4;
+
+    // The Wizard's poses per facing: its idle then walk frames; the Dodge Roll's follow the three facings.
+    private const int Frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
@@ -96,7 +99,7 @@ internal sealed class FeelView(WandView wand)
     /// <summary>
     /// Steps with world tick <paramref name="tick"/>, which moved the world: a Dodge Roll starting at
     /// <paramref name="at"/> puffs dust and raises its sound, a <paramref name="cast"/> kicks the view and
-    /// flares the focus, and the Projectiles' <paramref name="impacts"/> mark and shake.
+    /// flares the Wand's orb, and the Projectiles' <paramref name="impacts"/> mark and shake.
     /// </summary>
     public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
     {
@@ -125,7 +128,6 @@ internal sealed class FeelView(WandView wand)
     /// </summary>
     public static (int Sprite, bool Flip, int Lift) Pose(in TickInput input, in Wizard body, long ticks, bool still)
     {
-        const int Frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
         if (body.Rolling && !still)
         {
             // The ticks rolled, 1 on the tick the roll starts.
@@ -211,8 +213,26 @@ internal sealed class FeelView(WandView wand)
     /// <summary>How far the Wizard's sprite is thrown back from the Aim just after a cast, in Cells.</summary>
     public (int X, int Y) Recoil() => _tick - _cast < RecoilTicks ? IntMath.Around(0, 0, 1, _castAim + (Turns.Whole / 2)) : (0, 0);
 
-    /// <summary>Queues the flare of the held focus at world Cell (<paramref name="x"/>, <paramref name="y"/>), its ground point, just after a cast.</summary>
-    public void Queue(LightList lights, int x, int y, bool flashes)
+    /// <summary>
+    /// Queues the Wand floating by a Wizard standing at <paramref name="feet"/>, its orb over <see cref="WandSystem.Orb"/>
+    /// along <paramref name="aim"/>, thrown back with the Wizard just after a cast, and the flare of the cast there. While
+    /// the Wizard's <paramref name="pose"/> (from <see cref="Pose"/>) is curled in a Dodge Roll the Wand is not drawn.
+    /// </summary>
+    public void QueueWand(WorldRenderer renderer, Position feet, int aim, int pose, bool flashes)
+    {
+        var orb = WandSystem.Orb(feet, aim);
+        var (rx, ry) = Recoil();
+        var (x, y) = (orb.CellX + rx, orb.CellY + ry);
+        if (pose < 3 * Frames)
+        {
+            wand.QueueWand(renderer, x, y, aim);
+        }
+
+        Queue(renderer.Lights, x, y, flashes);
+    }
+
+    /// <summary>Queues the flare of the Wand's orb over world Cell (<paramref name="x"/>, <paramref name="y"/>), its ground point, just after a cast.</summary>
+    private void Queue(LightList lights, int x, int y, bool flashes)
     {
         var age = _tick - _cast;
         if (flashes && age < MuzzleTicks)

@@ -5,6 +5,7 @@ using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
@@ -13,7 +14,7 @@ using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Wands;
 
-/// <summary>The Wizard casting in the test Room: from the held focus along the Aim, at the Training Dummies, only while the cast input is held.</summary>
+/// <summary>The Wizard casting in the test Room: from the orb of its floating Wand along the Aim, at the Training Dummies, only while the cast input is held.</summary>
 public class WandRoomTests
 {
     private const short East = 1024;
@@ -47,8 +48,37 @@ public class WandRoomTests
         Assert.Equal(room.Wand.MaxMana, room.Wand.Mana);
     }
 
+    [Theory]
+    [InlineData(0, 0, -1)]
+    [InlineData(East, 1, 0)]
+    [InlineData(2048, 0, 1)]
+    [InlineData(West, -1, 0)]
+    public void The_wands_orb_floats_its_reach_from_the_wizard_along_the_aim(int aim, int x, int y)
+    {
+        var feet = Position.FromCells(10, -4);
+        const int Reach = WandSystem.Reach * Position.SubCells;
+
+        Assert.Equal(new Position(feet.X + (x * Reach), feet.Y + (y * Reach)), WandSystem.Orb(feet, aim));
+    }
+
     [Fact]
-    public void A_cast_leaves_from_the_held_focus_along_the_aim_and_spends_mana()
+    public void The_wands_orb_stays_on_the_aim_side_at_its_reach_for_every_aim()
+    {
+        var feet = Position.FromCells(3, 7);
+        const int Reach = WandSystem.Reach * Position.SubCells;
+        for (var aim = -Turns.Whole; aim < 2 * Turns.Whole; aim += 37)
+        {
+            var orb = WandSystem.Orb(feet, aim);
+            var (dx, dy) = (orb.X - feet.X, orb.Y - feet.Y);
+            var off = ((IntMath.Angle(dx, dy) - aim) % Turns.Whole + Turns.Whole + (Turns.Whole / 2)) % Turns.Whole - (Turns.Whole / 2);
+
+            Assert.InRange(IntMath.Sqrt(((long)dx * dx) + ((long)dy * dy)), Reach - 2, Reach + 2);
+            Assert.True(Math.Abs(off) <= 1, $"Aim {aim} put the orb at {off} off it.");
+        }
+    }
+
+    [Fact]
+    public void A_cast_leaves_from_the_wands_orb_along_the_aim_and_spends_mana()
     {
         using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
         var room = (RoomScene)host.Scene;
@@ -58,8 +88,8 @@ public class WandRoomTests
 
         var (at, p) = Assert.Single(Flying(room));
         Assert.True(p.Vx < 0 && Math.Abs(p.Vy) < p.Vx / -4, "The Spark Bolt flies west, within its Spread.");
-        Assert.Equal(feet.Y + p.Vy, at.Y);
-        Assert.Equal(feet.X - (WandSystem.FocusSide * Position.SubCells) + p.Vx, at.X);
+        var orb = WandSystem.Orb(feet, West);
+        Assert.Equal(new Position(orb.X + p.Vx, orb.Y + p.Vy), at);
         Assert.True(room.World.Get<Wizard>(FindWizard(room)).FacingLeft);
         Assert.Equal(room.Wand.MaxMana - (5 * Wand.ManaUnit), room.Wand.Mana);
     }
@@ -110,8 +140,8 @@ public class WandRoomTests
         using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
         var room = (RoomScene)host.Scene;
         var dummy = Position.FromCells(64, -24);
-        var from = WandSystem.Focus(room.WizardPosition, facingLeft: false);
-        var aim = (short)IntMath.Angle(dummy.X - from.X, dummy.Y - from.Y);
+        var feet = room.WizardPosition;
+        var aim = (short)IntMath.Angle(dummy.X - feet.X, dummy.Y - feet.Y);
         var heard = new List<CueEvent>();
 
         for (var i = 0; i < 90; i++)
@@ -154,6 +184,23 @@ public class WandRoomTests
 
         Assert.Equal(255, frame[WandHud.Margin + 2, frame.Height - WandHud.Margin - 2].A);
         Assert.Equal(255, frame[300, 100].A);
+    }
+
+    [Theory]
+    [InlineData(East, 1)]
+    [InlineData(West, -1)]
+    public void The_wand_floats_on_the_aim_side_drawn_still_with_the_wizard(short aim, int side)
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1, TestArt.Atlas));
+        var room = (RoomScene)host.Scene;
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.None, aim));
+        var frame = Framebuffer.CreateWorld();
+
+        room.Present(frame, 470, 10, Motion.Full);
+
+        var (x, y) = room.AimOrigin;
+        Assert.Equal(255, frame[x + (side * WandSystem.Reach), y].A);
+        Assert.Equal(0, frame[x - (side * WandSystem.Reach), y].A);
     }
 
     private static Entity FindWizard(RoomScene room)

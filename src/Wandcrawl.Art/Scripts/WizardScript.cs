@@ -4,7 +4,7 @@ using Wandcrawl.Core.Rendering;
 namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
-/// The Wizard's frame (size, pivot, where the focus is held), its <see cref="Gait"/>, the rim light
+/// The Wizard's frame (size and pivot), its <see cref="Gait"/>, the rim light
 /// and outline, the hit flash and the marker ring, run over its look (<see cref="EmberwrightScript"/>).
 /// The Wizard faces down, up and to the side (left mirrors it at draw time), with two idle and four
 /// walk frames each, and a Dodge Roll's frames: curled into a ball turning a quarter a frame, then
@@ -18,10 +18,6 @@ internal static class WizardScript
     // The pivot sits between the feet.
     public const int PivotX = 8;
     public const int PivotY = 21;
-
-    /// <summary>The held focus, the staff's head, sits 5 right of the pivot and 12 above it, where the scenes put its light.</summary>
-    public const int FocusX = PivotX + 5;
-    public const int FocusY = PivotY - 12;
 
     public const double Center = PivotX + 0.5;
 
@@ -86,10 +82,6 @@ internal static class WizardScript
         yield return new Sprite(name + "-hit", c.Flash(Palette.Outline), PivotX, PivotY);
     }
 
-    /// <summary>A glowing focus: a lit ball kept bright even in its shadow, brighter by <paramref name="glow"/>.</summary>
-    public static void Glow(Canvas c, double x, double y, double radius, Ramp ramp, double glow) =>
-        c.Ball(x, y, radius, radius, ramp, ambient: 0.55, bias: 0.25 + glow);
-
     /// <summary>A gold ring on the ground: solid in front, dim and dotted behind the Wizard.</summary>
     private static Canvas Marker()
     {
@@ -115,7 +107,7 @@ internal static class WizardScript
 
 /// <summary>
 /// One frame's step. Walk: frames 0 and 2 plant a foot, 1 and 3 pass with the body a pixel higher.
-/// Idle: frame 1 breathes out, swaying loose parts a pixel and brightening the focus.
+/// Idle: frame 1 breathes out, swaying loose parts a pixel.
 /// </summary>
 internal readonly record struct Gait(bool Walking, int Frame)
 {
@@ -125,8 +117,6 @@ internal readonly record struct Gait(bool Walking, int Frame)
     public int Stride => !Walking ? 0 : Frame == 0 ? 1 : Frame == 2 ? -1 : 0;
 
     public int Sway => !Walking && Frame == 1 ? 1 : 0;
-
-    public double Glow => Sway * 0.12;
 
     /// <summary>A quarter turn per frame through the walk, and the first or third quarter while idle, for things that circle or crackle.</summary>
     public int Phase => Walking ? Frame : Frame * 2;

@@ -5,7 +5,8 @@ using Wandcrawl.Core.Wands;
 namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
-/// What the Wand puts on screen: the Projectiles facing eight ways (a violet Spark Bolt with its
+/// What the Wand puts on screen: the Wand itself, floating by the Wizard pointing eight ways (a wooden rod with a gold
+/// collar under a burning orb, pivoted on the orb), the Projectiles facing eight ways (a violet Spark Bolt with its
 /// tail, the pale blue Spark Bolt With Trigger, the gold Bouncing Burst), each Spell's icon for the
 /// interface, the aim's reticle and the straw training dummy with its hit flash.
 /// </summary>
@@ -14,8 +15,16 @@ internal static class WandScripts
     // Projectiles are drawn about this pixel, their pivot.
     private const int Mid = 4;
 
+    // The floating Wand's frame, square, drawn about its middle.
+    private const int WandSize = 11;
+
     public static IEnumerable<Sprite> Draw()
     {
+        for (var d = 0; d < SpriteNames.WandDirections; d++)
+        {
+            yield return Floating(d);
+        }
+
         for (var d = 0; d < SpriteNames.ProjectileDirections; d++)
         {
             yield return new Sprite(SpriteNames.Projectile(SpriteNames.SparkLook, d), Streak(d, Palette.Arcane, 1.5), Mid, Mid);
@@ -39,6 +48,26 @@ internal static class WandScripts
     {
         var (sin, cos) = Turns.SinCos((Turns.Whole / 4) + (d * Turns.Whole / SpriteNames.ProjectileDirections));
         return (sin, -cos);
+    }
+
+    /// <summary>The Wand pointing along direction <paramref name="d"/>: the rod running back from the orb, which burns bright even in its own shadow.</summary>
+    private static Sprite Floating(int d)
+    {
+        const double Middle = (WandSize / 2) + 0.5;
+        var c = new Canvas(WandSize, WandSize);
+        var (hx, hy) = Heading(d);
+        for (var t = -3.0; t <= 1.5; t += 0.25)
+        {
+            c.Put((int)Math.Floor(Middle + (t * hx)), (int)Math.Floor(Middle + (t * hy)), Palette.Wood, 0.4 + (0.08 * t));
+        }
+
+        c.Put((int)Math.Floor(Middle + (1.5 * hx)), (int)Math.Floor(Middle + (1.5 * hy)), Palette.Gold, 0.7);
+        var (ox, oy) = (Middle + (3.0 * hx), Middle + (3.0 * hy));
+        c.Ball(ox, oy, 1.5, 1.5, Palette.Fire, ambient: 0.45, bias: 0.05);
+        c.Set((int)Math.Floor(ox - 0.5), (int)Math.Floor(oy - 0.5), Palette.Fire[^1]);
+        c.Rim(0.35);
+        c.Outline(Palette.Outline);
+        return new Sprite(SpriteNames.Wand(d), c, (int)Math.Floor(ox), (int)Math.Floor(oy));
     }
 
     /// <summary>A bolt: a bright head with a tail thinning away behind it.</summary>

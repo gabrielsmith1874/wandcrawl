@@ -28,7 +28,8 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
 /// sets it Burning); a Trigger releases its Payload where it hits, around the way it
 /// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; and a
-/// Projectile past its lifetime is gone without a hit.
+/// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
+/// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail, so it never skips what stands between.
 /// </summary>
 public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 {
@@ -44,9 +45,19 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 
     private readonly List<Entity> _gone = [];
     private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
+    // Projectiles cast since the last tick and the orb each leaves from; empty between ticks.
+    private readonly List<(Entity Entity, Position Orb)> _leaving = [];
     private readonly List<(Entity Entity, Position At)> _dummies = [];
     private readonly List<(Entity Entity, Position At, int Reach, int Knock)> _enemies = [];
     private readonly List<Impact> _impacts = [];
+
+    // How a leg of flight ended: still flying, turned off a wall, or gone.
+    private enum Flight
+    {
+        On,
+        Bounced,
+        Gone,
+    }
 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
@@ -58,6 +69,18 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
         var speed = projectile.Stats.Speed;
         var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload);
         return world.Create(at, p);
+    }
+
+    /// <summary>
+    /// Puts <paramref name="projectile"/> into the world as the Wand casts it: from a Wizard standing at ground point
+    /// <paramref name="feet"/>, leaving from the Wand's orb over <paramref name="orb"/>, flying at <paramref name="angle"/>.
+    /// Its next tick crosses from the Wizard to the orb before it flies on.
+    /// </summary>
+    public Entity Cast(World world, Position feet, Position orb, int angle, CastProjectile projectile)
+    {
+        var entity = Launch(world, feet, angle, projectile);
+        _leaving.Add((entity, orb));
+        return entity;
     }
 
     public void Update(Run run)
@@ -97,7 +120,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
             var positions = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
-                if (!Fly(world, ref projectiles[i], ref positions[i]))
+                if (!Fly(world, ref projectiles[i], ref positions[i], Orb(chunk.Entities[i])))
                 {
                     _gone.Add(chunk.Entities[i]);
                 }
@@ -116,28 +139,58 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
 
         _gone.Clear();
         _released.Clear();
+        _leaving.Clear();
     }
 
-    /// <summary>One tick of flight; false when the Projectile is gone.</summary>
-    private bool Fly(World world, ref Projectile p, ref Position at)
+    /// <summary>The orb a Projectile cast since the last tick leaves from, or null.</summary>
+    private Position? Orb(Entity entity)
+    {
+        foreach (var (leaving, orb) in _leaving)
+        {
+            if (leaving == entity)
+            {
+                return orb;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>One tick of flight, first across to <paramref name="orb"/> when it was just cast; false when the Projectile is gone.</summary>
+    private bool Fly(World world, ref Projectile p, ref Position at, Position? orb)
     {
         if (++p.Age > p.Stats.Lifetime)
         {
             return false;
         }
 
-        // Launched from inside a wall, as from a Wizard pressed against one: it hits the wall at once.
+        // Launched from inside a wall: it hits the wall at once.
         if (Walled(at.CellX, at.CellY))
         {
             Hit(ImpactKind.Wall, p, at);
             return false;
         }
 
-        var steps = (Math.Max(Math.Abs(p.Vx), Math.Abs(p.Vy)) / Position.SubCells) + 1;
+        if (orb is { } o)
+        {
+            var crossed = Move(world, ref p, ref at, o.X - at.X, o.Y - at.Y, trail: false);
+            if (crossed != Flight.On)
+            {
+                return crossed == Flight.Bounced;
+            }
+        }
+
+        return Move(world, ref p, ref at, p.Vx, p.Vy, trail: true) != Flight.Gone;
+    }
+
+    /// <summary>Moves by (<paramref name="dx"/>, <paramref name="dy"/>) a Cell at a time, leaving its trail when <paramref name="trail"/>, until it bounces or is gone.</summary>
+    private Flight Move(World world, ref Projectile p, ref Position at, int dx, int dy, bool trail)
+    {
+        var steps = (Math.Max(Math.Abs(dx), Math.Abs(dy)) / Position.SubCells) + 1;
         var start = at;
         for (var s = 1; s <= steps; s++)
         {
-            var next = new Position(start.X + (p.Vx * s / steps), start.Y + (p.Vy * s / steps));
+            var next = new Position(start.X + (dx * s / steps), start.Y + (dy * s / steps));
             var (cx, cy) = (next.CellX, next.CellY);
             if ((cx, cy) != (at.CellX, at.CellY))
             {
@@ -147,14 +200,17 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
                     {
                         Bounce(ref p, at, cx, cy);
                         _impacts.Add(new(ImpactKind.Bounce, p.Spell, at.CellX, at.CellY));
-                        return true;
+                        return Flight.Bounced;
                     }
 
                     Hit(ImpactKind.Wall, p, at);
-                    return false;
+                    return Flight.Gone;
                 }
 
-                Trail(ref p, cx, cy);
+                if (trail)
+                {
+                    Trail(ref p, cx, cy);
+                }
             }
 
             at = next;
@@ -164,7 +220,7 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
                 {
                     world.Get<Dummy>(entity).Hit(p.Stats.Damage);
                     Hit(ImpactKind.Dummy, p, at);
-                    return false;
+                    return Flight.Gone;
                 }
             }
 
@@ -181,12 +237,12 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
                     }
 
                     Hit(ImpactKind.Enemy, p, at);
-                    return false;
+                    return Flight.Gone;
                 }
             }
         }
 
-        return true;
+        return Flight.On;
     }
 
     private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;

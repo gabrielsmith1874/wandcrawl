@@ -83,8 +83,8 @@ public sealed class FloorPilot
             return walk;
         }
 
-        var focus = WandSystem.Focus(wizard, t.X < wizard.X);
-        return walk with { Actions = walk.Actions | InputActions.Cast, Aim = (short)IntMath.Angle(t.X - focus.X, t.Y - focus.Y) };
+        // Aimed from the Wizard, the Wand's orb lies on the line to the target, so the cast flies along it.
+        return walk with { Actions = walk.Actions | InputActions.Cast, Aim = (short)IntMath.Angle(t.X - wizard.X, t.Y - wizard.Y) };
     }
 
     /// <summary>The nearest enemy past its spawn Telegraph, if any.</summary>
