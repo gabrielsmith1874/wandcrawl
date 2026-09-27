@@ -1,6 +1,6 @@
 # A Projectile holds one Modifier of each Family, and two of a Modifier combine
 
-Status: proposed
+Status: accepted
 
 Amends [ADR 0013](0013-modifiers-sit-in-sockets-of-the-projectile-they-support.md) and [ADR 0014](0014-a-payload-takes-its-projectiles-modifiers-and-flies-on-through-the-body-it-is-released-on.md). Adds no package and changes no layering.
 
