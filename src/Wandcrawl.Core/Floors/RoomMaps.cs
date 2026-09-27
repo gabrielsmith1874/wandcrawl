@@ -540,5 +540,6 @@ internal static class RoomMaps
             ],
             Mood = AmbientLight.Even(new(126, 98, 86), new(226, 204, 190)),
             Drips = 5,
-        };    }
+        };
+    }
 }
