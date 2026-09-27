@@ -40,7 +40,7 @@ public sealed class BlightGardenScript : RoomScript
         AddCornerBraziers(24);
         AlongNorthWall(PropKind.Torch, 4, 0);
         Scatter(PropKind.Reeds, 113, 24, 60, 4, (x, y) => NearPool(x, y, PoolRadius + 10));
-        Scatter(PropKind.Mushrooms, 101, 40, 40, 4);
+        Scatter(PropKind.Mushrooms, 101, 72, 25, 4);
         Scatter(PropKind.Bones, 107, 56, 20, 3);
         Scatter(PropKind.Pebbles, 110, 30, 25, 2);
     }

@@ -81,6 +81,8 @@ internal sealed class EnemyView
     private readonly int _spit;
     private readonly int _sigil;
     private readonly List<(int X, int Y, EnemyKindId Kind, long Tick)> _slain = [];
+    private readonly List<(int Room, Position At, Rgba32 Color)> _feeders = [];
+    private readonly List<(int Room, Position At)> _fed = [];
 
     // Each kind's frames: two walk frames, the hit flash, then the windup and fallen frames of a Boss, -1 when it has none.
     private const int Hit = 2;
@@ -157,7 +159,7 @@ internal sealed class EnemyView
         var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
         switch (what)
         {
-            case BodyEvent.Slain when kind is { } k:
+            case BodyEvent.Slain or BodyEvent.Felled when kind is { } k:
                 var size = Size(k);
                 _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast * size / 4, KillPeak, KillLight * size / 4);
                 _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5 * size / 4, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
@@ -219,7 +221,7 @@ internal sealed class EnemyView
                     {
                         Descend(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick, blend);
                     }
-                    else if (kind.Arrival == Arrival.Emerge)
+                    else if (kind.Arrival is Arrival.Emerge or Arrival.Sprout)
                     {
                         Emerge(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
                     }
@@ -394,6 +396,7 @@ internal sealed class EnemyView
     /// </summary>
     public void DrawOver(Framebuffer target, Camera camera, World world, Motion motion, int blend, long tick, Entity wizard)
     {
+        Tethers(target, camera, world, motion, blend, tick);
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -537,6 +540,11 @@ internal sealed class EnemyView
                 {
                     Stir(enemy.Kind, enemy.Timer, p, beat);
                 }
+                else if (!enemy.Active && enemy.Risen && beat % 6 == 0)
+                {
+                    // Spores welling over a felled body that will rise again.
+                    _effects.Spray(MoteKind.Smoke, EffectLook.Bile, p.X, p.Y, Sub, 1, 30, 0, Turns.Whole, 40, lift: 30, size: 2);
+                }
                 else if (enemy.Active && kind.Brain.Stunned(enemy) && beat % 5 == 0)
                 {
                     _effects.Spray(MoteKind.Glint, EffectLook.Fire, p.X, p.Y, (Torso + kind.Radius + 4) * Sub, 1, 40, 0, Turns.Whole, 24, lift: 20, size: 2);
@@ -575,7 +583,8 @@ internal sealed class EnemyView
     private void Stir(EnemyKindId id, int left, Position p, long beat)
     {
         var kind = _kinds[id];
-        var emerges = kind.Arrival == Arrival.Emerge;
+        var sprouts = kind.Arrival == Arrival.Sprout;
+        var emerges = kind.Arrival == Arrival.Emerge || sprouts;
         var gathers = kind.Arrival == Arrival.Gather;
         var height = BossIntro.Height(kind.RiseTicks, left);
         if (kind.Arrival == Arrival.Descend && left > BossIntro.Land && height < BossIntro.DropHeight && beat % 3 == 0)
@@ -583,8 +592,12 @@ internal sealed class EnemyView
             _effects.Mote(MoteKind.Debris, EffectLook.Dust, p.X + (int)((beat * 37 % 17) - 8) * Sub, p.Y, (height + Crown) * Sub, 0, 0, 0, 40);
         }
 
-        // Embers well up faster as the burst nears.
-        if (emerges && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 20, 1, 6) == 0)
+        // Embers (spores for a sprouting Boss) well up faster as the burst nears.
+        if (sprouts && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 20, 1, 6) == 0)
+        {
+            _effects.Spray(MoteKind.Glint, EffectLook.Bile, p.X, p.Y, Sub, 1, 60, 0, Turns.Whole, 30, lift: 110, size: 2);
+        }
+        else if (emerges && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 20, 1, 6) == 0)
         {
             _effects.Spray(MoteKind.Ember, EffectLook.Fire, p.X, p.Y, Sub, 1, 60, 0, Turns.Whole, 30, lift: 110);
         }
@@ -607,7 +620,12 @@ internal sealed class EnemyView
             _effects.Burst(EffectLook.Dust, p.X, p.Y, Sub, 30, 22, BurstParts.Ring | BurstParts.Flat);
             _effects.Spray(MoteKind.Smoke, EffectLook.Dust, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
             _effects.Spray(MoteKind.Debris, EffectLook.Dust, p.X, p.Y, Sub * 2, 24, 220, 0, Turns.Whole, 30, lift: 140);
-            if (emerges)
+            if (sprouts)
+            {
+                _effects.Burst(EffectLook.Bile, p.X, p.Y, Torso * Sub, 16, 20, BurstParts.Core | BurstParts.Ring, 40, 200);
+                _effects.Spray(MoteKind.Smoke, EffectLook.Bile, p.X, p.Y, Sub * 2, 20, 120, 0, Turns.Whole, 40, lift: 60, size: 3);
+            }
+            else if (emerges)
             {
                 _effects.Burst(EffectLook.Fire, p.X, p.Y, Torso * Sub, 16, 20, BurstParts.Core | BurstParts.Ring, 40, 260);
                 _effects.Spray(MoteKind.Flame, EffectLook.Fire, p.X, p.Y, Sub * 2, 20, 200, 0, Turns.Whole, 22, lift: 160);
@@ -619,6 +637,54 @@ internal sealed class EnemyView
             var look = _blasts[id.Index];
             _effects.Burst(look, p.X, p.Y, Torso * Sub, 40, 26, BurstParts.Ring, 50, 180);
             _effects.Spray(MoteKind.Glint, look, p.X, p.Y, Torso * Sub * 2, 12, 120, 0, Turns.Whole, 30, lift: 90, size: 2);
+        }
+    }
+
+    /// <summary>A beaded line from every Tethered enemy to the Boss of its Room it heals, the beads flowing toward the Boss.</summary>
+    private void Tethers(Framebuffer target, Camera camera, World world, Motion motion, int blend, long tick)
+    {
+        _feeders.Clear();
+        _fed.Clear();
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var positions = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var kind = _kinds[enemies[i].Kind];
+                if (!enemies[i].Active)
+                {
+                    continue;
+                }
+
+                var at = motion.At(chunk.Entities[i], positions[i], blend);
+                if (kind.Tethered)
+                {
+                    _feeders.Add((enemies[i].Room, at, kind.Telegraph));
+                }
+                else if (kind.TetherHeal > 0)
+                {
+                    _fed.Add((enemies[i].Room, at));
+                }
+            }
+        }
+
+        foreach (var (room, from, color) in _feeders)
+        {
+            foreach (var (bossRoom, to) in _fed)
+            {
+                if (bossRoom != room)
+                {
+                    continue;
+                }
+
+                var (x0, y0, x1, y1) = (camera.ScreenX(from.CellX), camera.ScreenY(from.CellY) - Torso, camera.ScreenX(to.CellX), camera.ScreenY(to.CellY) - Torso);
+                var length = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
+                for (var d = (int)(tick % 6); d < length; d += 6)
+                {
+                    target.Blend(x0 + ((x1 - x0) * d / length), y0 + ((y1 - y0) * d / length), color, 150);
+                }
+            }
         }
     }
 
