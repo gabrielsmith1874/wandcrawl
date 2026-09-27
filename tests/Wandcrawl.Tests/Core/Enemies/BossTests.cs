@@ -33,7 +33,7 @@ public class BossTests
     [InlineData(3UL)]
     public void The_exit_room_of_floor_1_is_guarded_by_the_brood_mother_alone_and_no_encounter_rolls_a_boss(ulong seed)
     {
-        using var scene = new FloorScene(seed, Content.Base);
+        using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck);
         var plan = scene.Floor.Plan;
 
         Assert.Equal([Mother], scene.Encounters.Roster(plan.Exit));
@@ -61,7 +61,7 @@ public class BossTests
     [Fact]
     public void Entering_the_boss_room_locks_its_doors_and_the_brood_mother_rises_behind_its_telegraph_at_open_floor()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
 
@@ -79,7 +79,7 @@ public class BossTests
     [Fact]
     public void The_exit_stairs_lead_nowhere_while_the_boss_lives_or_falls_and_down_once_it_has_fallen()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         IntoBossRoom(host, scene);
@@ -229,7 +229,7 @@ public class BossTests
     [Fact]
     public void The_brood_mother_summons_its_brood_behind_the_spawn_telegraph_and_never_more_than_it_allows()
     {
-        using var host = new SimulationHost(new FloorScene(2, Content.Base));
+        using var host = new SimulationHost(new FloorScene(2, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
         host.Run(Rise);
@@ -261,7 +261,7 @@ public class BossTests
     [Fact]
     public void Wand_casts_slay_the_brood_mother_its_brood_dies_with_it_and_the_room_opens()
     {
-        using var host = new SimulationHost(new FloorScene(2, Content.Base));
+        using var host = new SimulationHost(new FloorScene(2, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
         IntoBossRoom(host, scene);
@@ -299,7 +299,7 @@ public class BossTests
     [Fact]
     public void The_boss_bar_shows_its_name_at_the_top_of_the_screen_and_is_marked_still()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
         host.Run(Rise);
@@ -315,7 +315,7 @@ public class BossTests
     [Fact]
     public void While_the_brood_mother_drops_in_the_wizard_is_held_and_cannot_cast_then_walks_free_once_it_lands()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
         var held = scene.WizardPosition;
@@ -345,7 +345,7 @@ public class BossTests
     [InlineData(InputActions.PointerPressed)]
     public void A_confirm_or_click_skips_the_boss_intro_to_its_landing_which_still_lands_and_roars(InputActions skip)
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
         host.Run(10);
@@ -367,7 +367,7 @@ public class BossTests
     [Fact]
     public void Space_pressed_to_roll_as_the_doors_lock_never_skips_the_boss_intro()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
 
@@ -380,7 +380,7 @@ public class BossTests
     [Fact]
     public void The_boss_intro_draws_the_bosss_name_in_letterbox_bars_and_hides_the_health_bar_until_it_lands()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
         host.Run(Rise - BossIntro.Roar);
@@ -400,7 +400,7 @@ public class BossTests
     [Fact]
     public void The_view_holds_on_the_boss_room_through_the_intro_then_follows_the_wizard_in_the_fight()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         scene.Settings = new Settings { ShakePercent = 0 };
         IntoBossRoom(host, scene);
@@ -427,8 +427,8 @@ public class BossTests
     [Fact]
     public void A_boss_fight_is_the_same_on_any_worker_count()
     {
-        using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1));
-        using var four = new SimulationHost(new FloorScene(3, Content.Base, workers: 4));
+        using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1, deck: BaseSpells.StartingDeck));
+        using var four = new SimulationHost(new FloorScene(3, Content.Base, workers: 4, deck: BaseSpells.StartingDeck));
         var (a, b) = ((FloorScene)one.Scene, (FloorScene)four.Scene);
         IntoBossRoom(one, a);
         IntoBossRoom(four, b);

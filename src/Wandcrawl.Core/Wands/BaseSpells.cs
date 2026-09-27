@@ -44,8 +44,11 @@ public static class BaseSpells
     /// <summary>The starting Wand's Wand Stats.</summary>
     public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5), Sockets: 2);
 
-    /// <summary>The starting Deck: two Spark Bolts. Three places and every Socket are left free for Spells found.</summary>
-    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, SparkBolt];
+    /// <summary>The Starting Spells a run opens on the Spell Choice of, in the order its panels show.</summary>
+    public static IReadOnlyList<string> StartingSpells { get; } = [Fireball, SparkBolt, Lightning];
+
+    /// <summary>The starting Deck where no Starting Spell is chosen: one Spark Bolt. Four places and every Socket are left free for Spells found.</summary>
+    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt];
 
     /// <summary>The starting Wand, its Spells read from <paramref name="content"/>, drawing from <paramref name="rng"/>.</summary>
     public static Wand StartingWand(Content content, Rng rng) => Make(content, StartingStats, StartingDeck, rng);
@@ -114,7 +117,7 @@ public static class BaseSpells
         return places;
     }
 
-    private static SpellId Find(Content content, string key, SpellKind kind)
+    internal static SpellId Find(Content content, string key, SpellKind kind)
     {
         if (!content.Spells.TryFind(key, out var id))
         {

@@ -4,6 +4,7 @@ using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Tests.Core.Floors;
 
@@ -14,7 +15,7 @@ public class TravelMapTests
     [Fact]
     public void The_map_refuses_to_open_in_a_fight_and_takes_the_wizard_back_to_a_cleared_room_with_a_click()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var start = scene.Floor.Plan.Start;
         var pilot = new FloorPilot();
@@ -55,7 +56,7 @@ public class TravelMapTests
     [Fact]
     public void Keys_step_the_highlight_to_a_room_that_way_and_confirm_travels_there_and_map_closes_it()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         var pilot = new FloorPilot();
@@ -89,7 +90,7 @@ public class TravelMapTests
     public void Travel_sounds_like_the_other_screens()
     {
         var map = new TravelMap();
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
 
         map.Step(Map, scene.Floor, allowed: false);
