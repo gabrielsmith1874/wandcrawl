@@ -36,6 +36,8 @@ public sealed partial class ExampleSpells : IMod
         spells.Register(new SpellDef(builder.Id("projectile-plus-plus"), SpellKind.Modifier) { ManaMultiplier = 250, ExtraProjectiles = 2, Family = builder.Id("projectile-plus") });
         spells.Register(new SpellDef(builder.Id("heavy"), SpellKind.Modifier) { ManaMultiplier = 150, Modify = p => p with { Damage = p.Damage + 10 } });
         spells.Register(new SpellDef(builder.Id("costly"), SpellKind.Modifier) { ManaMultiplier = 150 });
+        spells.Register(new SpellDef(builder.Id("twin-trigger"), SpellKind.Modifier) { Trigger = true, CombinesInto = builder.Id("twin-trigger-plus") });
+        spells.Register(new SpellDef(builder.Id("twin-trigger-plus"), SpellKind.Modifier) { Trigger = true, Family = builder.Id("twin-trigger") });
     }
 
     /// <summary>The example Wand: Spells per Cast 1, no Shuffle, Mana 100 charging 1 a tick, Cast Delay 10, Recharge Time 30, Spread 0, 2 Sockets a place.</summary>
