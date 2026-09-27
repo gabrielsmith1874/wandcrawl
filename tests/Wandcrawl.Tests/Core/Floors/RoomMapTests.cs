@@ -5,6 +5,7 @@ using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
 using Wandcrawl.Tests.Core.Materials;
 using Wandcrawl.Tests.Harness;
 
@@ -289,7 +290,7 @@ public class RoomMapTests
     {
         for (var seed = 1UL; seed <= 40; seed++)
         {
-            using var host = new SimulationHost(new FloorScene(seed, Content.Base));
+            using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck));
             var scene = (FloorScene)host.Scene;
             var burning = new FloorChunks(seed, Content.Base).Structures(1).OfType<RoomScript>()
                 .SelectMany(r => r.Vents)

@@ -21,7 +21,8 @@ public sealed class FloorWandTests : IDisposable
     private static readonly TickInput Right = new(TickInput.MoveMax, 0, 0, 0, InputActions.None);
     private static readonly TickInput Left = new(-TickInput.MoveMax, 0, 0, 0, InputActions.None);
 
-    private readonly SimulationHost _host = new(new FloorScene(1, Content.Base));
+    // Two Spark Bolts, so the editing screen has a pair to combine.
+    private readonly SimulationHost _host = new(new FloorScene(1, Content.Base, deck: [BaseSpells.SparkBolt, BaseSpells.SparkBolt]));
 
     private FloorScene Scene => (FloorScene)_host.Scene;
 

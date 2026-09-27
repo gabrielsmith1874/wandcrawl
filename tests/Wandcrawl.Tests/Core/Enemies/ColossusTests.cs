@@ -10,6 +10,7 @@ using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Wands;
 using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Enemies;
@@ -28,7 +29,7 @@ public class ColossusTests
     [InlineData(3UL)]
     public void The_exit_room_of_floor_2_is_the_crucible_guarded_by_the_cinder_colossus_alone(ulong seed)
     {
-        using var scene = new FloorScene(seed, Content.Base, depth: 2);
+        using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck, depth: 2);
         var plan = scene.Floor.Plan;
 
         Assert.Equal(2, scene.Floor.Depth);
@@ -199,7 +200,7 @@ public class ColossusTests
     [Fact]
     public void Wand_casts_slay_the_colossus_and_the_crucible_opens()
     {
-        using var host = new SimulationHost(new FloorScene(2, Content.Base, depth: 2));
+        using var host = new SimulationHost(new FloorScene(2, Content.Base, deck: BaseSpells.StartingDeck, depth: 2));
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
         BossTests.IntoBossRoom(host, scene);
@@ -236,8 +237,8 @@ public class ColossusTests
     [Fact]
     public void A_fight_in_the_crucible_is_the_same_on_any_worker_count()
     {
-        using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1, depth: 2));
-        using var four = new SimulationHost(new FloorScene(3, Content.Base, workers: 4, depth: 2));
+        using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1, deck: BaseSpells.StartingDeck, depth: 2));
+        using var four = new SimulationHost(new FloorScene(3, Content.Base, workers: 4, deck: BaseSpells.StartingDeck, depth: 2));
         var (a, b) = ((FloorScene)one.Scene, (FloorScene)four.Scene);
         BossTests.IntoBossRoom(one, a);
         BossTests.IntoBossRoom(four, b);

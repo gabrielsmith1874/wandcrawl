@@ -9,6 +9,7 @@ using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 using Wandcrawl.Tests.Core.Materials;
 
 namespace Wandcrawl.Tests.Core;
@@ -24,7 +25,7 @@ public class FeelTests
     [Fact]
     public void Slaying_an_enemy_holds_the_world_still_for_a_hitstop()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         FightFirstGuardedRoom(host, scene);
         scene.World.Get<Health>(Bodies(scene.World)[0]).Points = 0;
@@ -37,7 +38,7 @@ public class FeelTests
     [Fact]
     public void A_blow_that_knocks_the_wizard_holds_the_world_longer()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         FightFirstGuardedRoom(host, scene);
         scene.World.Get<Position>(Bodies(scene.World)[0]) = scene.WizardPosition with { X = scene.WizardPosition.X + (3 * Position.SubCells) };
@@ -52,7 +53,7 @@ public class FeelTests
     [InlineData(false)]
     public void A_dodge_pressed_during_a_hitstop_starts_its_blink_on_the_first_tick_the_world_moves_again(bool kill)
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         FightFirstGuardedRoom(host, scene);
         var enemy = Bodies(scene.World)[0];
@@ -81,7 +82,7 @@ public class FeelTests
     [Fact]
     public void Clearing_a_room_slows_time_after_its_hitstop_then_it_climbs_back_to_full_speed()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         FightFirstGuardedRoom(host, scene);
         foreach (var body in Bodies(scene.World))
@@ -197,7 +198,7 @@ public class FeelTests
         var views = new List<Camera>[2];
         foreach (var (shake, i) in new[] { (100, 0), (0, 1) })
         {
-            using var host = new SimulationHost(new FloorScene(1, Content.Base));
+            using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
             var scene = (FloorScene)host.Scene;
             scene.Settings = new Settings { ShakePercent = shake };
             FightFirstGuardedRoom(host, scene);

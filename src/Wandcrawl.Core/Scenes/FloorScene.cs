@@ -20,15 +20,16 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The game as it plays: the Wizard crossing a Floor of generated Rooms joined by Passages, from the
-/// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
-/// until the foot of the last Floor's stairs wins the run and the Victory screen shows. Doors open as
-/// the Wizard comes up to them, and the Vents of its Rooms run on their timers while their Cells lie in
-/// the Active Chunks. Every Room but the start and exit Rooms is
+/// start Room to the stairs down in the exit Room, down them in the Descent, then a Floor Cleared screen
+/// and on to the next Floor with the Arrival, until the foot of the last Floor's stairs wins the run and
+/// the Victory screen shows. Doors open as the Wizard comes up to them, and the Vents of its Rooms run on
+/// their timers while their Cells lie in the Active Chunks. Every Room but the start and exit Rooms is
 /// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
 /// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
 /// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
 /// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
-/// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
+/// run opens on the Spell Choice, which holds the world in a Standstill until the Wizard's Wand has its one
+/// Starting Spell. The Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
 /// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
 /// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
@@ -38,7 +39,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
 {
     public const string Name = "floor";
 
-    /// <summary>Ticks the Floor Cleared screen shows before the next Floor; the world holds still meanwhile.</summary>
+    /// <summary>
+    /// Ticks from going down the stairs to the next Floor, the Descent and then the Floor Cleared screen. The world
+    /// holds still meanwhile, but this is no Standstill: the Descent's motes and mist move, as it is the scene's end.
+    /// </summary>
     public const int ClearedTicks = 150;
 
     /// <summary>The Wizard's Health: five Hearts of two points each.</summary>
@@ -87,7 +91,6 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile>();
 
-    private static readonly Rgba32 StairsLight = LightColors.Dimmed(LightColors.Crystal, 170);
     private static readonly Rgba32 LockLight = new(220, 60, 60);
     private static readonly QueryDescription Shots = new QueryDescription().WithAll<Shot, Position>();
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
@@ -102,6 +105,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly WorldRenderer _renderer;
     private readonly StructureView _props;
     private readonly DoorView _doorView;
+    private readonly StairsView _stairs;
     private readonly FloorView _view;
     private readonly Motion _motion = new();
     private readonly int[] _wizardSprites;
@@ -127,6 +131,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly LooseSpellView _looseView;
     private readonly WandEditor _editor = new();
     private readonly TravelMap _map = new();
+    private readonly SpellChoice _choice;
+    private readonly SpellChoiceView _choiceView;
+
+    // The Starting Spells, in the order the Spell Choice's panels show them.
+    private readonly SpellId[] _starting;
     private readonly WandEditorView _editorView;
     private readonly ShotSystem _shots;
     private readonly EnemySystem _enemies;
@@ -164,8 +173,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _crackle;
     private readonly Cell[] _heard = new Cell[HearWidth];
 
+    // Presentation only: the tick the Wizard came onto the Floor, for its Arrival.
+    private long _arrived;
+
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
-    /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
+    /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order; when null, the run opens on the Spell Choice.</param>
     /// <param name="depth">The Floor the run starts on, for tests; a run the shell plays starts on Floor 1.</param>
     public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null, int depth = 1)
     {
@@ -197,7 +209,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<LooseSpell>();
         var rng = _run.Stream("wand.wizard");
         _projectiles = new ProjectileSystem(_layer, _braziers);
-        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? [], rng), _projectiles);
+        _starting = [.. BaseSpells.StartingSpells.Select(key => BaseSpells.Find(content, key, SpellKind.Projectile))];
+        _choice = new SpellChoice(_starting.Length, open: deck is null);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
         _shots = new ShotSystem(_wizard, _layer);
         _lobs = new LobSystem(_wizard, _layer);
@@ -217,6 +231,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
         _doorView = new DoorView(atlas, _effects);
+        _stairs = new StairsView(atlas, _effects);
         var frames = SpriteNames.WizardPoses().ToList();
         _wizardSprites = [.. frames.Select(atlas.IndexOf)];
         _wizardHitSprites = [.. frames.Select(name => atlas.IndexOf(name + "-hit"))];
@@ -228,6 +243,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
+        _choiceView = new SpellChoiceView(_ui, content.Spells);
         _enemyView = new EnemyView(atlas, content.Enemies, _effects);
         _hearts = new HealthHud(_ui);
     }
@@ -283,12 +299,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public TravelMap Map => _map;
 
-    /// <summary>Whether the Wand Editing Screen or the Travel Map is open: either takes the pointer.</summary>
-    public bool Editing => _editor.IsOpen || _map.IsOpen;
+    public SpellChoice Choice => _choice;
+
+    /// <summary>Whether the Wand Editing Screen, the Travel Map or the Spell Choice is open: each takes the pointer.</summary>
+    public bool Editing => _editor.IsOpen || _map.IsOpen || _choice.IsOpen;
 
     public (int X, int Y) AimOrigin { get; private set; } = (Framebuffer.WorldWidth / 2, Framebuffer.WorldHeight / 2);
 
-    /// <summary>Ticks left on the Floor Cleared screen; 0 while playing.</summary>
+    /// <summary>Ticks left of the Descent and the Floor Cleared screen; 0 while playing.</summary>
     public int Cleared => _cleared;
 
     /// <summary>Lights queued for the last frame drawn.</summary>
@@ -326,6 +344,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
             return;
         }
 
+        if (_choice.IsOpen)
+        {
+            Choose(input);
+            _advanced = false;
+            _feel.Step(_ticks, input, false);
+            return;
+        }
+
         var introducing = Introducing;
         if (_cleared == 0 && !introducing && ((!_map.IsOpen && Edit(input)) || Travel(input)))
         {
@@ -346,6 +372,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (_cleared > 0)
         {
             _advanced = false;
+            if (ClearedTicks - _cleared < StairsView.DescentTicks)
+            {
+                _stairs.Mist(Floor.Plan.ShapeOf(Floor.Plan.Exit).Stairs);
+                _effects.Step();
+            }
+
             _chunks.Prepare(Floor.Depth + 1, PreparePerTick);
             if (--_cleared == 0)
             {
@@ -392,6 +424,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         _doorView.Step(Floor, _doors, _ticks);
+        if (_stairs.Step(Floor, _ticks - _arrived, at.CellX, at.CellY))
+        {
+            _feel.Shake(40);
+            Cues.Raise(SoundCue.FootstepHard);
+        }
+
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
@@ -421,6 +459,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             // The Floor Cleared screen holds the world itself, so a kill on the same tick holds nothing more.
             (_cleared, _hitstop) = (ClearedTicks, 0);
+            Cues.Raise(SoundCue.Blink);
         }
     }
 
@@ -461,6 +500,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         Wand.AddTo(hasher);
         _editor.AddTo(hasher);
         _map.AddTo(hasher);
+        _choice.AddTo(hasher);
     }
 
     public void DumpState(TextWriter writer)
@@ -482,6 +522,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var places = string.Join(',', BaseSpells.Spell(_run.Content.Spells, wand));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
         writer.WriteLine(string.Create(inv, $"editor: open={_editor.IsOpen} highlight={_editor.Highlight} held={_editor.Held} refused={_editor.Refused.ToString().ToLowerInvariant()} refused-ticks={_editor.RefusedTicks}"));
+        writer.WriteLine(string.Create(inv, $"choice: open={_choice.IsOpen} highlight={_choice.Highlight}"));
         writer.WriteLine(string.Create(inv, $"map: open={_map.IsOpen} highlight={_map.Highlight} refused-ticks={_map.RefusedTicks} hasted={Hasted}"));
         foreach (ref var chunk in _run.World.Query(LooseSpellSystem.Lying))
         {
@@ -507,7 +548,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Enter(int depth)
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
-        (_dodge, _hold, _holdBefore) = (InputActions.None, 0, 0);
+        (_dodge, _hold, _holdBefore, _arrived) = (InputActions.None, 0, 0, _ticks);
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
@@ -544,6 +585,21 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             // One more tick than the landing: this tick's step counts it down onto the landing.
             _encounters.Hasten(_run.World, _run.Content, Floor.Current, BossIntro.Land + 1);
+        }
+    }
+
+    /// <summary>Steps the Spell Choice, and puts the Starting Spell chosen into the Wizard's empty Wand.</summary>
+    private void Choose(in TickInput input)
+    {
+        _choice.Step(input);
+        if (_choice.Sound is { } sound)
+        {
+            Cues.Raise(sound);
+        }
+
+        if (_choice.Chosen >= 0)
+        {
+            Wand.Put(_starting[_choice.Chosen]);
         }
     }
 
@@ -786,11 +842,29 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _renderer.Lights.Detail = Settings.Lighting;
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
+        _stairs.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks, _layer);
         QueueFloorLights(_renderer.Lights);
 
-        if (!_run.World.Get<Wizard>(_wizard).Vanished)
+        var body = _run.World.Get<Wizard>(_wizard);
+        var descent = _cleared > 0 ? ClearedTicks - _cleared : -1;
+        var drop = StairsView.Drop(_ticks - _arrived);
+        var stairs = Floor.Plan.ShapeOf(Floor.Plan.Exit).Stairs;
+        if (descent >= 0 && descent < StairsView.WalkTicks)
         {
-            var (sprite, flip) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
+            // Down the steps and out of sight under the front rim.
+            var (x, y) = StairsView.Walked(descent, wizard.CellX, wizard.CellY, stairs);
+            var (sprite, flip) = FeelView.Pose(TickInput.Idle with { MoveY = 1 }, body, _ticks, still: false);
+            _renderer.Sprites.Add(_wizardSprites[sprite], x, y, SpriteLayer.Standing, flip, clip: stairs.Bottom + 1);
+        }
+        else if (descent < 0 && !body.Vanished && drop > 0)
+        {
+            // Held with the view, as the Wizard always is, its shadow on the ground where it will land.
+            var (sprite, _) = FeelView.Pose(_run.Input, body, _ticks, still: true);
+            _renderer.Sprites.AddWithWizard(_wizardSprites[sprite], wizard.CellX, wizard.CellY, drop);
+        }
+        else if (descent < 0 && !body.Vanished)
+        {
+            var (sprite, flip) = FeelView.Pose(_run.Input, body, _ticks, still: _over > 0);
             var grace = Health.Grace;
             var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
             var (rx, ry) = _feel.Recoil();
@@ -845,7 +919,17 @@ public sealed class FloorScene : IPlayScene, IDisposable
             _view.HideBossBar();
         }
 
-        if (_cleared > 0)
+        // The view closes on the well as the Wizard goes down, and opens on the Wizard coming onto a Floor.
+        if (descent >= 0)
+        {
+            StairsView.CloseView(target, camera.ScreenX((stairs.Left + stairs.Right + 1) / 2), camera.ScreenY(stairs.Bottom - 2), StairsView.Closing(descent));
+        }
+        else if (!Editing)
+        {
+            StairsView.CloseView(target, camera.ScreenX(wizard.CellX), camera.ScreenY(wizard.CellY - Projectile.Height), StairsView.Opening(_ticks - _arrived));
+        }
+
+        if (descent >= StairsView.DescentTicks)
         {
             _view.DrawCleared(target, Floor.Depth);
         }
@@ -859,10 +943,17 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
     }
 
-    /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal.</summary>
+    /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal, or the Spell Choice.</summary>
     private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
     {
-        if (_cleared > 0 || _over > 0 || _intro is not null)
+        if (_choice.IsOpen)
+        {
+            _choiceView.Draw(target, _choice, _starting, pointerX, pointerY);
+            return;
+        }
+
+        // The Wizard's interface shows once the view has opened on the Arrival; a screen opened meanwhile shows at once.
+        if (_cleared > 0 || _over > 0 || _intro is not null || (_ticks - _arrived < StairsView.OpenTicks && !Editing))
         {
             return;
         }
@@ -940,12 +1031,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void QueueFloorLights(LightList lights)
     {
         var plan = Floor.Plan;
-        // The stairs of a Boss Room light only once its Boss is slain.
-        var (sx, sy) = plan.ShapeOf(plan.Exit).Stairs.Center;
-        if (!Floor.IsGuarded(plan.Exit))
-        {
-            lights.Field.AddPoint(sx, sy, 56, StairsLight, 220);
-        }
+        StairsView.QueueLights(lights, Floor);
         for (var i = 0; i < plan.Doors.Count; i++)
         {
             if (Floor.DoorAt(i) == DoorState.Locked)
@@ -1016,7 +1102,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             for (int x = 0, i = y * target.Width; x < target.Width; x++, i++)
             {
-                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
+                var still = (marks[i] & SpriteBatch.Still) != 0 || _cleared > 0 || _over > 0 || _choice.IsOpen || hud.Contains(x, y) || hearts.Contains(x, y) || bar.Contains(x, y) || y < rows || y >= target.Height - rows || title.Contains(x, y);
                 pixels[i] = (pixels[i] & 0x00ffffffu) | (still ? 0xff000000u : 0u);
             }
         }
