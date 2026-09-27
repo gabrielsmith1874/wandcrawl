@@ -87,7 +87,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         }
 
         var rng = _run.Stream("wand.wizard");
-        _projectiles = new ProjectileSystem(_layer);
+        _projectiles = new ProjectileSystem(_layer, [.. TestRoomScript.Fixtures.Where(p => p.Kind == PropKind.Brazier).Select(p => (p.X, p.Y))]);
         _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? BaseSpells.StartingDeck, rng), _projectiles);
         _run.Add(_wand);
         _run.Add(_projectiles);

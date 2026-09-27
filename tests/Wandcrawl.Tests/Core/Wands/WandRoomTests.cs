@@ -2,6 +2,8 @@ using Arch.Core;
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Generation;
+using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
@@ -203,6 +205,24 @@ public class WandRoomTests
         var (x, y) = room.AimOrigin;
         Assert.Equal(255, frame[x + (side * WandSystem.Reach), y].A);
         Assert.Equal(0, frame[x - (side * WandSystem.Reach), y].A);
+    }
+
+    [Fact]
+    public void A_cast_past_a_brazier_in_the_room_catches_its_fire()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        var room = (RoomScene)host.Scene;
+        var brazier = TestRoomScript.Fixtures.First(p => p.Kind == PropKind.Brazier);
+        room.World.Get<Position>(FindWizard(room)) = Position.FromCells(brazier.X + 24, brazier.Y);
+
+        var lit = false;
+        for (var i = 0; i < 30 && !lit; i++)
+        {
+            host.Step(Casting(West));
+            lit = Flying(room).Any(f => f.Projectile.Stats.Trail == MaterialId.Fire);
+        }
+
+        Assert.True(lit, "No Projectile caught the brazier's fire.");
     }
 
     private static Entity FindWizard(RoomScene room)
