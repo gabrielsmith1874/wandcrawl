@@ -11,11 +11,13 @@ namespace Wandcrawl.Game;
 /// at most <see cref="MaxCatchUp"/> per frame (time beyond that is dropped, so a stall never
 /// spirals), says how far the frame being drawn lies into the next slot, and holds each frame to
 /// the frame cap. Core never sees any of this; it only gets whole ticks and a blend.
+/// Dropped time plays as slow motion, so the limit is set well past a long frame on a busy machine:
+/// a tick costs far less than a frame's render, which is paid once however many slots it runs.
 /// </summary>
 public sealed class FramePacer
 {
-    /// <summary>Most tick slots one frame catches up on.</summary>
-    public const int MaxCatchUp = 4;
+    /// <summary>Most tick slots one frame catches up on: a quarter of a second.</summary>
+    public const int MaxCatchUp = 15;
 
     private static readonly long Slot = Stopwatch.Frequency / SimulationHost.TicksPerSecond;
 
@@ -23,6 +25,9 @@ public sealed class FramePacer
     private long _last;
     private long _behind;
     private long _frameStart;
+    private long _reportFrom;
+    private long _dropped;
+    private long _longest;
 
     /// <summary>Real ticks per frame the cap allows, or 0 for no cap of the pacer's own.</summary>
     public long FrameTicks { get; private set; }
@@ -50,12 +55,30 @@ public sealed class FramePacer
     {
         var now = _clock.ElapsedTicks;
         FrameSeconds = (double)(now - _last) / Stopwatch.Frequency;
-        _behind = Math.Min(_behind + now - _last, MaxCatchUp * Slot);
+        _longest = Math.Max(_longest, now - _last);
+        var owed = _behind + now - _last;
+        _behind = Math.Min(owed, MaxCatchUp * Slot);
+        _dropped += owed - _behind;
         _last = now;
         var due = (int)(_behind / Slot);
         _behind -= due * Slot;
         return due;
     }
+
+    /// <summary>Once a second: how much real time the catch-up limit dropped and the longest frame, or null when under a slot was dropped.</summary>
+    public string? DropReport()
+    {
+        if (_last - _reportFrom < Stopwatch.Frequency)
+        {
+            return null;
+        }
+
+        var report = _dropped >= Slot ? $"pacer: dropped {Ms(_dropped)} ms of the last {Ms(_last - _reportFrom)} ms (played as slow motion), longest frame {Ms(_longest)} ms" : null;
+        (_reportFrom, _dropped, _longest) = (_last, 0, 0);
+        return report;
+    }
+
+    private static long Ms(long ticks) => ticks * 1000 / Stopwatch.Frequency;
 
     /// <summary>How far into the next tick slot this frame is, out of <see cref="Motion.Full"/>.</summary>
     public int Fraction() => (int)(_behind * Motion.Full / Slot);

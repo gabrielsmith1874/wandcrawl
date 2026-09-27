@@ -185,6 +185,11 @@ public sealed class WandcrawlShell : Microsoft.Xna.Framework.Game
                 _session.AdvanceFrame(slot == 0 ? _latest with { Actions = _latest.Actions | _pendingEdges } : _latest.WithoutEdges(), _play);
                 _pendingEdges = InputActions.None;
             }
+
+            if (_pacer.DropReport() is { } report)
+            {
+                Console.WriteLine(report);
+            }
         }
 
         _frames++;
