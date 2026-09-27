@@ -131,7 +131,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     private int RunFloor(TextWriter log)
     {
         var play = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), Workers) { Settings = new() { Lighting = Lighting } };
-        var pilot = new FloorPilot();
+        var pilot = new FloorPilot(kinds: Content.Base.Enemies);
         var (enemies, projectiles, shots) = (0, 0, 0);
         var result = RunPlay(log, play, play.Layer, () => play.Lights, _ =>
         {

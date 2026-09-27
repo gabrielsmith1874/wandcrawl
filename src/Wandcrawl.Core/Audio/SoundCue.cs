@@ -92,6 +92,9 @@ public enum SoundCue : byte
 
     /// <summary>The Rime Lich starts the Telegraph of an attack.</summary>
     LichWail,
+
+    /// <summary>The Hollow Pharaoh starts the Telegraph of an attack.</summary>
+    PharaohDirge,
 }
 
 /// <summary>
