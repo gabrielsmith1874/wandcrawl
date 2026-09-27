@@ -23,15 +23,16 @@ namespace Wandcrawl.Core.Scenes;
 /// start Room to the stairs down in the exit Room, down them in the Descent, then a Floor Cleared screen
 /// and on to the next Floor with the Arrival, until the foot of the last Floor's stairs wins the run and
 /// the Victory screen shows. Doors open as the Wizard comes up to them, and the Vents of its Rooms run on
-/// their timers while their Cells lie in the Active Chunks. Every Room but the start and exit Rooms is
-/// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
+/// their timers while their Cells lie in the Active Chunks. Every Room but the start and exit Rooms and the
+/// Shop is guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
 /// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
 /// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
 /// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
 /// run opens on the Spell Choice, which holds the world in a Standstill until the Wizard's Wand has its one
 /// Starting Spell. The Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
-/// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
+/// runs out the run is over, and the Game Over screen waits for the player to ask for the next. Slain enemies drop
+/// Gold, which the Wizard keeps for the run and spends in the Shop of each Floor on its Spells and a Heart. The
 /// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
 /// corner shows the Rooms discovered so far.
 /// </summary>
@@ -137,6 +138,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly UiArt _ui;
     private readonly LooseSpellSystem _loose;
     private readonly LooseSpellView _looseView;
+    private readonly ShopSystem _shop;
+    private readonly CoinSystem _coins;
+    private readonly GoldView _goldView;
     private readonly WandEditor _editor = new();
     private readonly TravelMap _map = new();
     private readonly SpellChoice _choice;
@@ -213,11 +217,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Enemy>();
         _run.Register<Shot>();
         _run.Register<Lob>();
-        _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth));
+        _run.Register<Purse>();
+        _wizard = _run.World.Create(default(Position), default(Wizard), new Health(WizardHealth, WizardHealth), new Purse(0));
         _walk = new WizardSystem(_wizard, _layer);
         _run.Add(_walk);
         _run.Register<Projectile>();
         _run.Register<LooseSpell>();
+        _run.Register<Ware>();
+        _run.Register<Coin>();
         _run.Register<Breakable>();
         var rng = _run.Stream("wand.wizard");
         _projectiles = new ProjectileSystem(_layer, _braziers);
@@ -225,6 +232,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _starting = [.. BaseSpells.StartingSpells.Select(key => BaseSpells.Find(content, key, SpellKind.Projectile))];
         _choice = new SpellChoice(_starting.Length, open: deck is null);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
+        _shop = new ShopSystem(_wizard, _wand.Wand);
+        _coins = new CoinSystem(_wizard);
         _shots = new ShotSystem(_wizard, _layer);
         _lobs = new LobSystem(_wizard, _layer);
         _health = new HealthSystem(_wizard, _layer, _braziers);
@@ -233,10 +242,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Add(_wand);
         _run.Add(_projectiles);
         _run.Add(_loose);
+        _run.Add(_shop);
         _run.Add(_enemies);
         _run.Add(_shots);
         _run.Add(_lobs);
         _run.Add(_health);
+        _run.Add(_coins);
         _run.Add(_encounters);
         Enter(depth);
 
@@ -255,6 +266,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
+        _goldView = new GoldView(_ui, content.Spells);
         _editorView = new WandEditorView(_ui, content.Spells);
         _choiceView = new SpellChoiceView(_ui, content.Spells);
         _enemyView = new EnemyView(atlas, content.Enemies, _effects);
@@ -294,6 +306,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Whether the Wizard reached the foot of the last Floor's exit stairs alive, and the Victory screen shows.</summary>
     public bool Won => _over > 0 && !Health.Dead;
 
+    /// <summary>The Gold in the Wizard's Purse.</summary>
+    public int Gold => _run.World.Get<Purse>(_wizard).Gold;
+
     /// <summary>Enemies slain this run.</summary>
     public int Slain => _slain;
 
@@ -302,7 +317,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>The Floor's Encounters.</summary>
     public EncounterSystem Encounters => _encounters;
 
-    /// <summary>The Entities: the Wizard, the enemies, their Shots, the Projectiles, the Loose Spells and the Breakables.</summary>
+    /// <summary>The Entities: the Wizard, the enemies, their Shots, the Projectiles, the Loose Spells, the Breakables, the Coins and the Shop's Wares.</summary>
     public World World => _run.World;
 
     /// <summary>The Wizard's Wand.</summary>
@@ -523,7 +538,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} shop={plan.Shop} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
@@ -533,7 +548,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         var health = Health;
-        writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y} health={health.Points}/{health.Max} grace={health.Grace} burning={health.Burning}"));
+        writer.WriteLine(string.Create(inv, $"wizard: x={p.X} y={p.Y} health={health.Points}/{health.Max} grace={health.Grace} burning={health.Burning} gold={Gold}"));
         var wand = Wand;
         var places = string.Join(',', BaseSpells.Spell(_run.Content.Spells, wand));
         writer.WriteLine(string.Create(inv, $"wand: mana={wand.Mana}/{wand.MaxMana} wait={wand.Wait} recharging={wand.Recharging} places={places} deck={string.Join(',', wand.Deck)} discard={string.Join(',', wand.Discard)}"));
@@ -560,6 +575,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
+        _run.World.Query(ShopSystem.Stocked, (ref Ware ware, ref Position at) =>
+            writer.WriteLine(string.Create(inv, $"ware: {(ware.Spell is { } spell ? _run.Content.Spells[spell].Id.Key : "-")} heal={ware.Heal} x={at.CellX} y={at.CellY} price={ware.Price}")));
+        _run.World.Query(CoinSystem.Lying, (ref Coin coin, ref Position at) => writer.WriteLine(string.Create(inv, $"coin: {coin.Value} x={at.CellX} y={at.CellY}")));
         _run.DumpState(writer);
         _layer.DumpState(writer);
     }
@@ -577,6 +595,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
         (_dodge, _hold, _holdBefore, _arrived, _struck) = (InputActions.None, 0, 0, _ticks, null);
         _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
+        _run.World.Destroy(ShopSystem.Stocked);
+        _run.World.Destroy(CoinSystem.Lying);
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
         _run.World.Destroy(Lobs);
@@ -585,6 +605,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         foreach (var pedestal in Pedestal.Of(Floor.Plan, _run.Content.Spells))
         {
             LooseSpellSystem.Lay(_run.World, Position.FromCells(pedestal.X, pedestal.Y), pedestal.Spell, onPedestal: true);
+        }
+
+        foreach (var (wx, wy, ware) in Shop.Of(Floor.Plan, _run.Content.Spells))
+        {
+            ShopSystem.Lay(_run.World, Position.FromCells(wx, wy), ware);
         }
 
         _floorProps.Clear();
@@ -847,6 +872,20 @@ public sealed class FloorScene : IPlayScene, IDisposable
             Cues.Raise(SoundCue.SpellFound);
         }
 
+        if (_shop.Bought.Count > 0)
+        {
+            Cues.Raise(SoundCue.Buy);
+        }
+        else if (_shop.Refused)
+        {
+            Cues.Raise(SoundCue.Refused);
+        }
+
+        if (_coins.Collected > 0)
+        {
+            Cues.Raise(SoundCue.Coin);
+        }
+
         if (wizard != before && _ticks % FootstepTicks == 0 && _layer.TryGetCell(wizard.CellX, wizard.CellY, out var underfoot))
         {
             Cues.Raise(SoundCues.Footstep(underfoot.Material));
@@ -941,6 +980,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
+        _goldView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
         _feel.QueueLantern(_renderer.Lights, wizard, now, blend);
         if (Settings.Flashes)
@@ -954,6 +994,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
 
         _looseView.DrawNames(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand, _ticks);
+        _goldView.DrawPrices(target, View with { SubX = 0, SubY = 0 }, _run.World, now, Wand, Health, Gold, _ticks);
         _enemyView.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, _ticks, _wizard);
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);
         _feel.DrawOver(target, View with { SubX = 0, SubY = 0 }, _run.World, _motion, blend, Settings.Flashes);
@@ -969,7 +1010,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 _view.DrawMinimap(target, Floor, wizard.CellX, wizard.CellY, Waiting());
             }
 
-            _hearts.Draw(target, Health);
+            _hearts.Draw(target, Health, Gold);
         }
 
         _view.HideCalamity();

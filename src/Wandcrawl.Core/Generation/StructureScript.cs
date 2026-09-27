@@ -27,6 +27,12 @@ public enum PropKind : byte
     /// <summary>A clutch of the Brood Mother's eggs on a pad of silk.</summary>
     EggSac,
 
+    /// <summary>The Shop's Stall, a long counter the Wares lie on.</summary>
+    Stall,
+
+    /// <summary>The Shopkeeper, cowering behind the Stall.</summary>
+    Shopkeeper,
+
     /// <summary>Lies flat on the ground, as do the kinds after it.</summary>
     Bones,
     Crack,

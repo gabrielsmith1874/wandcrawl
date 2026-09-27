@@ -38,6 +38,9 @@ public static class SpriteNames
     /// <summary>The stone stand a Spell waits on to be found.</summary>
     public const string Pedestal = "pedestal";
 
+    /// <summary>A Coin lies in <see cref="CoinFrames"/> frames: plain, then glinting.</summary>
+    public const int CoinFrames = 2;
+
     public const string Panel = "ui-panel";
     public const string PanelGold = "ui-panel-gold";
     public const string BarWell = "ui-bar";
@@ -112,6 +115,12 @@ public static class SpriteNames
     /// <summary>A clutch of cream eggs on a pad of silk, laid by the Brood Mother.</summary>
     public const string EggSac = "egg-sac";
 
+    /// <summary>The Shop's Stall: a counter draped in crimson, as wide as its row of Wares.</summary>
+    public const string Stall = "stall";
+
+    /// <summary>The Shopkeeper trembles in <see cref="ShopkeeperFrames"/> frames.</summary>
+    public const int ShopkeeperFrames = 2;
+
     /// <summary>Flat on the ground: a sheet of spider silk.</summary>
     public const string Web = "web";
 
@@ -156,6 +165,9 @@ public static class SpriteNames
     public const string MapSpell = "map-spell";
 
     public const string MapFoe = "map-foe";
+
+    /// <summary>The minimap's mark of the Shop.</summary>
+    public const string MapShop = "map-shop";
 
     public const string MapWizard = "map-wizard";
 
@@ -230,6 +242,12 @@ public static class SpriteNames
     public static string SpellIcon(string spell) => "spell-" + spell;
 
     public static string BrazierLit(int frame) => string.Create(CultureInfo.InvariantCulture, $"brazier-lit-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of the Shopkeeper cowering behind the Stall, hands over its head.</summary>
+    public static string Shopkeeper(int frame) => string.Create(CultureInfo.InvariantCulture, $"shopkeeper-{frame}");
+
+    /// <summary>A Coin of Gold on the ground, and in the interface beside the Wizard's Gold.</summary>
+    public static string Coin(int frame) => string.Create(CultureInfo.InvariantCulture, $"coin-{frame}");
 
     /// <summary>Frame <paramref name="frame"/> of a torch burning in its bracket on a Room's north wall.</summary>
     public static string Torch(int frame) => string.Create(CultureInfo.InvariantCulture, $"torch-{frame}");
@@ -345,6 +363,11 @@ public static class SpriteNames
         names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
         names.AddRange([Reticle, Dummy, DummyHit]);
         names.Add(Pedestal);
+        for (var f = 0; f < CoinFrames; f++)
+        {
+            names.Add(Coin(f));
+        }
+
         names.AddRange([Spit, SpawnSigil, HeartFull, HeartHalf, HeartEmpty]);
         for (var f = 0; f < FlameFrames; f++)
         {
@@ -352,7 +375,12 @@ public static class SpriteNames
             names.Add(Candles(f));
         }
 
-        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, EggSac, Bones, Crack, Rug, Pebbles, Web, Cobweb]);
+        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, EggSac, Stall, Bones, Crack, Rug, Pebbles, Web, Cobweb]);
+        for (var f = 0; f < ShopkeeperFrames; f++)
+        {
+            names.Add(Shopkeeper(f));
+        }
+
         for (var f = 0; f < GateFrames; f++)
         {
             names.Add(DoorAcross(f));
@@ -366,7 +394,7 @@ public static class SpriteNames
             names.Add(StairSigils(f));
         }
 
-        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, ManaGem]);
+        names.AddRange([MapStairs, MapSpell, MapFoe, MapWizard, MapShop, ManaGem]);
         names.AddRange([Staff, StaffPommel, StaffHead, GemSetting, SocketRing, ProjectileGem, ModifierGem, PayloadGem, Chain, ChainAcross, DropWell]);
         return names;
     }

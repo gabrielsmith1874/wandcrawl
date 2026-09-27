@@ -8,7 +8,7 @@ namespace Wandcrawl.Art.Scripts;
 /// <summary>
 /// The interface: beveled night-dark panels with gold rivets (plain and gold-rimmed), the sunken
 /// well of a bar, the pointer, the minimap's marks (the exit stairs, a Spell on a Pedestal, a
-/// guarded Room's skull and the Wizard) and the Wand Editing Screen's carved staff with its gold
+/// guarded Room's skull, the Shop's coin and the Wizard) and the Wand Editing Screen's carved staff with its gold
 /// settings, Sockets, gems, chains and drop well. Frames are drawn so their middles repeat
 /// seamlessly (<see cref="UiArt.Frame"/>).
 /// </summary>
@@ -23,6 +23,7 @@ internal static class UiScripts
         yield return new Sprite(SpriteNames.MapStairs, Mark(["hhh..", "LLhhh", "MLLLh", "MMMLL"], Palette.Frost), 3, 3);
         yield return new Sprite(SpriteNames.MapSpell, Mark([".h.", "hLh", ".M."], Palette.Arcane), 2, 2);
         yield return new Sprite(SpriteNames.MapFoe, Mark([".hhh.", "hMhMh", ".hhh.", ".L.L."], Palette.Blood), 3, 3);
+        yield return new Sprite(SpriteNames.MapShop, Mark([".hhL.", "hLMLM", "hLMLM", ".LMM."], Palette.Gold), 3, 3);
         yield return new Sprite(SpriteNames.ManaGem, ManaGem(), 3, 3);
         yield return new Sprite(SpriteNames.MapWizard, Mark(["..h..", ".hLh.", "hLMLh", ".hLh.", "..h.."], Palette.Bone), 3, 3);
         yield return new Sprite(SpriteNames.Staff, Staff(), 0, 0);

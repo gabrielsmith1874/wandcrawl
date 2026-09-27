@@ -42,7 +42,7 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// body within <see cref="HomingReach"/> Cells; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile passing within <see cref="Breakable.Radius"/> of a
-/// Breakable, or a Blast reaching one, breaks it without stopping, and it spills its Material where it stood. A Projectile cast from the Wand first crosses from the
+/// Breakable, or a Blast reaching one, breaks it without stopping, and it spills its Material and drops its Gold where it stood. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
@@ -195,6 +195,11 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         {
             world.Destroy(entity);
             layer.Deposit(at.CellX, at.CellY, breakable.Spill, Breakable.SpillCells, onto: cell => !FootingCatalog.Of(cell).Impassable);
+            if (breakable.Gold > 0)
+            {
+                CoinSystem.Drop(world, layer, at.CellX, at.CellY, breakable.Gold);
+            }
+
             _brokenLooks.Add((breakable.Look, at.CellX, at.CellY));
         }
 

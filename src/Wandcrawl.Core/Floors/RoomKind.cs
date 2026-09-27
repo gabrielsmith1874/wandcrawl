@@ -14,7 +14,8 @@ public readonly record struct RoomKindId(int Index) : IHandle<RoomKindId>
 /// <see cref="Quiet"/> kind holds no hazard, so a Floor may start and end in it. Its
 /// <see cref="Mood"/> is the ambient light the view settles into inside it. A kind with an
 /// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>. A Floor rolls only
-/// the kinds of its own <see cref="Floor"/>.
+/// the kinds of its own <see cref="Floor"/>; a kind excluded from random pools, such as an Arena or the
+/// Shop, is built only where a Floor asks for it, and its Floor means nothing.
 /// </summary>
 public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build) : IDefinition
 {
@@ -26,6 +27,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
 
     /// <summary>The Rime Lich's arena, never rolled, as the Brood Nest.</summary>
     public const string RimeSanctum = "rime-sanctum";
+
+    /// <summary>The Shop, never rolled: every Floor builds one Room of it, in place of a kind it rolled.</summary>
+    public const string Shop = "shop";
 
     /// <summary>The ambient light of the dungeon between Rooms, and of a Room kind that names no mood of its own: a deep cool dark, so every flame reads as a pool of light.</summary>
     public static AmbientLight Dungeon { get; } = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
@@ -47,7 +51,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
     public (int Width, int Height)? Inside { get; init; }
 
-    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible and the Rime Sanctum.</summary>
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible, the Rime Sanctum and the Shop.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
@@ -67,5 +71,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         // The Rime Sanctum a cold still blue.
         kinds.Register(new RoomKind(NamespacedId.Of(RimeSanctum), s => new RimeSanctumScript(s)) { Floor = 3, Mood = AmbientLight.Even(new(76, 92, 132), new(188, 204, 232)), Drips = 20 });
         kinds.Exclude(NamespacedId.Of(RimeSanctum));
+
+        // The Shop a warm lamplit gold, quiet, so it holds no hazard.
+        kinds.Register(new RoomKind(NamespacedId.Of(Shop), s => new ShopScript(s)) { Quiet = true, Inside = ShopScript.Size, Mood = AmbientLight.Even(new(128, 108, 84), new(226, 208, 178)) });
+        kinds.Exclude(NamespacedId.Of(Shop));
     }
 }

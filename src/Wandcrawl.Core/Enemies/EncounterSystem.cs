@@ -12,13 +12,13 @@ using Wandcrawl.Core.Simulation;
 namespace Wandcrawl.Core.Enemies;
 
 /// <summary>
-/// The Encounters of a Floor. <see cref="Begin"/> rolls the enemies of every Room but the start and
-/// exit Rooms and guards those Rooms; the exit Room of a Floor that has a Boss (an Enemy Kind whose
+/// The Encounters of a Floor. <see cref="Begin"/> rolls the enemies of every Room but the start, the
+/// exit and the Shop and guards those Rooms; the exit Room of a Floor that has a Boss (an Enemy Kind whose
 /// <see cref="EnemyKind.BossOf"/> is its depth) is guarded by the Boss alone, and is the Boss Room. Once
 /// the Wizard is inside a guarded Room and its Doors have locked, its enemies spawn at open Cells of the
 /// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near the middle as it
-/// can), each behind a spawn Telegraph.
-/// Adds a Boss summons (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
+/// can), each behind a spawn Telegraph, and each worth its kind's Gold.
+/// Adds a Boss summons, worth no Gold, (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
 /// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
 /// <see cref="BossFallTicks"/> while it falls. When the last enemy is slain the Room is cleared, gives the Wizard back <see cref="ClearHeal"/> Health, and stays cleared.
 /// With a <paramref name="calamities"/> stream, every guarded Room but the Boss Room may be struck by a
@@ -96,7 +96,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     public bool HasSpawned(int room) => _spawned[room];
 
     /// <summary>
-    /// Rolls the enemies of every Room of <paramref name="floor"/> but its start and exit, and the Calamity
+    /// Rolls the enemies of every Room of <paramref name="floor"/> but its start, exit and Shop, and the Calamity
     /// that strikes it, if any, gives the exit Room the Floor's Boss if it has one, and guards those Rooms.
     /// </summary>
     public void Begin(Floor floor, Content content)
@@ -112,10 +112,10 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         EnemyKindId[] boss = content.BossOf(floor.Depth) is { } found ? [found] : [];
         for (var room = 0; room < plan.Rooms.Count; room++)
         {
-            _calamities[room] = room == plan.Start || room == plan.Exit ? null : Strike(content, floor.Depth);
+            _calamities[room] = room == plan.Start || room == plan.Exit || room == plan.Shop ? null : Strike(content, floor.Depth);
             var calamity = Of(content, room);
             _waves[room] = calamity?.Waves ?? 0;
-            _rosters[room] = room == plan.Start ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth, calamity);
+            _rosters[room] = room == plan.Start || room == plan.Shop ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth, calamity);
             if (_rosters[room].Length > 0)
             {
                 floor.Guard(room);
@@ -302,7 +302,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         var wizardAt = world.Get<Position>(wizard);
         var open = Reachable(_floor.Plan.ShapeOf(room), kinds.Max(id => content.Enemies[id].Radius));
         var close = open.Where(p => Near(p, (at.CellX, at.CellY), AddReach) && !Near(p, (wizardAt.CellX, wizardAt.CellY), AddClearance)).ToList();
-        Place(world, content, room, kinds, close.Count > 0 ? close : open);
+        Place(world, content, room, kinds, close.Count > 0 ? close : open, rostered: false);
     }
 
     /// <summary>
@@ -386,7 +386,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             pool = [pool.MinBy(p => ((long)(p.X - cx) * (p.X - cx)) + ((long)(p.Y - cy) * (p.Y - cy)))];
         }
 
-        Place(world, content, room, _rosters[room], pool);
+        Place(world, content, room, _rosters[room], pool, rostered: true);
     }
 
     /// <summary>
@@ -408,9 +408,10 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
 
     /// <summary>
     /// Spawns enemies of <paramref name="kinds"/> in Room <paramref name="room"/> behind the spawn Telegraph, each at a point of
-    /// <paramref name="pool"/> apart from the others where it can, with the Health of their Floor (the one its Calamity draws from) and Calamity.
+    /// <paramref name="pool"/> apart from the others where it can, with the Health of their Floor (the one its Calamity draws from) and Calamity,
+    /// worth their kind's Gold when <paramref name="rostered"/>.
     /// </summary>
-    private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool)
+    private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool, bool rostered)
     {
         var calamity = Of(content, room);
         var (depth, percent) = (_floor.Depth + (calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
@@ -431,7 +432,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             (x, y) = Body.NearestFit(layer, x, y, kind.Radius, reach: Grid);
             taken.Add((x, y));
             var health = kind.Health * (100 + (25 * (depth - 1))) / 100 * percent / 100;
-            world.Create(Position.FromCells(x, y), new Health(health, health), new Enemy(id, room) { Phase = Enemy.Spawning, Timer = kind.RiseTicks });
+            world.Create(Position.FromCells(x, y), new Health(health, health), new Enemy(id, room) { Phase = Enemy.Spawning, Timer = kind.RiseTicks, Gold = rostered ? kind.Gold : 0 });
         }
     }
 

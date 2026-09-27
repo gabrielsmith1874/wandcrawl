@@ -21,14 +21,14 @@ public class EncounterTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(3UL)]
-    public void The_start_room_is_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
+    public void The_start_room_and_the_shop_are_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
     {
         using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck);
         var plan = scene.Floor.Plan;
 
         foreach (var room in plan.Rooms.Where(r => r.Index != plan.Exit))
         {
-            var safe = room.Index == plan.Start;
+            var safe = room.Index == plan.Start || room.Index == plan.Shop;
             Assert.Equal(!safe, scene.Floor.IsGuarded(room.Index));
             Assert.InRange(scene.Encounters.Roster(room.Index).Count, safe ? 0 : 3, safe ? 0 : 8);
         }
@@ -191,10 +191,10 @@ public class EncounterTests
     }
 
     /// <summary>Walks from the start Room into its first neighbor, not fighting, until that Room's enemies spawn; returns the Room.</summary>
-    private static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
+    internal static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
     {
         var plan = scene.Floor.Plan;
-        var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
+        var room = FirstGuarded(scene.Floor);
         var route = FloorRoute.Between(plan, plan.Start, room);
         while (!scene.Encounters.HasSpawned(room))
         {
@@ -212,7 +212,32 @@ public class EncounterTests
         return all;
     }
 
-    private static Entity Wizard(World world)
+    /// <summary>The guarded Room, not the exit, found first going out from the start through Rooms that are not guarded, such as the shop.</summary>
+    private static int FirstGuarded(Floor floor)
+    {
+        var plan = floor.Plan;
+        var seen = new HashSet<int> { plan.Start };
+        var queue = new Queue<int>([plan.Start]);
+        while (queue.TryDequeue(out var at))
+        {
+            foreach (var next in plan.Rooms[at].Doors.Select(plan.Beyond).Where(seen.Add))
+            {
+                if (floor.IsGuarded(next) && next != plan.Exit)
+                {
+                    return next;
+                }
+
+                if (!floor.IsGuarded(next))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No guarded Room is reachable through Rooms that are not.");
+    }
+
+    internal static Entity Wizard(World world)
     {
         var found = new List<Entity>();
         world.Query(new QueryDescription().WithAll<Wizard>(), entity => found.Add(entity));
