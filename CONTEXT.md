@@ -264,7 +264,7 @@ Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brims
 Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen and charged water and marsh gas under a cold blue light, and Enemy Kinds of its own.
 
 **Blight Gardens**:
-Floor 6: Rooms of rough stone over flagstone overgrown with moss and grass, with spore gas, oil pits, shallow pools and chasms under a sick green light, and Enemy Kinds of its own that heal, burst and rise again.
+Floor 6: Rooms of rough stone over flagstone overgrown with moss and grass, with spore gas (the marsh gas that burns), oil pits, shallow pools and chasms under a sick green light, and Enemy Kinds of its own that heal, burst and rise again.
 
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.

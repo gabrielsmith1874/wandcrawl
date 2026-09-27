@@ -347,7 +347,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     {
         var kinds = content.Enemies;
         var count = calamity?.Crowd == true ? MostEnemies : Math.Min(MostEnemies, 3 + (inside.Width * inside.Height / 50_000) + depth - 1);
-        var from = depth + (calamity?.Deeper ?? 0);
+        var from = content.FloorBelow(depth, calamity?.Deeper ?? 0);
         var roster = new List<EnemyKindId>();
         for (var n = 0; n < count; n++)
         {
@@ -415,7 +415,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool)
     {
         var calamity = Of(content, room);
-        var (depth, percent) = (_floor.Depth + (calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
+        var (depth, percent) = (content.FloorBelow(_floor.Depth, calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
         var taken = new List<(int X, int Y)>();
         foreach (var id in kinds)
         {

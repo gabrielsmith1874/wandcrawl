@@ -44,7 +44,7 @@ public sealed record Calamity(NamespacedId Id) : IDefinition
     /// <summary>The first Floor it may strike on.</summary>
     public int From { get; init; } = 1;
 
-    /// <summary>How many Floors further down its enemies come from; 0 for the Room's own Floor.</summary>
+    /// <summary>How many Floors of the run further down its enemies come from; 0 for the Room's own Floor.</summary>
     public int Deeper { get; init; }
 
     /// <summary>Whether its Room holds the most enemies an Encounter may.</summary>
@@ -64,7 +64,7 @@ public sealed record Calamity(NamespacedId Id) : IDefinition
 
     /// <summary>Whether it may strike a Room of Floor <paramref name="depth"/>: from its first Floor on, where the Floor it draws enemies from has some.</summary>
     public bool Strikes(Content content, int depth) =>
-        depth >= From && content.Enemies.Handles.Any(h => !content.Enemies.IsExcluded(h) && !content.Enemies[h].IsBoss && content.Enemies[h].Floor == depth + Deeper);
+        depth >= From && content.Enemies.Handles.Any(h => !content.Enemies.IsExcluded(h) && !content.Enemies[h].IsBoss && content.Enemies[h].Floor == content.FloorBelow(depth, Deeper));
 
     /// <summary>The base game's Calamities.</summary>
     internal static void Register(ModBuilder builder)
