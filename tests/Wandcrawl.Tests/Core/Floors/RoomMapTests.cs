@@ -137,7 +137,7 @@ public class RoomMapTests
     {
         var quiet = RoomMaps.All().Where(m => m.Quiet).ToList();
 
-        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt", "crystal-grotto", "icefall", "crevasse", "frost-shrine", "glacier-crypt", "mirror-hall", "meltwater-falls"], quiet.Select(m => m.Name));
+        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt", "crystal-grotto", "icefall", "crevasse", "frost-shrine", "glacier-crypt", "mirror-hall", "meltwater-falls", "overgrown-nave", "root-maze", "fungus-terraces", "drowned-greenhouse", "hollow-trunk", "mire-pools", "sinkroot-chasm"], quiet.Select(m => m.Name));
         Assert.All(quiet, m => Assert.DoesNotContain(m.Vents, v => v.Material is MaterialId.Fire or MaterialId.Spark or MaterialId.Gas));
         Assert.All(quiet, m => Assert.DoesNotContain('O', m.Map));
         for (var seed = 1UL; seed <= 24; seed++)
@@ -145,12 +145,15 @@ public class RoomMapTests
             var one = FloorPlan.Generate(seed, Content.Base, depth: 1);
             var two = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
             var three = FloorPlan.Generate(seed, NoBoss.On(3), depth: 3);
+            var six = FloorPlan.Generate(seed, Content.Base, depth: 6);
 
             Assert.True(Content.Base.RoomKinds[one.Rooms[one.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[two.Rooms[two.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[two.Rooms[two.Exit].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[three.Rooms[three.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[three.Rooms[three.Exit].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[six.Rooms[six.Start].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[six.Rooms[six.Exit].Kind].Quiet);
         }
     }
 
