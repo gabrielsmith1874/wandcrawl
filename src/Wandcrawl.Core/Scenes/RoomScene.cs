@@ -31,7 +31,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
     // Indoors: a deep cool dark under the roof, so every flame reads as a pool of light.
     private static readonly AmbientLight Dungeon = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
-    private static readonly Rgba32 LanternLight = LightColors.Dimmed(LightColors.Lantern, 150);
     private static readonly Weather Motes = Weather.Drizzle with { StreaksPerSquare = 0 };
 
     /// <summary>Where the Training Dummies stand: east of the start, west by the pool, and past the oil.</summary>
@@ -249,6 +248,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
 
         _renderer.Begin(target, camera, _layer);
         _renderer.Lights.Field.Roofed = true;
+        _renderer.Lights.Detail = Settings.Lighting;
         _props.Queue(_renderer, camera, target.Width, target.Height, TestRoomScript.Fixtures, lit: true, _ticks);
 
         if (!world.Get<Wizard>(_wizard).Vanished)
@@ -263,9 +263,7 @@ public sealed class RoomScene : IPlayScene, IDisposable
         AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, world, _motion, blend);
 
-        // The lantern is cast from the Wizard's feet, so what stands round it throws shadows, seen from where the latest tick stood it.
-        _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 30, LanternLight, from: (now.CellX, now.CellY - 1));
-        _renderer.Lights.AddShadowed(wizard.CellX, wizard.CellY - 1, 60, LanternLight, 150, (now.CellX, now.CellY - 1));
+        _feel.QueueLantern(_renderer.Lights, wizard, now, blend);
 
         if (Settings.Flashes)
         {
@@ -275,7 +273,6 @@ public sealed class RoomScene : IPlayScene, IDisposable
         lights?.Invoke(_renderer.Lights);
         _renderer.Weather = Motes;
         _renderer.AmbientLight = Dungeon;
-        _renderer.Lights.Detail = Settings.Lighting;
         _renderer.Render(target, camera, _layer, weatherTime: (_ticks * Motion.Full) + blend);
         View = _advanced ? camera : camera with { SubX = 0, SubY = 0 };
         _effects.Draw(target, View with { SubX = 0, SubY = 0 }, blend);

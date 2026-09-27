@@ -382,6 +382,9 @@ _Avoid_: Particles (as the category name)
 Light baked Chunk by Chunk from the lights that never move there, with the shadows walls and props cast and the ambient occlusion where the Ground meets them, kept until what it was baked from changes.
 _Avoid_: Lightmap
 
+**Lantern**:
+The light the Wizard carries, cast from its feet so what stands round it throws shadows; it swings behind when the Wizard sets off and ahead when it stops. Presentation only.
+
 **Spell Effect**:
 How a Spell's Projectile looks in the world beyond its Sprite: the colors of its glow and flashes, the motes it trails, the sparks its hits throw and whether it blasts where it hits. Presentation only.
 

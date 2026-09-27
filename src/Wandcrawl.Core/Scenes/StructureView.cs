@@ -8,13 +8,17 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The props of a Structure and their glow: statues, braziers, torches and candles burning while lit,
 /// glowing mushrooms, and the rest of a Room's dressing, standing, hung on a wall or lying flat. Their
-/// light is baked into the <see cref="LightField"/> with the shadows round it, a flame's waver moving
-/// on top, and each standing prop's footprint stops light as a statue does, or casts a short shadow.
+/// light is baked into the <see cref="LightField"/> with the shadows round it; at full lighting detail
+/// part of a flame's light is cast live instead, wavering and swaying with the flame, so its pool and
+/// shadows breathe. Each standing prop's footprint stops light as a statue does, or casts a short shadow.
 /// A prop lying flat is hidden while a Material covers the Cell it lies on.
 /// </summary>
 internal sealed class StructureView
 {
     private const int FlameTicks = 9;
+
+    // Of a flame's light, the share in percent cast live and wavering; the rest is baked. Together they average what it bakes alone.
+    private const int LiveShare = 50;
 
     // Props this far outside the view can still cast light into the Chunks round it.
     private const int Reach = 256;
@@ -85,19 +89,40 @@ internal sealed class StructureView
             }
 
             var light = look.Light;
-            if (burning && light.Radius > 0)
+            if (!burning || light.Radius == 0)
             {
-                field.AddPoint(prop.X, prop.Y + light.Rise, light.Radius, light.Color, light.Strength);
-                if (light.Flame > 0)
-                {
-                    renderer.Lights.Add(prop.X, prop.Y - light.Flame, 10, light.Color, 80 + (2 * Waver(prop, tick)));
-                }
+                continue;
             }
+
+            var (x, y) = (prop.X, prop.Y + light.Rise);
+            if (light.Flame == 0)
+            {
+                field.AddPoint(x, y, light.Radius, light.Color, light.Strength);
+                continue;
+            }
+
+            var seed = (int)Noise.Hash(0x5eed, prop.X, prop.Y);
+            var waver = FlameLight.Strength(seed, tick);
+            renderer.Lights.Add(prop.X, prop.Y - light.Flame, 10, light.Color, 100 * waver / 256);
+
+            // Only while the frame has shadows to spare, or the live part would light through walls.
+            if (renderer.Lights.Detail != LightingDetail.High)
+            {
+                field.AddPoint(x, y, light.Radius, light.Color, light.Strength);
+                continue;
+            }
+
+            field.AddPoint(x, y, light.Radius, light.Color, light.Strength * (100 - LiveShare) / 100);
+
+            // Seen from the baked light's Cell, a Cell off it at most and a Cell narrower, so both share one sight.
+            var (dx, dy) = (Sway(seed + 1, tick), Sway(seed + 2, tick));
+            var live = light.Strength * LiveShare / 100 * waver / 256;
+            renderer.Lights.AddShadowedOnly(x + dx, y + dy, light.Radius - Math.Max(Math.Abs(dx), Math.Abs(dy)), FlameLight.Color(light.Color, waver), live, (x, y));
         }
     }
 
-    /// <summary>A flame's waver, 0 to 40, new every few ticks, from the tick alone.</summary>
-    private static int Waver(Prop prop, long tick) => (int)(Noise.Hash(0x5eed, prop.X + (int)(tick / 4), prop.Y) % 41);
+    /// <summary>A flame's sway on one axis, -1, 0 or 1 Cells, drifting smoothly with the tick.</summary>
+    private static int Sway(int seed, long tick) => (Noise.Value((ulong)(uint)seed, (int)tick, 0, 3) * 3 >> 8) - 1;
 
     /// <summary>
     /// The light a prop gives while lit, baked into the Light Field: its reach, color and strength, cast
