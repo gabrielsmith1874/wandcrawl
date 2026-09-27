@@ -148,7 +148,6 @@ _Avoid_: Bullet
 
 **Modifier**:
 The kind of Spell that sits in a Socket and changes only the Projectile of its place, such as more damage, and raises that Projectile's cost by its Mana Multiplier.
-_Avoid_: Support gem
 
 **Socket**:
 Where a Modifier sits, under a Projectile's place in the Wand. The Wand Stat Sockets is how many each place has.
