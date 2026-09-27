@@ -130,10 +130,10 @@ public class FloorPlanTests
     [Fact]
     public void A_room_kind_a_mod_excludes_never_turns_up()
     {
-        var content = new ContentBuilder().Add("no-caves", new NoCaves()).Build();
-        var cave = content.RoomKinds.HandleOf(NamespacedId.Of("cave"));
+        var content = new ContentBuilder().Add("no-bogs", new NoBogs()).Build();
+        var bog = content.RoomKinds.HandleOf(NamespacedId.Of("gas-bog"));
 
-        Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(cave, FloorPlan.Generate((ulong)s, content, depth: 1).Rooms.Select(r => r.Kind)));
+        Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(bog, FloorPlan.Generate((ulong)s, content, depth: 1).Rooms.Select(r => r.Kind)));
     }
 
     [Theory]
@@ -213,8 +213,8 @@ public class FloorPlanTests
         }
     }
 
-    private sealed class NoCaves : IMod
+    private sealed class NoBogs : IMod
     {
-        public void Register(ModBuilder builder) => builder.Content.RoomKinds.Exclude(NamespacedId.Of("cave"));
+        public void Register(ModBuilder builder) => builder.Content.RoomKinds.Exclude(NamespacedId.Of("gas-bog"));
     }
 }

@@ -164,7 +164,7 @@ public abstract partial class RoomScript : StructureScript
         }
     }
 
-    private static bool Overlap(Box a, Box b) => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
+    protected static bool Overlap(Box a, Box b) => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
 
     private bool InDoorway(int x, int y)
     {

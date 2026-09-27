@@ -21,7 +21,8 @@ namespace Wandcrawl.Core.Scenes;
 /// <summary>
 /// The game as it plays: the Wizard crossing a Floor of generated Rooms joined by Passages, from the
 /// start Room to the stairs down in the exit Room, then a Floor Cleared screen and on to the next Floor,
-/// without end. Doors open as the Wizard comes up to them. Every Room but the start and exit Rooms is
+/// without end. Doors open as the Wizard comes up to them, and the Vents of its Rooms run on their
+/// timers while their Cells lie in the Active Chunks. Every Room but the start and exit Rooms is
 /// guarded: entering it locks its Doors and its enemies spawn, and it opens when the last is slain. The
 /// exit Room of a Floor with a Boss is the Boss Room: the Boss fights there alone, rising through its
 /// Boss Intro while the Wizard is held (a confirm or a click skips to its landing), its Health bar shows
@@ -107,6 +108,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private readonly int[] _wizardHitSprites;
     private readonly int _marker;
     private readonly List<Prop> _floorProps = [];
+
+    // The Floor's Rooms that have Vents, in the order of its Rooms.
+    private readonly List<RoomScript> _vented = [];
 
     // Presentation only: where Spells still wait on Pedestals, gathered for the minimap each frame.
     private readonly List<(int X, int Y)> _waiting = [];
@@ -361,6 +365,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Step(_ticks++, stepped);
         var at = WizardPosition;
         _layer.SetFocus(at.CellX, at.CellY);
+        foreach (var room in _vented)
+        {
+            room.RunVents(_layer, _ticks);
+        }
+
         _layer.Step();
         Floor.Update(_layer, at.CellX, at.CellY);
         _advanced = true;
@@ -492,6 +501,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         _floorProps.Clear();
         _floorProps.AddRange(_chunks.Structures(depth).SelectMany(s => s.Props));
+        _vented.Clear();
+        _vented.AddRange(_chunks.Structures(depth).OfType<RoomScript>().Where(r => r.Vents.Count > 0));
         var (x, y) = Floor.Plan.ShapeOf(Floor.Plan.Start).Center;
         _layer.SetFocus(x, y);
         (x, y) = Body.NearestFit(_layer, x, y, WizardSystem.Radius);

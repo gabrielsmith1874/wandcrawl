@@ -32,17 +32,6 @@ public class RoomDressingTests
         [PropKind.CobwebRight] = 0,
     };
 
-    // The props only one Room kind has.
-    private static readonly (Type Kind, PropKind[] Own)[] Signatures =
-    [
-        (typeof(HallScript), [PropKind.Banner, PropKind.Rug]),
-        (typeof(FloodedRoomScript), [PropKind.Reeds]),
-        (typeof(OilStoreScript), [PropKind.Crates, PropKind.Barrel]),
-        (typeof(PillaredCryptScript), [PropKind.Coffin, PropKind.Candles, PropKind.Urn]),
-        (typeof(CaveScript), [PropKind.Stalagmite, PropKind.Mushrooms]),
-        (typeof(BroodNestScript), [PropKind.EggSac, PropKind.Web]),
-    ];
-
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
 
     [Theory]
@@ -99,17 +88,22 @@ public class RoomDressingTests
     }
 
     [Fact]
-    public void Each_room_kind_has_its_own_props_and_no_other_kind_has_them()
+    public void The_brood_nest_alone_has_eggs_and_silk_and_a_mapped_room_only_the_props_its_map_marks()
     {
         var rooms = Enumerable.Range(1, 12).SelectMany(s => Rooms((ulong)s)).ToList();
+        PropKind[] nest = [PropKind.EggSac, PropKind.Web];
 
-        foreach (var (kind, own) in Signatures)
+        Assert.All(rooms.OfType<BroodNestScript>(), r => Assert.Contains(r.Props, p => nest.Contains(p.Kind)));
+        Assert.DoesNotContain(rooms, r => r is not BroodNestScript && r.Props.Any(p => nest.Contains(p.Kind)));
+        foreach (var room in rooms.OfType<MappedRoomScript>())
         {
-            Assert.Contains(rooms, r => r.GetType() == kind && r.Props.Any(p => own.Contains(p.Kind)));
-            Assert.DoesNotContain(rooms, r => r.GetType() != kind && r.Props.Any(p => own.Contains(p.Kind)));
+            var rows = room.Map.Rows();
+            foreach (var prop in room.Props)
+            {
+                var glyph = rows[(prop.Y - room.Shape.Inside.Top) / RoomMap.Glyph][(prop.X - room.Shape.Inside.Left) / RoomMap.Glyph];
+                Assert.Equal(prop.Kind == PropKind.Statue ? 'S' : 'B', glyph);
+            }
         }
-
-        Assert.All(rooms.OfType<HallScript>(), h => Assert.Contains(h.Props, p => p.Kind == PropKind.Torch));
     }
 
     private static IEnumerable<RoomScript> Rooms(ulong seed) => new FloorChunks(seed, Content.Base).Structures(1).OfType<RoomScript>();
