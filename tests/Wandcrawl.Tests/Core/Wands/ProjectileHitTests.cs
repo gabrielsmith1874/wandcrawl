@@ -67,7 +67,7 @@ public class ProjectileHitTests
 
         var forks = range.Flying();
         Assert.Equal(3, forks.Count);
-        Assert.All(forks, f => Assert.Equal((0, dummy.Id), (f.Projectile.Stats.Forks, f.Projectile.Spared)));
+        Assert.All(forks, f => Assert.Equal((0, dummy), (f.Projectile.Stats.Forks, f.Projectile.Passing)));
         Assert.Equal(1, forks.Count(f => f.Projectile.Vy < 0));
         Assert.Equal(1, forks.Count(f => f.Projectile.Vy > 0));
         Assert.Equal(3, Taken(range, dummy));
@@ -118,6 +118,36 @@ public class ProjectileHitTests
         var burning = range.Layer.Cells().Where(c => c.Cell.Material == MaterialId.Fire).ToList();
         Assert.True(burning.Count > 60, $"{burning.Count} Cells alight");
         Assert.All(burning, c => Assert.True(c.X < Range.WallX && ((c.X - blast.X) * (c.X - blast.X)) + ((c.Y - blast.Y) * (c.Y - blast.Y)) <= 36));
+    }
+
+    [Fact]
+    public void An_igniting_blast_leaves_water_and_ice_as_they_were()
+    {
+        using var range = new Range((x, y) => y > 1 ? Cell.Bare(MaterialId.Water, 50) : y < -1 ? Cell.Bare(MaterialId.Ice, 50) : null);
+        range.Launch(Bolt(s => s with { Blast = 6, Ignites = true }), x: 30);
+
+        for (var i = 0; i < 10 && !range.Impacts.Any(i => i.Kind == ImpactKind.Blast); i++)
+        {
+            range.Step();
+        }
+
+        // Fire beside water may boil it by the Reactions; the Blast itself sets no water or ice alight.
+        Assert.Single(range.Impacts, i => i.Kind == ImpactKind.Blast);
+        var cells = range.Layer.Cells();
+        Assert.DoesNotContain(cells, c => (c.Y > 1 || c.Y < -1) && c.Cell.Material == MaterialId.Fire);
+        Assert.Contains(cells, c => c.Cell.Material == MaterialId.Fire);
+    }
+
+    [Fact]
+    public void A_projectile_with_fewer_than_two_forks_does_not_split()
+    {
+        using var range = new Range();
+        range.Dummy(20, 0);
+        range.Launch(Bolt(s => s with { Forks = 1, Lifetime = 100 }));
+
+        range.Step(6);
+
+        Assert.Empty(range.Flying());
     }
 
     [Fact]

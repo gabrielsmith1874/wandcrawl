@@ -11,7 +11,7 @@ public enum SpellKind : byte
     /// <summary>Sits in a place of the Wand, is drawn and fires.</summary>
     Projectile,
 
-    /// <summary>Sits in a Socket and changes only the Projectile of its place.</summary>
+    /// <summary>Sits in a Socket and changes only the Projectile of its place and that Projectile's Payloads.</summary>
     Modifier,
 }
 
@@ -103,7 +103,7 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
     /// <summary>What a Modifier does to its Projectile.</summary>
     public Func<ProjectileStats, ProjectileStats>? Modify { get; init; }
 
-    /// <summary>Whether a Modifier is a Trigger: its Payload Socket holds a Projectile that its Projectile releases where it hits. Only a Modifier reads it.</summary>
+    /// <summary>Whether a Modifier is a Trigger: its Payload Socket holds a Projectile that its Projectile releases where it hits, with every Modifier of its place. Only a Modifier reads it.</summary>
     public bool Trigger { get; init; }
 
     /// <summary>The Family of a Modifier that is the stronger form of another; null for its own. A Projectile holds one Modifier of each Family.</summary>

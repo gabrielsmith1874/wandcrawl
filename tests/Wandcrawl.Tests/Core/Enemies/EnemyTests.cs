@@ -144,6 +144,52 @@ public class EnemyTests
     }
 
     [Fact]
+    public void A_payload_released_on_an_enemy_flies_on_through_it_and_hits_the_one_behind()
+    {
+        using var arena = new Arena();
+        var front = arena.Spawn(EnemyKind.Chaser, 20, -30);
+        var behind = arena.Spawn(EnemyKind.Chaser, 38, -30);
+        var id = Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt));
+        var bolt = new CastProjectile(id, Content.Base.Spells[id].Projectile, 0, null);
+        ProjectileSystem.Launch(arena.World, Position.FromCells(0, -30), 1024, bolt with { Payload = [bolt] });
+
+        arena.Step(12);
+
+        Assert.Equal(18 - bolt.Stats.Damage, arena.World.Get<Health>(front).Points);
+        Assert.Equal(18 - bolt.Stats.Damage, arena.World.Get<Health>(behind).Points);
+    }
+
+    [Fact]
+    public void An_igniting_projectile_sets_the_enemy_it_hits_burning()
+    {
+        using var arena = new Arena();
+        var enemy = arena.Spawn(EnemyKind.Chaser, 20, -30);
+        var id = Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt));
+        var bolt = new CastProjectile(id, Content.Base.Spells[id].Projectile with { Ignites = true }, 0, null);
+        ProjectileSystem.Launch(arena.World, Position.FromCells(0, -30), 1024, bolt);
+
+        arena.Step(8);
+
+        Assert.True(arena.World.Get<Health>(enemy).Burning > 0);
+    }
+
+    [Fact]
+    public void Blasts_chains_and_homing_pass_over_an_enemy_still_spawning()
+    {
+        using var arena = new Arena();
+        var struck = arena.Spawn(EnemyKind.Chaser, 20, -30);
+        var spawning = arena.Spawn(EnemyKind.Chaser, 22, -24, spawning: true);
+        var id = Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt));
+        var bolt = new CastProjectile(id, Content.Base.Spells[id].Projectile with { Blast = 12, Chains = 2, Homing = 200 }, 0, null);
+        ProjectileSystem.Launch(arena.World, Position.FromCells(0, -30), 1024, bolt);
+
+        arena.Step(8);
+
+        Assert.True(arena.World.Get<Health>(struck).Points < 18);
+        Assert.Equal(18, arena.World.Get<Health>(spawning).Points);
+    }
+
+    [Fact]
     public void A_cast_hits_an_enemy_pressed_against_the_wizard_though_the_wands_orb_floats_past_it()
     {
         using var arena = new Arena();

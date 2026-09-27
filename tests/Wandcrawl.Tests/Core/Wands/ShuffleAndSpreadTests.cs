@@ -78,7 +78,7 @@ public class ShuffleAndSpreadTests
     }
 
     [Fact]
-    public void A_payload_rolls_before_its_projectile_and_every_copy_releases_it_alike()
+    public void A_payload_rolls_before_its_projectile_copy_by_copy_and_every_copy_releases_it_alike()
     {
         var stats = Stats with { Spread = 40, Mana = 1000 };
         for (ulong seed = 0; seed < 20; seed++)
@@ -86,9 +86,11 @@ public class ShuffleAndSpreadTests
             var cast = Seeded(stats, seed, "free-bolt+projectile-plus+trigger/free-bolt").Cast();
 
             Assert.Equal(2, cast.Projectiles.Count);
-            var payload = Assert.Single(cast.Projectiles[0].Payload!);
-            Assert.Equal(payload, Assert.Single(cast.Projectiles[1].Payload!));
-            Assert.Equal(new Rng(seed).NextInt(-40, 41), payload.Offset);
+            var payload = cast.Projectiles[0].Payload!;
+            Assert.Equal(payload, cast.Projectiles[1].Payload!);
+            var rng = new Rng(seed);
+            Assert.Equal([rng.NextInt(-40, 41), rng.NextInt(-40, 41)], payload.Select(p => p.Offset));
+            Assert.Equal(rng.NextInt(-40, 41), cast.Projectiles[0].Offset);
         }
     }
 
@@ -102,12 +104,15 @@ public class ShuffleAndSpreadTests
     }
 
     [Fact]
-    public void A_payload_takes_spread_from_the_wand_and_itself_only()
+    public void A_payload_takes_spread_from_the_wand_itself_and_every_modifier_of_its_place()
     {
-        // The Scatter widens only the bolt carrying the Payload; the Payload's bolt keeps the Wand's none.
-        var casts = Enumerable.Range(0, 20).Select(seed => Seeded(Stats, (ulong)seed, "free-bolt+scatter+trigger/free-bolt").Cast()).ToList();
+        // The Scatter widens both the bolt carrying the Payload and the Payload's bolt; without it neither strays.
+        var scattered = Enumerable.Range(0, 20).Select(seed => Seeded(Stats, (ulong)seed, "free-bolt+scatter+trigger/free-bolt").Cast()).ToList();
+        var plain = Seeded(Stats, 0, "free-bolt+trigger/free-bolt").Cast();
 
-        Assert.All(casts, c => Assert.Equal(0, c.Projectiles[0].Payload![0].Offset));
-        Assert.Contains(casts, c => c.Projectiles[0].Offset != 0);
+        Assert.Contains(scattered, c => c.Projectiles[0].Payload![0].Offset != 0);
+        Assert.Contains(scattered, c => c.Projectiles[0].Offset != 0);
+        Assert.All(scattered, c => Assert.InRange(c.Projectiles[0].Payload![0].Offset, -WandStats.Degrees(30), WandStats.Degrees(30)));
+        Assert.Equal(0, plain.Projectiles[0].Payload![0].Offset);
     }
 }

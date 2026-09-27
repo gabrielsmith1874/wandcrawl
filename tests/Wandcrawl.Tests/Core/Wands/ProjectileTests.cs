@@ -202,6 +202,34 @@ public class ProjectileTests
     }
 
     [Fact]
+    public void A_payload_released_on_a_dummy_flies_on_through_it_and_hits_the_next()
+    {
+        using var range = new Range();
+        var first = range.Dummy(14, 0);
+        var second = range.Dummy(30, 0);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt, [Range.Shot(BaseSpells.SparkBolt)]));
+
+        range.Step(12);
+
+        Assert.Equal(3, range.World.Get<Dummy>(first).Taken);
+        Assert.Equal(3, range.World.Get<Dummy>(second).Taken);
+        Assert.Equal([(ImpactKind.Dummy, true), (ImpactKind.Dummy, false)], range.Impacts.Select(i => (i.Kind, i.Released)));
+    }
+
+    [Fact]
+    public void A_payload_that_bounces_back_can_hit_the_dummy_it_was_released_on()
+    {
+        using var range = new Range();
+        var dummy = range.Dummy(30, 0);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt, [Range.Shot(BaseSpells.BouncingBurst)]));
+
+        range.Step(20);
+
+        Assert.Equal(6, range.World.Get<Dummy>(dummy).Taken);
+        Assert.Equal([ImpactKind.Dummy, ImpactKind.Bounce, ImpactKind.Dummy], range.Impacts.Select(i => i.Kind));
+    }
+
+    [Fact]
     public void A_projectile_carrying_an_empty_payload_releases_nothing()
     {
         using var range = new Range();
