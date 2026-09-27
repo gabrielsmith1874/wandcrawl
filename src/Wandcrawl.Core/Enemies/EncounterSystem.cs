@@ -6,6 +6,7 @@ using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Enemies;
@@ -20,9 +21,13 @@ namespace Wandcrawl.Core.Enemies;
 /// Adds a Boss summons (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
 /// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
 /// <see cref="BossFallTicks"/> while it falls. When the last enemy is slain the Room is cleared, gives the Wizard back <see cref="ClearHeal"/> Health, and stays cleared.
+/// With a <paramref name="calamities"/> stream, every guarded Room but the Boss Room may be struck by a
+/// <see cref="Calamity"/>, rolled in <see cref="Begin"/> on that stream alone, so the Encounters rolled on
+/// <paramref name="rng"/> never shift with it: it shapes the Room's enemies, spawns its further
+/// waves as each is slain, and throws its Barrage at the Wizard while the fight lasts.
 /// Simulation state, covered by the State Hash.
 /// </summary>
-public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng, EnemySystem? enemies = null) : ISystem, IStateHashed
+public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng, EnemySystem? enemies = null, Rng? calamities = null) : ISystem, IStateHashed
 {
     /// <summary>Ticks an enemy's spawn Telegraph shows before it moves, unless its kind rises for longer.</summary>
     public const int SpawnTicks = 60;
@@ -36,7 +41,8 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     /// <summary>Health the Wizard gets back for clearing a Room.</summary>
     public const int ClearHeal = 1;
 
-    private const int MostEnemies = 8;
+    /// <summary>The most enemies an Encounter holds, the count the performance budget is set for.</summary>
+    public const int MostEnemies = 8;
 
     // Spawn points are looked for on a grid this many Cells apart, this far from the Doors and each other.
     private const int Grid = 4;
@@ -57,6 +63,13 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     private EnemyKindId[][] _rosters = [];
     private bool[] _spawned = [];
     private bool[] _bossRoom = [];
+    private CalamityId?[] _calamities = [];
+
+    // Waves left to spawn in each Room struck by a Calamity that sends them.
+    private int[] _waves = [];
+
+    // Ticks the fight in the Room the Wizard is in has lasted, which times a Calamity's Barrage.
+    private int _barrage;
 
     // Ticks left of each Boss Room's wait for its fallen Boss; 0 while its Boss lives or it has none.
     private int[] _falling = [];
@@ -67,6 +80,15 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     /// <summary>The Room cleared on the last tick, or -1.</summary>
     public int Cleared { get; private set; } = -1;
 
+    /// <summary>The Room whose next wave began to spawn on the last tick, or -1.</summary>
+    public int Surged { get; private set; } = -1;
+
+    /// <summary>The Calamity that strikes Room <paramref name="room"/> as its Doors lock, or null.</summary>
+    public CalamityId? StruckBy(int room) => _calamities[room];
+
+    /// <summary>The waves still to spawn in Room <paramref name="room"/> after the one it holds.</summary>
+    public int WavesLeft(int room) => _waves[room];
+
     /// <summary>The enemies Room <paramref name="room"/> holds when its fight begins; none for a Room without one.</summary>
     public IReadOnlyList<EnemyKindId> Roster(int room) => _rosters[room];
 
@@ -74,8 +96,8 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     public bool HasSpawned(int room) => _spawned[room];
 
     /// <summary>
-    /// Rolls the enemies of every Room of <paramref name="floor"/> but its start and exit, gives the exit
-    /// Room the Floor's Boss if it has one, and guards those Rooms.
+    /// Rolls the enemies of every Room of <paramref name="floor"/> but its start and exit, and the Calamity
+    /// that strikes it, if any, gives the exit Room the Floor's Boss if it has one, and guards those Rooms.
     /// </summary>
     public void Begin(Floor floor, Content content)
     {
@@ -84,10 +106,16 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         _rosters = new EnemyKindId[plan.Rooms.Count][];
         _spawned = new bool[plan.Rooms.Count];
         _falling = new int[plan.Rooms.Count];
+        _calamities = new CalamityId?[plan.Rooms.Count];
+        _waves = new int[plan.Rooms.Count];
+        _barrage = 0;
         EnemyKindId[] boss = content.BossOf(floor.Depth) is { } found ? [found] : [];
         for (var room = 0; room < plan.Rooms.Count; room++)
         {
-            _rosters[room] = room == plan.Start ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth);
+            _calamities[room] = room == plan.Start || room == plan.Exit ? null : Strike(content, floor.Depth);
+            var calamity = Of(content, room);
+            _waves[room] = calamity?.Waves ?? 0;
+            _rosters[room] = room == plan.Start ? [] : room == plan.Exit ? boss : Roll(content, plan.Rooms[room].Inside, floor.Depth, calamity);
             if (_rosters[room].Length > 0)
             {
                 floor.Guard(room);
@@ -100,12 +128,17 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     public void Update(Run run)
     {
         var world = run.World;
-        (Spawned, Cleared) = (-1, -1);
+        (Spawned, Cleared, Surged) = (-1, -1, -1);
         var room = _floor.Current;
         if (room >= 0 && _floor.IsGuarded(room) && !_spawned[room] && _floor.Plan.Rooms[room].Doors.Any(d => _floor.DoorAt(d) == DoorState.Locked))
         {
             Spawn(world, run.Content, room);
-            (_spawned[room], Spawned) = (true, room);
+            (_spawned[room], Spawned, _barrage) = (true, room, 0);
+        }
+
+        if (room >= 0 && _spawned[room] && _floor.IsGuarded(room) && Of(run.Content, room) is { Barrage: { } barrage } struck && ++_barrage % struck.BarrageEvery == 0)
+        {
+            Throw(world, room, barrage);
         }
 
         if (enemies is not null)
@@ -123,6 +156,18 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             if (_bossRoom[r] && _spawned[r] && _bosses[r] == 0 && _floor.IsGuarded(r))
             {
                 _falling[r] = _falling[r] == 0 ? BossFallTicks : _falling[r] - 1;
+            }
+
+            if (_spawned[r] && _alive[r] == 0 && _floor.IsGuarded(r) && _waves[r] > 0)
+            {
+                _waves[r]--;
+                _rosters[r] = Roll(run.Content, _floor.Plan.Rooms[r].Inside, _floor.Depth, Of(run.Content, r));
+                if (_rosters[r].Length > 0)
+                {
+                    Spawn(world, run.Content, r);
+                    Surged = r;
+                    continue;
+                }
             }
 
             if (_spawned[r] && _alive[r] == 0 && _floor.IsGuarded(r) && (!_bossRoom[r] || _falling[r] == 1))
@@ -144,12 +189,16 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         {
             hasher.Add(_spawned[room] ? 1 : 0);
             hasher.Add(_falling[room]);
+            hasher.Add(_calamities[room]?.Index ?? -1);
+            hasher.Add(_waves[room]);
             hasher.Add(_rosters[room].Length);
             foreach (var kind in _rosters[room])
             {
                 hasher.Add(kind.Index);
             }
         }
+
+        hasher.Add(_barrage);
     }
 
     /// <summary>Cuts the rise of the Boss still rising in Room <paramref name="room"/> to at most <paramref name="left"/> ticks, as when its Boss Intro is skipped.</summary>
@@ -257,18 +306,52 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     }
 
     /// <summary>
-    /// The enemies of a Room of <paramref name="inside"/> on Floor <paramref name="depth"/>: three, one more
-    /// for every 50 000 Cells of floor and every Floor down, at most <see cref="MostEnemies"/>, each kind of
-    /// that Floor picked by its weight until it has its most per Room; never a Boss, even one left in the random pools.
+    /// The Calamity that strikes a Room of Floor <paramref name="depth"/>, if any: each that may strike there
+    /// by its odds in a thousand. One roll a Room, so the rolls of the Rooms after it never shift.
     /// </summary>
-    private EnemyKindId[] Roll(Content content, Box inside, int depth)
+    private CalamityId? Strike(Content content, int depth)
+    {
+        if (calamities is null)
+        {
+            return null;
+        }
+
+        var roll = calamities.NextInt(1000);
+        foreach (var id in content.Calamities.Handles)
+        {
+            var calamity = content.Calamities[id];
+            if (content.Calamities.IsExcluded(id) || !calamity.Strikes(content, depth))
+            {
+                continue;
+            }
+
+            roll -= calamity.Odds;
+            if (roll < 0)
+            {
+                return id;
+            }
+        }
+
+        return null;
+    }
+
+    private Calamity? Of(Content content, int room) => _calamities[room] is { } id ? content.Calamities[id] : null;
+
+    /// <summary>
+    /// The enemies of a Room of <paramref name="inside"/> on Floor <paramref name="depth"/>: three, one more
+    /// for every 50 000 Cells of floor and every Floor down, at most <see cref="MostEnemies"/> (all of them in
+    /// a Room its <paramref name="calamity"/> crowds), each kind of that Floor (or of the one the Calamity
+    /// draws from) picked by its weight until it has its most per Room; never a Boss, even one left in the random pools.
+    /// </summary>
+    private EnemyKindId[] Roll(Content content, Box inside, int depth, Calamity? calamity)
     {
         var kinds = content.Enemies;
-        var count = Math.Min(MostEnemies, 3 + (inside.Width * inside.Height / 50_000) + depth - 1);
+        var count = calamity?.Crowd == true ? MostEnemies : Math.Min(MostEnemies, 3 + (inside.Width * inside.Height / 50_000) + depth - 1);
+        var from = depth + (calamity?.Deeper ?? 0);
         var roster = new List<EnemyKindId>();
         for (var n = 0; n < count; n++)
         {
-            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].IsBoss && kinds[h].Floor == depth && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
+            var open = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].IsBoss && kinds[h].Floor == from && roster.Count(k => k == h) < kinds[h].MostPerRoom).ToArray();
             var total = open.Sum(h => kinds[h].Weight);
             if (total <= 0)
             {
@@ -306,9 +389,31 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         Place(world, content, room, _rosters[room], pool);
     }
 
-    /// <summary>Spawns enemies of <paramref name="kinds"/> in Room <paramref name="room"/> behind the spawn Telegraph, each at a point of <paramref name="pool"/> apart from the others where it can.</summary>
+    /// <summary>
+    /// Throws <paramref name="barrage"/> at the Wizard in Room <paramref name="room"/>: each Lob from the top
+    /// of the Room, the first landing at the Wizard's feet, the rest round it.
+    /// </summary>
+    private void Throw(World world, int room, Lobbing barrage)
+    {
+        const int Sub = Position.SubCells;
+        var target = world.Get<Position>(wizard);
+        var top = _floor.Plan.Rooms[room].Inside.Top;
+        for (var i = 0; i < barrage.Count; i++)
+        {
+            var (dx, dy) = i == 0 ? (0, 0) : IntMath.Around(0, 0, rng.NextInt(barrage.Spread / 2, barrage.Spread + 1), (rng.NextInt(Turns.Whole / barrage.Count) + (i * Turns.Whole / barrage.Count)) % Turns.Whole);
+            var (x, y) = (target.X + (dx * Sub), target.Y + (dy * Sub));
+            world.Create(new Position(x, top * Sub), new Lob(x, y, barrage.Flight, barrage.Material, barrage.Amount, barrage.Damage, barrage.AlightEvery));
+        }
+    }
+
+    /// <summary>
+    /// Spawns enemies of <paramref name="kinds"/> in Room <paramref name="room"/> behind the spawn Telegraph, each at a point of
+    /// <paramref name="pool"/> apart from the others where it can, with the Health of their Floor (the one its Calamity draws from) and Calamity.
+    /// </summary>
     private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool)
     {
+        var calamity = Of(content, room);
+        var (depth, percent) = (_floor.Depth + (calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
         var taken = new List<(int X, int Y)>();
         foreach (var id in kinds)
         {
@@ -325,7 +430,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
 
             (x, y) = Body.NearestFit(layer, x, y, kind.Radius, reach: Grid);
             taken.Add((x, y));
-            var health = kind.Health * (100 + (25 * (_floor.Depth - 1))) / 100;
+            var health = kind.Health * (100 + (25 * (depth - 1))) / 100 * percent / 100;
             world.Create(Position.FromCells(x, y), new Health(health, health), new Enemy(id, room) { Phase = Enemy.Spawning, Timer = kind.RiseTicks });
         }
     }
