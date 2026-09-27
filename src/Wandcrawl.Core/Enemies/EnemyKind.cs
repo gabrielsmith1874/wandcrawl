@@ -35,6 +35,10 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string FrostWisp = "frost-wisp";
     public const string RimeHurler = "rime-hurler";
     public const string RimeLich = "rime-lich";
+    public const string Puffball = "puffball";
+    public const string Thornvine = "thornvine";
+    public const string Husk = "husk";
+    public const string HollowBloom = "hollow-bloom";
 
     public int Health { get; init; } = 10;
 
@@ -88,10 +92,28 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 
     public int MostPerRoom { get; init; } = int.MaxValue;
 
+    /// <summary>Cells of spore gas it leaves where it is slain; 0 for none.</summary>
+    public int Spores { get; init; }
+
+    /// <summary>Ticks it takes to heal 1 Health while it stands on moss or grass and is not Burning; 0 for never.</summary>
+    public int Regrowth { get; init; }
+
+    /// <summary>Whether, slain while not Burning, it falls and rises again once with half its Health.</summary>
+    public bool RisesAgain { get; init; }
+
+    /// <summary>Whether it is tied to the Boss of its Room, which heals by <see cref="TetherHeal"/> for each of them alive.</summary>
+    public bool Tethered { get; init; }
+
+    /// <summary>Health a Boss heals every <see cref="HealthSystem.TetherEvery"/> ticks for each <see cref="Tethered"/> enemy alive in its Room.</summary>
+    public int TetherHeal { get; init; }
+
     /// <summary>The Floor whose exit Room it guards as that Floor's Boss; null for an enemy of the Encounters.</summary>
     public int? BossOf { get; init; }
 
     public bool IsBoss => BossOf is not null;
+
+    /// <summary>Where in its Room a Boss rises, in Cells from the middle: as near there as the Wizard leaves room for.</summary>
+    public (int X, int Y) RisesAt { get; init; }
 
     /// <summary>The Room kind a Boss's Room is built as, in place of a quiet kind; null keeps the Floor's roll.</summary>
     public NamespacedId? Arena { get; init; }
@@ -177,6 +199,46 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.RimeSanctum),
         });
         kinds.Exclude(builder.Id(RimeLich));
+
+        // The Blight Gardens, Floor 6.
+        kinds.Register(new EnemyKind(builder.Id(Puffball), new BurstBrain()) { Health = 10, Speed = Sub / 2, Radius = 3, Sprite = Puffball, Weight = 5, Floor = 6, Spores = 30, Telegraph = new(190, 220, 90) });
+        kinds.Register(new EnemyKind(builder.Id(Thornvine), new RootBrain()) { Health = 22, Speed = Sub / 4, Radius = 5, KnockPercent = 0, Sprite = Thornvine, Weight = 3, MostPerRoom = 2, Floor = 6, Regrowth = 20, Tethered = true, Telegraph = new(120, 200, 80) });
+        kinds.Register(new EnemyKind(builder.Id(Husk), new DashBrain { Near = 30, Far = 60, Windup = 44, DashSpeed = Sub * 7 / 4, DashTicks = 24, RestTicks = 60, Between = (60, 120) })
+        {
+            Health = 26,
+            Speed = Sub * 3 / 10,
+            Radius = 5,
+            Sprite = Husk,
+            Weight = 3,
+            MostPerRoom = 2,
+            Floor = 6,
+            RisesAgain = true,
+            Telegraph = new(220, 210, 180),
+        });
+
+        // Floor 6's Boss, rooted where it rises.
+        kinds.Register(new EnemyKind(builder.Id(HollowBloom), new BloomBrain([builder.Id(Thornvine), builder.Id(Puffball), builder.Id(Puffball)]))
+        {
+            Health = 560,
+            Speed = 0,
+            Radius = 16,
+            KnockPercent = 0,
+            Sprite = HollowBloom,
+            Name = "THE HOLLOW BLOOM",
+            Epithet = "HEART OF THE ROT",
+            RiseTicks = 210,
+            Arrival = Arrival.Emerge,
+            Telegraph = new(180, 230, 90),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.BossRoar,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 6,
+            BossOf = 6,
+            TetherHeal = 2,
+            RisesAt = (0, -72),
+            Arena = builder.Id(RoomKind.BlightGarden),
+        });
+        kinds.Exclude(builder.Id(HollowBloom));
     }
 }
 

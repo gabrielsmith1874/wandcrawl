@@ -1,17 +1,19 @@
 using Arch.Core;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Enemies;
 
-/// <summary>What happened to a body on the last tick, where, in Cells, and to which Enemy Kind (none for the Wizard).</summary>
+/// <summary>What happened to a body on the last tick, where, in Cells, and to which Enemy Kind (none for the Wizard): set alight, put out, slain, or felled to rise again.</summary>
 public enum BodyEvent : byte
 {
     Ignited,
     Quenched,
     Slain,
+    Felled,
 }
 
 /// <summary>
@@ -19,8 +21,10 @@ public enum BodyEvent : byte
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
 /// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
-/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy with no
-/// Health left is slain and taken out of the world.
+/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy of a kind
+/// with Regrowth heals on moss and grass while not Burning, and a Boss heals for each Tethered enemy alive in
+/// its Room. An enemy with no Health left is slain and taken out of the world, leaving its spores, if any;
+/// one that rises again, slain while not Burning, falls instead and rises once more behind its spawn Telegraph.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
@@ -37,12 +41,20 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
     public const int EnemyBurnDamage = 2;
 
+    /// <summary>Ticks a felled enemy that rises again lies before it stands.</summary>
+    public const int RiseAgainTicks = 120;
+
+    /// <summary>Ticks between the heals a Boss takes from the enemies Tethered to it.</summary>
+    public const int TetherEvery = 30;
+
     // A Burning body sets alight what burns under it every this many ticks.
     private const int SpreadEvery = 6;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
 
     private readonly List<Entity> _slain = [];
+    private readonly List<(Position At, int Amount)> _spores = [];
+    private int[] _tethers = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
     private readonly List<(int X, int Y, int Damage)> _burns = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
@@ -66,6 +78,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace, false);
+        CountTethers(world, run.Content);
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -80,11 +93,30 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
                 var kind = enemies[i].Kind;
                 var def = run.Content.Enemies[kind];
-                Tend(ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame);
-                if (healths[i].Dead)
+                Tend(ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame, def.Regrowth, run.Tick);
+                var room = enemies[i].Room;
+                if (def.TetherHeal > 0 && !healths[i].Dead && room >= 0 && room < _tethers.Length && run.Tick % TetherEvery == 0)
                 {
-                    _slain.Add(chunk.Entities[i]);
-                    _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                    healths[i].Points = Math.Min(healths[i].Max, healths[i].Points + (def.TetherHeal * _tethers[room]));
+                }
+
+                if (!healths[i].Dead)
+                {
+                    continue;
+                }
+
+                if (def.RisesAgain && !enemies[i].Risen && healths[i].Burning == 0)
+                {
+                    Fall(ref enemies[i], ref healths[i]);
+                    _events.Add((BodyEvent.Felled, positions[i].CellX, positions[i].CellY, kind));
+                    continue;
+                }
+
+                _slain.Add(chunk.Entities[i]);
+                _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                if (def.Spores > 0)
+                {
+                    _spores.Add((positions[i], def.Spores));
                 }
             }
         }
@@ -94,7 +126,46 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
             world.Destroy(entity);
         }
 
+        foreach (var (at, amount) in _spores)
+        {
+            world.Create(at, new Lob(at.X, at.Y, 1, MaterialId.Gas, amount, 0));
+        }
+
         _slain.Clear();
+        _spores.Clear();
+    }
+
+    /// <summary>Fells an enemy that rises again: it lies <see cref="RiseAgainTicks"/> behind its spawn Telegraph, where nothing hurts it, then stands with half its Health, never to rise again.</summary>
+    private static void Fall(ref Enemy enemy, ref Health health)
+    {
+        (enemy.Risen, enemy.Phase, enemy.Timer) = (true, Enemy.Spawning, RiseAgainTicks);
+        (health.Points, health.Burning, health.Grace, health.Flash, health.KnockX, health.KnockY) = (Math.Max(1, health.Max / 2), 0, 0, 0, 0, 0);
+    }
+
+    /// <summary>Counts the Tethered enemies past their spawn Telegraph in each Room.</summary>
+    private void CountTethers(World world, Content content)
+    {
+        Array.Clear(_tethers);
+        foreach (ref var chunk in world.Query(Enemies))
+        {
+            var enemies = chunk.GetSpan<Enemy>();
+            var healths = chunk.GetSpan<Health>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                var room = enemies[i].Room;
+                if (room < 0 || !enemies[i].Active || healths[i].Dead || !content.Enemies[enemies[i].Kind].Tethered)
+                {
+                    continue;
+                }
+
+                if (room >= _tethers.Length)
+                {
+                    Array.Resize(ref _tethers, room + 1);
+                }
+
+                _tethers[room]++;
+            }
+        }
     }
 
     /// <summary>Whether world Cell (<paramref name="x"/>, <paramref name="y"/>) is within <paramref name="reach"/> Cells of one of <paramref name="braziers"/>, across and down alike.</summary>
@@ -111,7 +182,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         return false;
     }
 
-    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame)
+    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame, int regrowth = 0, long tick = 0)
     {
         if (health.Dead)
         {
@@ -134,6 +205,11 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
         var (x, y) = (at.CellX, at.CellY);
         var underfoot = layer.TryGetCell(x, y, out var cell) ? cell.Material : MaterialId.None;
+        if (regrowth > 0 && health.Burning == 0 && underfoot is MaterialId.Moss or MaterialId.Grass && tick % regrowth == 0)
+        {
+            health.Points = Math.Min(health.Max, health.Points + 1);
+        }
+
         if (underfoot is MaterialId.Water or MaterialId.ChargedWater)
         {
             if (health.Burning > 0)

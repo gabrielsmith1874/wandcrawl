@@ -16,7 +16,7 @@ namespace Wandcrawl.Core.Enemies;
 /// exit Rooms and guards those Rooms; the exit Room of a Floor that has a Boss (an Enemy Kind whose
 /// <see cref="EnemyKind.BossOf"/> is its depth) is guarded by the Boss alone, and is the Boss Room. Once
 /// the Wizard is inside a guarded Room and its Doors have locked, its enemies spawn at open Cells of the
-/// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near the middle as it
+/// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near its spot, the middle unless it names another, as it
 /// can), each behind a spawn Telegraph.
 /// Adds a Boss summons (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
 /// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
@@ -265,7 +265,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             // Past its spawn Telegraph, so the Health System slays it on the next tick.
             world.Get<Health>(entity).Points = 0;
             ref var enemy = ref world.Get<Enemy>(entity);
-            enemy.Phase = Math.Max(enemy.Phase, EnemyBrain.Start);
+            (enemy.Phase, enemy.Risen) = (Math.Max(enemy.Phase, EnemyBrain.Start), true);
         }
 
         _withering.Clear();
@@ -381,8 +381,10 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         var pool = far.Count > 0 ? far : open;
         if (_bossRoom[room] && pool.Count > 0)
         {
-            // A Boss rises as near the middle of its Room as the Wizard leaves room for, to fight across all of it.
+            // A Boss rises as near its spot, the middle of its Room unless it names another, as the Wizard leaves room for, to fight across all of it.
             var (cx, cy) = _floor.Plan.ShapeOf(room).Center;
+            var rises = _rosters[room].Select(k => content.Enemies[k].RisesAt).FirstOrDefault();
+            (cx, cy) = (cx + rises.X, cy + rises.Y);
             pool = [pool.MinBy(p => ((long)(p.X - cx) * (p.X - cx)) + ((long)(p.Y - cy) * (p.Y - cy)))];
         }
 
