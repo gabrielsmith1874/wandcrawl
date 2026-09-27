@@ -62,14 +62,14 @@ public sealed class ShotSystem(Entity wizard, MaterialLayer layer) : ISystem
         _ends.Clear();
         var target = world.Get<Position>(wizard);
         ref var health = ref world.Get<Health>(wizard);
-        var airborne = world.Get<Wizard>(wizard).Airborne;
+        var vanished = world.Get<Wizard>(wizard).Vanished;
         foreach (ref var chunk in world.Query(Flying))
         {
             var shots = chunk.GetSpan<Shot>();
             var positions = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
-                if (!Fly(ref shots[i], ref positions[i], target, ref health, airborne))
+                if (!Fly(ref shots[i], ref positions[i], target, ref health, vanished))
                 {
                     _gone.Add(chunk.Entities[i]);
                 }
@@ -84,7 +84,7 @@ public sealed class ShotSystem(Entity wizard, MaterialLayer layer) : ISystem
         _gone.Clear();
     }
 
-    private bool Fly(ref Shot shot, ref Position at, Position target, ref Health health, bool airborne)
+    private bool Fly(ref Shot shot, ref Position at, Position target, ref Health health, bool vanished)
     {
         if (++shot.Age > Shot.Lifetime)
         {
@@ -111,9 +111,9 @@ public sealed class ShotSystem(Entity wizard, MaterialLayer layer) : ISystem
 
             if (!health.Dead && Steering.Within(at, target, Shot.Reach))
             {
-                if (health.Grace > 0 || airborne)
+                if (health.Grace > 0 || vanished)
                 {
-                    // The Wizard in Grace, or in the air in a Dodge Roll, lets it pass.
+                    // The Wizard in Grace, or vanished in a Blink, lets it pass.
                     continue;
                 }
 

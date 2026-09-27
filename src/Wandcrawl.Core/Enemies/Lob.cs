@@ -41,7 +41,7 @@ public record struct Lob(int ToX, int ToY, int Flight, MaterialId Material, int 
 /// <summary>
 /// Flies every Lob in Entity order toward where it lands, and lands it: its Material splashes round the
 /// spot as Deposits, and the Wizard standing within <see cref="Lob.Reach"/> is hurt and knocked away,
-/// unless in Grace or in the air of a Dodge Roll.
+/// unless in Grace or vanished in a Blink.
 /// </summary>
 public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
 {
@@ -65,7 +65,7 @@ public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
         _splashes.Clear();
         var target = world.Get<Position>(wizard);
         ref var health = ref world.Get<Health>(wizard);
-        var airborne = world.Get<Wizard>(wizard).Airborne;
+        var vanished = world.Get<Wizard>(wizard).Vanished;
         foreach (ref var chunk in world.Query(Flying))
         {
             var lobs = chunk.GetSpan<Lob>();
@@ -83,7 +83,7 @@ public sealed class LobSystem(Entity wizard, MaterialLayer layer) : ISystem
 
                 at = new Position(lob.ToX, lob.ToY);
                 Splash(lob, at.CellX, at.CellY);
-                if (!health.Dead && !airborne && Steering.Within(at, target, Lob.Reach))
+                if (!health.Dead && !vanished && Steering.Within(at, target, Lob.Reach))
                 {
                     var (kx, ky) = Steering.Toward((long)(target.X - at.X) * 64, (long)(target.Y - at.Y) * 64, EnemySystem.WizardKnock);
                     health.Hurt(lob.Damage, EnemySystem.WizardGrace, kx, ky);

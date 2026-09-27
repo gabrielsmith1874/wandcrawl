@@ -251,10 +251,15 @@ public sealed class RoomScene : IPlayScene, IDisposable
         _renderer.Lights.Field.Roofed = true;
         _props.Queue(_renderer, camera, target.Width, target.Height, TestRoomScript.Fixtures, lit: true, _ticks);
 
-        var (sprite, flip, lift) = FeelView.Pose(_run.Input, world.Get<Wizard>(_wizard), _ticks, still: false);
-        var (rx, ry) = _feel.Recoil();
-        _renderer.Sprites.AddWizard(_wizardSprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
-        _feel.QueueWand(_renderer, wizard, _run.Input.Aim, sprite, Settings.Flashes);
+        if (!world.Get<Wizard>(_wizard).Vanished)
+        {
+            var (sprite, flip) = FeelView.Pose(_run.Input, world.Get<Wizard>(_wizard), _ticks, still: false);
+            var (rx, ry) = _feel.Recoil();
+            _renderer.Sprites.AddWizard(_wizardSprites[sprite], wizard.CellX + rx, wizard.CellY + ry, flip, _marker, wizard.CellY - 2);
+            _feel.QueueWand(_renderer, wizard, _run.Input.Aim, Settings.Flashes);
+        }
+
+        _feel.QueueSparks(_renderer.Lights, Settings.Flashes);
         AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, world, _motion, blend);
 

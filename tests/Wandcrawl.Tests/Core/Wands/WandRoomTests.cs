@@ -115,14 +115,14 @@ public class WandRoomTests
     }
 
     [Fact]
-    public void A_dodge_roll_holds_the_wand_until_it_lands()
+    public void A_blink_holds_the_wand_until_the_wizard_is_back()
     {
         using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
         var room = (RoomScene)host.Scene;
         var heard = new List<CueEvent>();
 
         host.Step(Casting(East) with { Actions = InputActions.Cast | InputActions.Dodge });
-        for (var i = 1; i < WizardSystem.RollTicks - 1; i++)
+        for (var i = 1; i < WizardSystem.VanishTicks; i++)
         {
             host.Step(Casting(East));
             room.Cues.TakeInto(heard);
@@ -131,7 +131,7 @@ public class WandRoomTests
 
         host.Step(Casting(East));
         Assert.Single(Flying(room));
-        Assert.Contains(heard, e => e.Cue == SoundCue.Roll);
+        Assert.Contains(heard, e => e.Cue == SoundCue.Blink);
     }
 
     [Fact]

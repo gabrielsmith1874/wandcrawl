@@ -13,7 +13,7 @@ namespace Wandcrawl.Game;
 /// In play the Aim runs from the Wizard toward the pointer; the right stick aims by its own tilt and
 /// puts the pointer, and so the Reticle, that way from the Wizard. DesktopGL reports mouse buttons
 /// wherever the pointer is, so they count only while the window has focus, and not until both are up
-/// again after it gains it: the click that focuses the window neither casts nor rolls.
+/// again after it gains it: the click that focuses the window neither casts nor blinks.
 /// </summary>
 public sealed class DeviceInput
 {
@@ -61,7 +61,7 @@ public sealed class DeviceInput
             actions |= InputActions.Confirm;
         }
 
-        // Space both confirms and rolls: in play a confirm does nothing, on the menus and the editing screen no roll can run, and the Game Over screen and a Boss Intro take Space as a roll.
+        // Space both confirms and blinks: in play a confirm does nothing, on the menus and the editing screen no Blink can run, and the Game Over screen and a Boss Intro take Space as a Blink.
         var trigger = pad.Triggers.Left > TriggerThreshold && _pad.Triggers.Left <= TriggerThreshold;
         if (KeyEdge(keys, Keys.Space) || (mouse.RightButton == ButtonState.Pressed && _mouse.RightButton != ButtonState.Pressed) || trigger || PadEdge(pad, Buttons.LeftShoulder))
         {

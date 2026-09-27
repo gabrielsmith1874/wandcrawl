@@ -67,8 +67,9 @@ _Avoid_: Actor, object
 The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
 _Avoid_: Hero, player (when meaning the Entity), avatar
 
-**Dodge Roll**:
-The Wizard's quick tumble along the way it moves, or along the Aim when standing, in which it cannot cast. For its first part it is in the air, where no touch or Shot hurts it.
+**Blink**:
+The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it.
+_Avoid_: Dodge Roll
 
 **Haste**:
 The Wizard's faster walk where no fight is on: in a Passage or a cleared Room with no enemy left, so going back over cleared ground is quick.

@@ -49,6 +49,13 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer) : ISystem
     {
         var world = run.World;
         _events.Clear();
+        if (world.Get<Wizard>(wizard).Vanished)
+        {
+            // A vanished Wizard is not there to be pushed.
+            ref var held = ref world.Get<Health>(wizard);
+            (held.KnockX, held.KnockY) = (0, 0);
+        }
+
         Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace);
         foreach (ref var chunk in world.Query(Enemies))
         {

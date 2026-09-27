@@ -21,7 +21,7 @@ public enum InputActions : ushort
     /// <summary>Opens the Wand editing screen, or closes it.</summary>
     Edit = 1 << 6,
 
-    /// <summary>Starts a Dodge Roll.</summary>
+    /// <summary>Starts a Blink.</summary>
     Dodge = 1 << 7,
 
     /// <summary>Opens the Travel Map, or closes it.</summary>

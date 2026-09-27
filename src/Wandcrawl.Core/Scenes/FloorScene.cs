@@ -312,7 +312,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _advanced = false;
             _over = Math.Min(_over + 1, GameOverTicks);
-            // A confirm that comes with a dodge is Space, mashed to roll in the fight just lost: only Enter, pad A or a click restarts.
+            // A confirm that comes with a dodge is Space, mashed to blink in the fight just lost: only Enter, pad A or a click restarts.
             RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
             _ticks++;
             _feel.Step(_ticks, input, false);
@@ -514,7 +514,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <summary>
     /// On a confirm or a click, skips the Boss Intro to its Boss landing. A confirm that comes with a dodge
-    /// is Space, pressed to roll as the Doors lock, so it never skips.
+    /// is Space, pressed to blink as the Doors lock, so it never skips.
     /// </summary>
     private void Skip(in TickInput input)
     {
@@ -756,12 +756,17 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
 
-        var (sprite, flip, lift) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
-        var grace = Health.Grace;
-        var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
-        var (rx, ry) = _feel.Recoil();
-        _renderer.Sprites.AddWizard(sprites[sprite], wizard.CellX + rx, wizard.CellY + ry - lift, flip, _marker, wizard.CellY - 2);
-        _feel.QueueWand(_renderer, wizard, _run.Input.Aim, sprite, Settings.Flashes);
+        if (!_run.World.Get<Wizard>(_wizard).Vanished)
+        {
+            var (sprite, flip) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
+            var grace = Health.Grace;
+            var sprites = grace > 0 && grace / 4 % 2 == 1 ? _wizardHitSprites : _wizardSprites;
+            var (rx, ry) = _feel.Recoil();
+            _renderer.Sprites.AddWizard(sprites[sprite], wizard.CellX + rx, wizard.CellY + ry, flip, _marker, wizard.CellY - 2);
+            _feel.QueueWand(_renderer, wizard, _run.Input.Aim, Settings.Flashes);
+        }
+
+        _feel.QueueSparks(_renderer.Lights, Settings.Flashes);
         AimOrigin = (leaned.ScreenX(wizard.CellX), leaned.ScreenY(wizard.CellY - Projectile.Height));
         _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);

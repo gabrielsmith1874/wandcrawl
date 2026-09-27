@@ -14,7 +14,7 @@ namespace Wandcrawl.Core.Enemies;
 /// Doors are locked it fights. It aims
 /// at the nearest enemy past its spawn Telegraph and casts, and holds the clear middle of the Room:
 /// stepping out from under a Lob about to land, stepping aside from the nearest Shot coming at it
-/// (rolling over one about to hit), backing off from an enemy too close, circling otherwise. A careful
+/// (blinking away from one about to hit), backing off from an enemy too close, circling otherwise. A careful
 /// player's stand-in, so a run with a capable Wand shows the game can be won. It does not seek Spells
 /// on Pedestals, so with the lone starting Spark Bolt it cannot clear Floor 1.
 /// </summary>
@@ -29,8 +29,8 @@ public sealed class FloorPilot
 
     private const int CircleTicks = 150;
 
-    // Cells within which a Shot about to hit is rolled over, and round a Lob's landing that it keeps out of.
-    private const int Roll = 10;
+    // Cells within which a Shot about to hit is blinked away from, and round a Lob's landing that it keeps out of.
+    private const int Blink = 10;
     private const int LobMargin = 8;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Position>();
@@ -74,8 +74,8 @@ public sealed class FloorPilot
         }
         else
         {
-            var (mx, my, roll) = Evade(world, wizard, target);
-            walk = TickInput.Idle with { MoveX = Clamp(mx - (ox * 2)), MoveY = Clamp(my - (oy * 2)), Actions = roll ? InputActions.Dodge : InputActions.None };
+            var (mx, my, blink) = Evade(world, wizard, target);
+            walk = TickInput.Idle with { MoveX = Clamp(mx - (ox * 2)), MoveY = Clamp(my - (oy * 2)), Actions = blink ? InputActions.Dodge : InputActions.None };
         }
 
         if (target is not { } t)
@@ -110,10 +110,10 @@ public sealed class FloorPilot
     }
 
     /// <summary>
-    /// Which way to move, in Cells, and whether to roll: out from under a Lob, aside from the nearest Shot
-    /// coming at it (rolling when it is about to hit), away from an enemy too close, else round the target.
+    /// Which way to move, in Cells, and whether to blink: out from under a Lob, aside from the nearest Shot
+    /// coming at it (blinking when it is about to hit), away from an enemy too close, else round the target.
     /// </summary>
-    private (int X, int Y, bool Roll) Evade(World world, Position wizard, Position? target)
+    private (int X, int Y, bool Blink) Evade(World world, Position wizard, Position? target)
     {
         foreach (ref var chunk in world.Query(Lobs))
         {
@@ -150,7 +150,7 @@ public sealed class FloorPilot
         {
             // Across its path, on the side the Wizard already leans to.
             var side = ((long)sx * vy) - ((long)sy * vx) > 0 ? 1 : -1;
-            return (Math.Sign(-vy) * side * 64, Math.Sign(vx) * side * 64, nearest < Roll);
+            return (Math.Sign(-vy) * side * 64, Math.Sign(vx) * side * 64, nearest < Blink);
         }
 
         if (target is not { } t)

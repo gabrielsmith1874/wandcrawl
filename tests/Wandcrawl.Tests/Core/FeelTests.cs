@@ -50,7 +50,7 @@ public class FeelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_dodge_pressed_during_a_hitstop_starts_its_roll_on_the_first_tick_the_world_moves_again(bool kill)
+    public void A_dodge_pressed_during_a_hitstop_starts_its_blink_on_the_first_tick_the_world_moves_again(bool kill)
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base));
         var scene = (FloorScene)host.Scene;
@@ -72,10 +72,10 @@ public class FeelTests
 
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Dodge, East));
         host.Run(hitstop - 1);
-        Assert.False(TheWizard(scene).Rolling);
+        Assert.False(TheWizard(scene).Vanished);
 
         host.Step();
-        Assert.Equal(WizardSystem.RollTicks - 1, TheWizard(scene).Roll);
+        Assert.Equal(WizardSystem.VanishTicks, TheWizard(scene).Blink);
     }
 
     [Fact]
