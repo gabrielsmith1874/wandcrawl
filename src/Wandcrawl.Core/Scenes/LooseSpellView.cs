@@ -63,8 +63,8 @@ internal sealed class LooseSpellView
         }
     }
 
-    /// <summary>The name of each Loose Spell near <paramref name="wizard"/> over it, and "WAND FULL" when the Wizard is in reach of one it cannot take.</summary>
-    public void DrawNames(Framebuffer target, Camera camera, World world, Position wizard, bool full, long tick)
+    /// <summary>The name of each Loose Spell near <paramref name="wizard"/> over it, and "WAND FULL" when the Wizard is in reach of one <paramref name="wand"/> has no room for.</summary>
+    public void DrawNames(Framebuffer target, Camera camera, World world, Position wizard, Wand wand, long tick)
     {
         foreach (ref var chunk in world.Query(LooseSpellSystem.Lying))
         {
@@ -82,7 +82,7 @@ internal sealed class LooseSpellView
                 var name = _spells[spells[i].Spell].Name;
                 TinyFont.DrawCentered(target, name, x + 1, y + 1, UiDraw.Shadow);
                 TinyFont.DrawCentered(target, name, x, y, UiDraw.Gold);
-                if (full && spells[i].Armed && LooseSpellSystem.InReach(wizard, at))
+                if (spells[i].Armed && !wand.HasRoomFor(spells[i].Spell) && LooseSpellSystem.InReach(wizard, at))
                 {
                     TinyFont.DrawCentered(target, "WAND FULL", x + 1, y - 7, UiDraw.Shadow);
                     TinyFont.DrawCentered(target, "WAND FULL", x, y - 8, UiDraw.Danger);

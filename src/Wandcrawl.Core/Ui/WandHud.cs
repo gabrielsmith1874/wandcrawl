@@ -9,7 +9,7 @@ namespace Wandcrawl.Core.Ui;
 /// The Wand's corner of the screen: the name of the Spell the next cast starts from, the Mana bar
 /// behind its gem (dulled to violet while the next Spell costs more than the Wand holds), the Deck
 /// strip (every place of the Wand in Wand order, in a bevel of its Spell's kind, the next Spell ringed
-/// in gold and the Spells already cast dimmed) and the wait bar, gold for the Cast Delay and ember red
+/// in gold, the Spells already cast dimmed and a blue pip on its lower edge for each Modifier in its Sockets) and the wait bar, gold for the Cast Delay and ember red
 /// for the Recharge Time. Drawn from the Wand's state alone.
 /// </summary>
 public sealed class WandHud
@@ -42,9 +42,7 @@ public sealed class WandHud
     public static Rgba32 KindColor(SpellKind kind) => kind switch
     {
         SpellKind.Projectile => Rgba32.FromRgb(0xb85a3a),
-        SpellKind.Modifier => Rgba32.FromRgb(0x4a7ac8),
-        SpellKind.Multicast => Rgba32.FromRgb(0x3aa08a),
-        _ => Rgba32.FromRgb(0x9a5ad0),
+        _ => Rgba32.FromRgb(0x4a7ac8),
     };
 
     public void Draw(Framebuffer target, Wand wand)
@@ -58,7 +56,7 @@ public sealed class WandHud
         Span<char> text = stackalloc char[16];
         var mana = UiDraw.Format(text, $"{wand.Mana / Wand.ManaUnit}");
         var next = wand.Deck.Count > 0 ? wand.Deck[0] : -1;
-        var starved = next >= 0 && wand.Places[next] is { } due && _spells[due].Mana * Wand.ManaUnit > wand.Mana;
+        var starved = next >= 0 && wand.Cost(next) > wand.Mana;
         _art.Bar(target, left + Pad + 8, top + Pad, inner - 22, 4, wand.Mana, wand.MaxMana, starved ? ManaShort : ManaBlue);
         _art.DrawAt(target, _gem, left + Pad + 2, top + Pad + 2);
         UiDraw.TextRight(target, mana, left + width - Pad, top + Pad, UiDraw.Ink);
@@ -123,6 +121,17 @@ public sealed class WandHud
         if (next)
         {
             UiDraw.Frame(target, x - 1, y - 1, Size + 2, Size + 2, UiDraw.Gold);
+        }
+
+        var modifiers = 0;
+        for (var s = 0; s < wand.Stats.Sockets; s++)
+        {
+            modifiers += wand.Slots[wand.SocketSlot(place, s)] is null ? 0 : 1;
+        }
+
+        for (var i = 0; i < modifiers; i++)
+        {
+            target.FillRect(x + (Size / 2) - (modifiers * 3 / 2) + (i * 3) + 1, y + Size - 1, 2, 1, Rgba32.Lerp(KindColor(SpellKind.Modifier), Rgba32.White, 110));
         }
     }
 }

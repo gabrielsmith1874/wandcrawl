@@ -8,6 +8,7 @@ using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Ui;
 
 namespace Wandcrawl.Tools;
 
@@ -18,15 +19,16 @@ namespace Wandcrawl.Tools;
 /// fights down to it; down the stairs, for the exit Room, to the Floor Cleared screen), and writes the
 /// lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
-/// <c>--deck</c> gives the Wand those Spells (keys, comma-separated) in place of the starting Deck;
-/// <c>--edit</c> presses the edit input on arrival and steps the highlight to that place.
+/// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key with its Modifiers after "+"
+/// and a Trigger's Payload after "/") in place of the starting Deck;
+/// <c>--edit</c> presses the edit input on arrival and points at that slot, so its tooltip shows.
 /// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
 /// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
 /// <c>--log</c> writes the Input Log of the whole run, for <c>replay</c>.
 /// </summary>
 public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, int Every, int Scale, IReadOnlyList<string>? Deck = null, int Edit = -1, bool Fight = false, string? Log = null)
 {
-    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <place>] [--log <file>]] [--scale <k>]";
+    public const string Usage = "floor --seed <n> --out <png> [--depth <n>] [--room <i> [--every <ticks>] [--mode walk|fight] [--deck <keys>] [--edit <slot>] [--log <file>]] [--scale <k>]";
 
     // Ticks the Wand Editing Screen shows before the frame is written.
     private const int EditTicks = 10;
@@ -137,13 +139,12 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         if (Edit >= 0)
         {
             host.Step(new TickInput(0, 0, 0, 0, InputActions.Edit));
-            for (var i = 0; i < Edit; i++)
+            var (x, y) = WandEditor.SlotCenter(Math.Min(Edit, WandEditor.Well(made.Wand)), made.Wand);
+            for (var i = 0; i < EditTicks; i++)
             {
-                host.Step(TickInput.Idle with { MoveX = TickInput.MoveMax });
-                host.Step();
+                host.Step(TickInput.Idle with { PointerX = (short)x, PointerY = (short)y });
             }
 
-            host.Run(EditTicks);
             host.Render(frame);
         }
 

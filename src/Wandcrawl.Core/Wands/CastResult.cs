@@ -33,3 +33,9 @@ public sealed record CastProjectile(SpellId Spell, ProjectileStats Stats, int Of
 /// whether the Wand recharges after it; and the wait before it can cast again, the longer of the two.
 /// </summary>
 public sealed record CastResult(IReadOnlyList<CastProjectile> Projectiles, int CastDelay, bool Recharged, int Wait);
+
+/// <summary>
+/// What a place fires, its Modifiers applied: the Projectile's stats, how many copies leave, the Cast Delay and
+/// Recharge Time it adds to the cast, and its Spread with the Wand's (below zero means none).
+/// </summary>
+public readonly record struct SupportedProjectile(ProjectileStats Stats, int Copies, int CastDelay, int RechargeTime, int Spread);

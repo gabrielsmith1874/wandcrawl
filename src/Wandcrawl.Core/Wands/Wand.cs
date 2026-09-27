@@ -3,18 +3,28 @@ using Wandcrawl.Core.Mods;
 
 namespace Wandcrawl.Core.Wands;
 
+/// <summary>What a slot of a Wand holds: a Projectile in a place, a Modifier in a Socket, or a Projectile in a Trigger's Payload Socket.</summary>
+public enum SlotKind : byte
+{
+    Place,
+    Socket,
+    Payload,
+}
+
 /// <summary>
-/// A Wand and its casting, by Noita's draw rule exactly as docs/design/vision.md sets it out (ADR 0009):
-/// its places of Spells, the Deck, Hand and Discard (places, Deck top first), its current Mana, the
-/// wait before it can cast again and the Recharge Time modifiers gathered since it last recharged.
-/// Shuffle and Spread roll from its own Rng stream. Simulation state: all of it is hashed.
+/// A Wand and its casting, by the draw rule of docs/design/vision.md (ADR 0009, ADR 0013): its slots
+/// (Capacity places of Projectiles, each with its Sockets of Modifiers and a Payload Socket for each
+/// Socket's Trigger), the Deck, Hand and Discard (places, Deck top first), its current Mana, the wait
+/// before it can cast again and the Recharge Time modifiers gathered since it last recharged. Shuffle
+/// and Spread roll from its own Rng stream. Simulation state: all of it is hashed.
 /// </summary>
 public sealed class Wand : IStateHashed
 {
     /// <summary>Current Mana is held in 1/<see cref="ManaUnit"/> Mana, so Mana Charge Speed adds exactly per tick.</summary>
     public const int ManaUnit = 60;
 
-    private readonly SpellId?[] _places;
+    private readonly SpellId?[] _slots;
+    private readonly IReadOnlyList<SpellId?> _places;
     private readonly List<int> _deck = [];
     private readonly List<int> _hand = [];
     private readonly List<int> _discard = [];
@@ -23,19 +33,32 @@ public sealed class Wand : IStateHashed
     private bool _wrapped;
 
     /// <param name="registry">Where each Spell is read from: the Content the Wand's scene was made with.</param>
-    /// <param name="spells">The Spells in Wand order; null is an empty place. At most Capacity of them.</param>
-    public Wand(Registry<SpellId, SpellDef> registry, WandStats stats, IReadOnlyList<SpellId?> spells, Rng rng)
+    /// <param name="slots">
+    /// The Spells by slot, null for an empty one: the places in Wand order, then each place's Sockets, then
+    /// their Payload Sockets (<see cref="SocketSlot"/>, <see cref="PayloadSlot"/>). A shorter list leaves the rest empty.
+    /// </param>
+    public Wand(Registry<SpellId, SpellDef> registry, WandStats stats, IReadOnlyList<SpellId?> slots, Rng rng)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(stats.SpellsPerCast, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(spells.Count, stats.Capacity, nameof(spells));
+        ArgumentOutOfRangeException.ThrowIfNegative(stats.Sockets);
         Stats = stats;
-        _places = new SpellId?[stats.Capacity];
-        for (var i = 0; i < spells.Count; i++)
+        _spells = registry;
+        _slots = new SpellId?[stats.Capacity * (1 + (2 * stats.Sockets))];
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slots.Count, _slots.Length, nameof(slots));
+        for (var i = 0; i < slots.Count; i++)
         {
-            _places[i] = spells[i];
+            _slots[i] = slots[i];
         }
 
-        _spells = registry;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            if (slots[i] is { } spell && !Fits(i, spell))
+            {
+                throw new ArgumentException($"Slot {i} cannot hold '{registry[spell].Id}'.", nameof(slots));
+            }
+        }
+
+        _places = new ArraySegment<SpellId?>(_slots, 0, stats.Capacity);
         _rng = rng;
         Mana = MaxMana;
         Refill();
@@ -43,10 +66,13 @@ public sealed class Wand : IStateHashed
 
     public WandStats Stats { get; }
 
-    /// <summary>Every place of the Wand, Capacity of them, in Wand order; null where empty.</summary>
+    /// <summary>Every slot of the Wand; null where empty. See <see cref="KindOf"/>.</summary>
+    public IReadOnlyList<SpellId?> Slots => _slots;
+
+    /// <summary>Every place of the Wand, Capacity of them, in Wand order; null where empty. A place's slot is its index.</summary>
     public IReadOnlyList<SpellId?> Places => _places;
 
-    /// <summary>The places whose Spells wait to be drawn, the top first.</summary>
+    /// <summary>The places whose Projectiles wait to be drawn, the top first.</summary>
     public IReadOnlyList<int> Deck => _deck;
 
     /// <summary>The places drawn by the cast in progress; empty between casts.</summary>
@@ -72,6 +98,55 @@ public sealed class Wand : IStateHashed
     /// <summary>The Recharge Time modifiers of every Spell cast since the last recharge.</summary>
     public int PendingRechargeTime { get; private set; }
 
+    /// <summary>The slot of Socket <paramref name="socket"/> of place <paramref name="place"/>.</summary>
+    public int SocketSlot(int place, int socket) => Stats.Capacity + (place * Stats.Sockets) + socket;
+
+    /// <summary>The slot of the Payload Socket of Socket <paramref name="socket"/> of place <paramref name="place"/>.</summary>
+    public int PayloadSlot(int place, int socket) => Stats.Capacity + ((Stats.Capacity + place) * Stats.Sockets) + socket;
+
+    public SlotKind KindOf(int slot) =>
+        slot < Stats.Capacity ? SlotKind.Place : slot < Stats.Capacity * (1 + Stats.Sockets) ? SlotKind.Socket : SlotKind.Payload;
+
+    /// <summary>The place a slot belongs to.</summary>
+    public int PlaceOf(int slot) => KindOf(slot) == SlotKind.Place ? slot : SocketOf(slot) / Math.Max(1, Stats.Sockets);
+
+    /// <summary>The Socket slot a Payload Socket belongs to, or the slot itself for any other.</summary>
+    public int OwnerOf(int slot) => KindOf(slot) == SlotKind.Payload ? slot - (Stats.Capacity * Stats.Sockets) : slot;
+
+    /// <summary>Whether a slot can hold a Spell now: a Payload Socket only while its Socket holds a Trigger.</summary>
+    public bool IsOpen(int slot) => KindOf(slot) != SlotKind.Payload || (_slots[OwnerOf(slot)] is { } owner && _spells[owner].Trigger);
+
+    /// <summary>Whether <paramref name="slot"/> can hold <paramref name="spell"/>: a Projectile in a place or an open Payload Socket, a Modifier in a Socket.</summary>
+    public bool Fits(int slot, SpellId spell) =>
+        IsOpen(slot) && (_spells[spell].Kind == SpellKind.Modifier) == (KindOf(slot) == SlotKind.Socket);
+
+    /// <summary>
+    /// What casting place <paramref name="place"/> costs, in 1/<see cref="ManaUnit"/> Mana: its Projectile's Mana
+    /// times each of its Modifiers' Mana Multiplier in turn, rounded toward zero each time, plus its Payloads' own Mana.
+    /// </summary>
+    public int Cost(int place)
+    {
+        if (_slots[place] is not { } id)
+        {
+            return 0;
+        }
+
+        var (cost, payloads) = (_spells[id].Mana * ManaUnit, 0);
+        for (var s = 0; s < Stats.Sockets; s++)
+        {
+            if (_slots[SocketSlot(place, s)] is { } modifier)
+            {
+                cost = cost * _spells[modifier].ManaMultiplier / 100;
+                if (_slots[PayloadSlot(place, s)] is { } payload)
+                {
+                    payloads += _spells[payload].Mana * ManaUnit;
+                }
+            }
+        }
+
+        return cost + payloads;
+    }
+
     /// <summary>
     /// One tick: Mana regains its charge, the wait runs down, then the Wand casts if <paramref name="held"/>
     /// and its wait has passed. Returns the cast, or null.
@@ -88,14 +163,14 @@ public sealed class Wand : IStateHashed
     public CastResult Cast()
     {
         _wrapped = false;
-        var main = new Group();
+        var fired = new List<CastProjectile>();
+        var delay = 0;
         for (var i = 0; i < Stats.SpellsPerCast; i++)
         {
-            Draw(main);
+            Draw(fired, ref delay);
         }
 
-        var projectiles = Release(main);
-        var castDelay = Math.Max(1, Stats.CastDelay + main.CastDelay);
+        var castDelay = Math.Max(1, Stats.CastDelay + delay);
         _discard.AddRange(_hand);
         _hand.Clear();
         var recharge = _deck.Count == 0 || _wrapped;
@@ -108,54 +183,88 @@ public sealed class Wand : IStateHashed
         }
 
         (Wait, WaitLength, Recharging) = (wait, wait, recharge);
-        return new CastResult(projectiles, castDelay, recharge, wait);
+        return new CastResult(fired, castDelay, recharge, wait);
     }
 
-    /// <summary>Whether every place holds a Spell.</summary>
-    public bool IsFull => Array.IndexOf(_places, null) < 0;
+    /// <summary>Whether a Spell found could go into the Wand: an empty place for a Projectile, an empty Socket for a Modifier.</summary>
+    public bool HasRoomFor(SpellId spell) => RoomFor(spell) >= 0;
 
-    /// <summary>Puts <paramref name="spell"/> into the first empty place and returns it, or -1 when the Wand is full.</summary>
+    /// <summary>
+    /// Puts <paramref name="spell"/> into the first empty place (a Projectile) or the first empty Socket of a place
+    /// holding a Projectile, then of any place (a Modifier), and returns its slot, or -1 when there is no room.
+    /// </summary>
     public int Put(SpellId spell)
     {
-        var place = Array.IndexOf(_places, null);
-        if (place >= 0)
+        var slot = RoomFor(spell);
+        if (slot >= 0)
         {
-            _places[place] = spell;
+            _slots[slot] = spell;
             Refill();
         }
 
-        return place;
+        return slot;
     }
 
-    /// <summary>Swaps the Spells of places <paramref name="a"/> and <paramref name="b"/>, either of which may be empty.</summary>
-    public void Swap(int a, int b)
+    /// <summary>
+    /// Swaps the Spells of slots <paramref name="a"/> and <paramref name="b"/>, either of which may be empty, when each
+    /// fits where it goes. Two places swap whole, with their Sockets and Payloads; two Sockets swap with their Payloads.
+    /// Returns whether it swapped.
+    /// </summary>
+    public bool Swap(int a, int b)
     {
-        if (_places[a] != _places[b])
+        if (a == b || (_slots[a] is { } x && !Fits(b, x)) || (_slots[b] is { } y && !Fits(a, y)))
         {
-            (_places[a], _places[b]) = (_places[b], _places[a]);
+            return false;
+        }
+
+        var changed = Exchange(a, b);
+        if (KindOf(a) == SlotKind.Place && KindOf(b) == SlotKind.Place)
+        {
+            for (var s = 0; s < Stats.Sockets; s++)
+            {
+                changed |= Exchange(SocketSlot(a, s), SocketSlot(b, s));
+                changed |= Exchange(PayloadSlot(a, s), PayloadSlot(b, s));
+            }
+        }
+        else if (KindOf(a) == SlotKind.Socket && KindOf(b) == SlotKind.Socket)
+        {
+            changed |= Exchange(a + (Stats.Capacity * Stats.Sockets), b + (Stats.Capacity * Stats.Sockets));
+        }
+
+        if (changed)
+        {
             Refill();
         }
+
+        return true;
     }
 
-    /// <summary>Empties place <paramref name="place"/> and returns the Spell it held, or null when it was empty.</summary>
-    public SpellId? Take(int place)
+    /// <summary>Empties <paramref name="slot"/> and returns what it held: its Spell and, for a Trigger, its Payload. A place's Modifiers stay.</summary>
+    public IReadOnlyList<SpellId> Take(int slot)
     {
-        var spell = _places[place];
-        if (spell is not null)
+        if (_slots[slot] is not { } spell)
         {
-            _places[place] = null;
-            Refill();
+            return [];
         }
 
-        return spell;
+        List<SpellId> taken = [spell];
+        _slots[slot] = null;
+        if (KindOf(slot) == SlotKind.Socket && _slots[slot + (Stats.Capacity * Stats.Sockets)] is { } payload)
+        {
+            taken.Add(payload);
+            _slots[slot + (Stats.Capacity * Stats.Sockets)] = null;
+        }
+
+        Refill();
+        return taken;
     }
 
     public void AddTo(StateHasher hasher)
     {
         Stats.AddTo(hasher);
-        foreach (var place in _places)
+        foreach (var slot in _slots)
         {
-            hasher.Add(place?.Index ?? -1);
+            hasher.Add(slot?.Index ?? -1);
         }
 
         foreach (var pile in (List<int>[])[_deck, _hand, _discard])
@@ -175,8 +284,45 @@ public sealed class Wand : IStateHashed
         _rng.AddTo(hasher);
     }
 
-    /// <summary>One draw into <paramref name="group"/>, with everything the Spell drawn sets off.</summary>
-    private void Draw(Group group)
+    private int SocketOf(int slot) => (KindOf(slot) == SlotKind.Payload ? OwnerOf(slot) : slot) - Stats.Capacity;
+
+    private int RoomFor(SpellId spell)
+    {
+        if (_spells[spell].Kind == SpellKind.Projectile)
+        {
+            return Array.IndexOf(_slots, null, 0, Stats.Capacity);
+        }
+
+        var any = -1;
+        for (var place = 0; place < Stats.Capacity; place++)
+        {
+            for (var s = 0; s < Stats.Sockets; s++)
+            {
+                var slot = SocketSlot(place, s);
+                if (_slots[slot] is null)
+                {
+                    if (_slots[place] is not null)
+                    {
+                        return slot;
+                    }
+
+                    any = any < 0 ? slot : any;
+                }
+            }
+        }
+
+        return any;
+    }
+
+    private bool Exchange(int a, int b)
+    {
+        var changed = _slots[a] != _slots[b];
+        (_slots[a], _slots[b]) = (_slots[b], _slots[a]);
+        return changed;
+    }
+
+    /// <summary>One draw: the top place of the Deck, skipped when the Wand cannot pay for it, fired otherwise.</summary>
+    private void Draw(List<CastProjectile> fired, ref int delay)
     {
         while (true)
         {
@@ -197,8 +343,8 @@ public sealed class Wand : IStateHashed
 
             var place = _deck[0];
             _deck.RemoveAt(0);
-            var spell = _spells[_places[place]!.Value];
-            if (spell.Mana * ManaUnit > Mana)
+            var cost = Cost(place);
+            if (cost > Mana)
             {
                 // Skipped. The draw goes on, unless that was the last Spell of the Deck.
                 _discard.Add(place);
@@ -210,72 +356,76 @@ public sealed class Wand : IStateHashed
                 continue;
             }
 
-            Mana = Math.Min(Mana - (spell.Mana * ManaUnit), MaxMana);
+            Mana = Math.Min(Mana - cost, MaxMana);
             _hand.Add(place);
-            PendingRechargeTime += spell.RechargeTime;
-            group.CastDelay += spell.CastDelay;
-            group.Spread += spell.Spread;
-            var id = _places[place]!.Value;
-            switch (spell.Kind)
-            {
-                case SpellKind.Projectile:
-                    group.Projectiles.Add(id);
-                    break;
-                case SpellKind.Modifier:
-                    group.Modifiers.Add(spell);
-                    Draw(group);
-                    if (spell.Trigger)
-                    {
-                        group.Payload ??= new Group();
-                        Draw(group.Payload);
-                    }
-
-                    break;
-                case SpellKind.Multicast:
-                    for (var i = 0; i < spell.Draws; i++)
-                    {
-                        Draw(group);
-                    }
-
-                    break;
-            }
-
+            Fire(place, fired, ref delay);
             return;
         }
     }
 
-    /// <summary>
-    /// The Projectiles of <paramref name="group"/>, each changed by every Modifier of the group, carrying the group's
-    /// Payload and rolled its Spread. The Payload's rolls come first.
-    /// </summary>
-    private List<CastProjectile> Release(Group group)
+    /// <summary>What place <paramref name="place"/> fires: its Projectile with each of its Modifiers applied in Socket order.</summary>
+    public SupportedProjectile Supported(int place)
     {
-        var payload = group.Payload is null ? null : Release(group.Payload);
-        var spread = Math.Max(0, Stats.Spread + group.Spread);
-        var released = new List<CastProjectile>(group.Projectiles.Count);
-        foreach (var id in group.Projectiles)
+        var spell = _spells[_slots[place]!.Value];
+        var supported = new SupportedProjectile(spell.Projectile, 1, spell.CastDelay, spell.RechargeTime, Stats.Spread + spell.Spread);
+        for (var s = 0; s < Stats.Sockets; s++)
         {
-            var stats = _spells[id].Projectile;
-            foreach (var modifier in group.Modifiers)
+            if (_slots[SocketSlot(place, s)] is { } id)
             {
-                stats = modifier.Modify?.Invoke(stats) ?? stats;
+                var modifier = _spells[id];
+                supported = new(
+                    modifier.Modify?.Invoke(supported.Stats) ?? supported.Stats,
+                    supported.Copies + modifier.ExtraProjectiles,
+                    supported.CastDelay + modifier.CastDelay,
+                    supported.RechargeTime + modifier.RechargeTime,
+                    supported.Spread + modifier.Spread);
             }
-
-            var offset = spread > 0 ? _rng.NextInt(-spread, spread + 1) : 0;
-            released.Add(new CastProjectile(id, stats, offset, payload));
         }
 
-        return released;
+        return supported;
     }
 
-    /// <summary>Every Spell back into the Deck in Wand order, shuffled on a Shuffle Wand. Edits call it too: they come between casts, when the Hand is empty.</summary>
+    /// <summary>
+    /// The copies of place <paramref name="place"/>'s supported Projectile, each carrying the Payloads of its Triggers
+    /// and rolled its Spread. The Payloads' rolls come first, in Socket order.
+    /// </summary>
+    private void Fire(int place, List<CastProjectile> fired, ref int delay)
+    {
+        var supported = Supported(place);
+        delay += supported.CastDelay;
+        PendingRechargeTime += supported.RechargeTime;
+        List<CastProjectile>? payload = null;
+        for (var s = 0; s < Stats.Sockets; s++)
+        {
+            if (_slots[SocketSlot(place, s)] is { } id && _spells[id].Trigger)
+            {
+                payload ??= [];
+                if (_slots[PayloadSlot(place, s)] is { } releasedId)
+                {
+                    var released = _spells[releasedId];
+                    PendingRechargeTime += released.RechargeTime;
+                    payload.Add(new CastProjectile(releasedId, released.Projectile, Roll(Stats.Spread + released.Spread), null));
+                }
+            }
+        }
+
+        for (var i = 0; i < supported.Copies; i++)
+        {
+            fired.Add(new CastProjectile(_slots[place]!.Value, supported.Stats, Roll(supported.Spread), payload));
+        }
+    }
+
+    /// <summary>An angle off the aim within <paramref name="spread"/> either way; no roll when it is not above zero.</summary>
+    private int Roll(int spread) => spread > 0 ? _rng.NextInt(-spread, spread + 1) : 0;
+
+    /// <summary>Every Projectile back into the Deck in Wand order, shuffled on a Shuffle Wand. Edits call it too: they come between casts, when the Hand is empty.</summary>
     private void Refill()
     {
         _deck.Clear();
         _discard.Clear();
-        for (var i = 0; i < _places.Length; i++)
+        for (var i = 0; i < Stats.Capacity; i++)
         {
-            if (_places[i] is not null)
+            if (_slots[i] is not null)
             {
                 _deck.Add(i);
             }
@@ -296,19 +446,5 @@ public sealed class Wand : IStateHashed
             var j = _rng.NextInt(i + 1);
             (_deck[i], _deck[j]) = (_deck[j], _deck[i]);
         }
-    }
-
-    /// <summary>A group of a cast in progress: the main group or a Payload, and the Payload its Trigger Modifiers drew.</summary>
-    private sealed class Group
-    {
-        public List<SpellId> Projectiles { get; } = [];
-
-        public Group? Payload { get; set; }
-
-        public List<SpellDef> Modifiers { get; } = [];
-
-        public int CastDelay { get; set; }
-
-        public int Spread { get; set; }
     }
 }

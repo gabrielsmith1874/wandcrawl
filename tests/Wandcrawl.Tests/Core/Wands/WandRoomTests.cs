@@ -162,14 +162,16 @@ public class WandRoomTests
         using var a = new SimulationHost(new RoomScene(3, Content.Base, deck: TestDecks.Fighting));
         using var b = new SimulationHost(new RoomScene(3, Content.Base, deck: TestDecks.Fighting));
 
+        var cast = false;
         for (var i = 0; i < 400; i++)
         {
             a.Step(At(i));
             b.Step(At(i));
+            cast |= ((RoomScene)a.Scene).Wand.Mana < ((RoomScene)a.Scene).Wand.MaxMana;
         }
 
         Assert.Equal(a.StateHash(), b.StateHash());
-        Assert.NotEqual(((RoomScene)a.Scene).Wand.MaxMana, ((RoomScene)a.Scene).Wand.Mana);
+        Assert.True(cast);
     }
 
     [Fact]
