@@ -358,7 +358,7 @@ public class WandEditorTests
     }
 
     [Fact]
-    public void The_tooltip_tells_what_a_projectile_costs_and_does_with_its_modifiers()
+    public void The_tooltip_tells_what_a_projectile_and_its_payload_cost_and_do_with_their_modifiers()
     {
         var wand = Filled();
         var view = new WandEditorView(new UiArt(PlaceholderAtlas.Create()), Content.Base.Spells);
@@ -371,10 +371,19 @@ public class WandEditorTests
         Assert.Equal(("SPARK BOLT", "PROJECTILE"), (bolt.Title, bolt.Kind));
         Assert.Contains(("DAMAGE", "13"), bolt.Values);
         Assert.Contains(("MANA", "7"), bolt.Values);
-        Assert.Contains(("MANA", "10.5"), burst.Values);
+        Assert.Contains(("MANA", "11"), burst.Values);
         Assert.Equal(("DAMAGE PLUS", "MODIFIER"), (modifier.Title, modifier.Kind));
         Assert.Contains(("SUPPORTS", "SPARK BOLT"), modifier.Values);
         Assert.Equal("EMPTY SOCKET", empty.Title);
+        var triggered = BaseSpells.Make(Content.Base, Stats, ["spark-bolt+damage-plus+trigger/bouncing-burst", "spark-bolt+double-spell+trigger/bouncing-burst"], new Rng(1));
+        var payload = view.Describe(triggered, triggered.PayloadSlot(0, 1));
+        var doubled = view.Describe(triggered, triggered.PayloadSlot(1, 1));
+        Assert.Equal(("BOUNCING BURST", "PAYLOAD"), (payload.Title, payload.Kind));
+        Assert.Contains(("DAMAGE", "13"), payload.Values);
+
+        // 5 x 140% x 110% = 7.7.
+        Assert.Contains(("MANA", "7.7"), payload.Values);
+        Assert.Contains(("PROJECTILES", "2"), doubled.Values);
         Assert.All(Content.Base.Spells.All, s => Assert.All(UiDraw.Wrap(s.Description, 200), line => Assert.True(TinyFont.Width(line) <= 200)));
     }
 
