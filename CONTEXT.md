@@ -282,7 +282,7 @@ The Cinder Colossus's Arena: a hall as large as the view, with square pillars to
 The Rime Lich's Arena: a hall as large as the view, with square pillars to shelter behind from its spirals, pools of deep water rimmed in ice toward its corners to boil into steam, and a ring of glass round the middle.
 
 **Pharaoh's Vault**:
-The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
+The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls of Shots, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -321,7 +321,7 @@ The Boss of Floor 3: a skeletal lich in robes fraying into frost that takes turn
 The Boss of Floor 4: a wrapped king under a gold death mask that takes turns at firing Walls of Shots, sinking into the sand to erupt under the Wizard, and summoning its Adds, and is Unbound at half its Health.
 
 **Unbound**:
-Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and hit harder.
+Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and more at once.
 
 **Stagger**:
 The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
@@ -363,13 +363,13 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall of Shots about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
 _Avoid_: Bullet, enemy projectile
 
-**Wall**:
+**Wall of Shots**:
 A row of Shots an enemy fires side by side, all flying the same way, with a gap left open to slip through.
 
 **Buried**:
