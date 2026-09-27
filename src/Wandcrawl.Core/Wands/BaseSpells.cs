@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
@@ -44,31 +45,45 @@ public static class BaseSpells
     /// <summary>The starting Wand's Wand Stats.</summary>
     public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5), Sockets: 2);
 
-    /// <summary>The starting Deck: two Spark Bolts. Three places and every Socket are left free for Spells found.</summary>
-    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt, SparkBolt];
+    /// <summary>The Starting Spells a run opens on the Spell Choice of, in the order its panels show.</summary>
+    public static IReadOnlyList<string> StartingSpells { get; } = [Fireball, SparkBolt, Lightning];
+
+    /// <summary>The starting Deck where no Starting Spell is chosen: one Spark Bolt. Four places and every Socket are left free for Spells found.</summary>
+    public static IReadOnlyList<string> StartingDeck { get; } = [SparkBolt];
 
     /// <summary>The starting Wand, its Spells read from <paramref name="content"/>, drawing from <paramref name="rng"/>.</summary>
     public static Wand StartingWand(Content content, Rng rng) => Make(content, StartingStats, StartingDeck, rng);
 
     /// <summary>
     /// A Wand of <paramref name="stats"/> holding the places spelled by <paramref name="deck"/> in Wand order. A place is
-    /// its Projectile's key (or "-" for none), then each of its Modifiers after a "+", a Trigger's Payload after a "/":
-    /// "spark-bolt+damage-plus+trigger/bouncing-burst".
+    /// its Projectile's key (or "-" for none), then "*" and how many Sockets it grew by when any, then each of
+    /// its Modifiers after a "+", a Trigger's Payload after a "/": "spark-bolt*1+damage-plus+fire-trail+trigger/bouncing-burst".
     /// </summary>
     public static Wand Make(Content content, WandStats stats, IEnumerable<string> deck, Rng rng)
     {
         var places = deck.ToList();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(places.Count, stats.Capacity, nameof(deck));
-        var slots = new SpellId?[stats.Capacity * (1 + (2 * stats.Sockets))];
+        var slots = new SpellId?[Wand.SlotCount(stats)];
+        var grown = new int[places.Count];
+        var pitch = stats.Sockets + Wand.MaxGrown;
         for (var place = 0; place < places.Count; place++)
         {
             var parts = places[place].Split('+');
-            if (parts.Length - 1 > stats.Sockets)
+            var (projectile, growth) = parts[0].Split('*') switch
             {
-                throw new ArgumentException($"'{places[place]}' has more Modifiers than the Wand's {stats.Sockets} Sockets.", nameof(deck));
+                [var p] => (p, "0"),
+                [var p, var n] => (p, n),
+                _ => throw new ArgumentException($"'{parts[0]}' has more than one '*'.", nameof(deck)),
+            };
+            grown[place] = int.TryParse(growth, NumberStyles.None, CultureInfo.InvariantCulture, out var g) && g <= Wand.MaxGrown
+                ? g
+                : throw new ArgumentException($"'{parts[0]}' grows by more than {Wand.MaxGrown} Sockets or not by a number.", nameof(deck));
+            if (parts.Length - 1 > stats.Sockets + grown[place])
+            {
+                throw new ArgumentException($"'{places[place]}' has more Modifiers than its {stats.Sockets + grown[place]} Sockets.", nameof(deck));
             }
 
-            slots[place] = parts[0] is "-" or "" ? null : Find(content, parts[0], SpellKind.Projectile);
+            slots[place] = projectile is "-" or "" ? null : Find(content, projectile, SpellKind.Projectile);
             for (var s = 1; s < parts.Length; s++)
             {
                 var (modifier, payload) = parts[s].Split('/') switch
@@ -77,15 +92,15 @@ public static class BaseSpells
                     [var m, var p] => (m, p),
                     _ => throw new ArgumentException($"'{parts[s]}' has more than one Payload.", nameof(deck)),
                 };
-                slots[stats.Capacity + (place * stats.Sockets) + s - 1] = Find(content, modifier, SpellKind.Modifier);
+                slots[stats.Capacity + (place * pitch) + s - 1] = Find(content, modifier, SpellKind.Modifier);
                 if (payload is not null)
                 {
-                    slots[stats.Capacity + ((stats.Capacity + place) * stats.Sockets) + s - 1] = Find(content, payload, SpellKind.Projectile);
+                    slots[stats.Capacity + ((stats.Capacity + place) * pitch) + s - 1] = Find(content, payload, SpellKind.Projectile);
                 }
             }
         }
 
-        return new Wand(content.Spells, stats, slots, rng);
+        return new Wand(content.Spells, stats, slots, rng, grown);
     }
 
     /// <summary>Each place of <paramref name="wand"/> spelled as <see cref="Make"/> reads it, empty trailing places left out.</summary>
@@ -95,7 +110,9 @@ public static class BaseSpells
         for (var place = 0; place < wand.Places.Count; place++)
         {
             var text = wand.Places[place] is { } id ? spells[id].Id.Key : "-";
-            for (var s = 0; s < wand.Stats.Sockets; s++)
+            var grown = wand.SocketsOf(place) - wand.Stats.Sockets;
+            text += grown > 0 ? string.Create(CultureInfo.InvariantCulture, $"*{grown}") : "";
+            for (var s = 0; s < wand.SocketsOf(place); s++)
             {
                 if (wand.Slots[wand.SocketSlot(place, s)] is { } modifier)
                 {
@@ -114,7 +131,7 @@ public static class BaseSpells
         return places;
     }
 
-    private static SpellId Find(Content content, string key, SpellKind kind)
+    internal static SpellId Find(Content content, string key, SpellKind kind)
     {
         if (!content.Spells.TryFind(key, out var id))
         {

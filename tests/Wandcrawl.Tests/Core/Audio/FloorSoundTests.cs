@@ -50,7 +50,7 @@ public class FloorSoundTests
     [Fact]
     public void Doors_sound_as_their_slabs_open_and_shut_under_the_lock_and_the_clear()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
@@ -92,7 +92,7 @@ public class FloorSoundTests
     [Fact]
     public void The_music_thickens_with_the_enemies_left_and_the_drips_follow_the_room_kind()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         host.Step();
@@ -124,7 +124,7 @@ public class FloorSoundTests
     [Fact]
     public void Fire_near_the_wizard_crackles_louder_than_none()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         host.Run(30);
         var calm = scene.Mood.Crackle;

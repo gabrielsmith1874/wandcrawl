@@ -83,6 +83,12 @@ public enum SoundCue : byte
 
     /// <summary>A Projectile explodes in a Blast.</summary>
     Explosion,
+
+    /// <summary>The Cinder Colossus starts the Telegraph of an attack.</summary>
+    ColossusRoar,
+
+    /// <summary>A charging body slams into a wall.</summary>
+    Slam,
 }
 
 /// <summary>

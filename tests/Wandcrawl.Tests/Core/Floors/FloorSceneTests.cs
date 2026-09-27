@@ -5,6 +5,8 @@ using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
+using Wandcrawl.Core.Ui;
+using Wandcrawl.Core.Wands;
 using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Floors;
@@ -29,6 +31,7 @@ public class FloorSceneTests
     {
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1));
         var scene = (FloorScene)host.Scene;
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
         var east = new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None);
         for (var i = 0; i < 10; i++)
         {
@@ -100,10 +103,40 @@ public class FloorSceneTests
         Assert.Equal(FloorScene.WizardHealth, scene.Health.Points);
     }
 
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    public void Fighting_down_to_the_foot_of_the_last_floors_stairs_wins_the_run_and_a_press_asks_for_the_next(ulong seed)
+    {
+        using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: TestDecks.Fighting));
+        var scene = (FloorScene)host.Scene;
+        var pilot = new FloorPilot();
+
+        while (!scene.Over)
+        {
+            Assert.True(host.Tick < 50_000, $"The run stuck on Floor {scene.Floor.Depth} at {scene.WizardPosition}.");
+            host.Step(pilot.Next(scene.Floor, scene.World, scene.WizardPosition));
+        }
+
+        Assert.True(scene.Won, $"The Wizard died in Room {scene.Floor.Current} of Floor {scene.Floor.Depth}.");
+        Assert.Equal((Content.Base.LastFloor, 0), (scene.Floor.Depth, scene.Cleared));
+
+        var at = scene.WizardPosition;
+        var press = new TickInput(0, 0, 0, 0, InputActions.Confirm);
+        for (var i = 0; i < FloorScene.GameOverTicks; i++)
+        {
+            host.Step(press);
+        }
+
+        Assert.True(scene.RestartRequested);
+        Assert.Equal((Content.Base.LastFloor, at), (scene.Floor.Depth, scene.WizardPosition));
+    }
+
     [Fact]
     public void In_a_room_the_camera_follows_the_wizard_and_never_stops_at_its_walls()
     {
-        using var host = new SimulationHost(new FloorScene(3, Content.Base));
+        using var host = new SimulationHost(new FloorScene(3, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var frame = Framebuffer.CreateWorld();
         for (var i = 0; i < 180; i++)
@@ -120,7 +153,7 @@ public class FloorSceneTests
     [Fact]
     public void In_a_passage_the_camera_follows_the_wizard()
     {
-        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
         var plan = scene.Floor.Plan;
         var route = FloorRoute.Between(plan, plan.Start, plan.Beyond(plan.Rooms[plan.Start].Doors[0]));
@@ -140,6 +173,10 @@ public class FloorSceneTests
     {
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
+
+        // The interface shows once the view has opened on the Arrival.
+        host.Run(StairsView.OpenTicks);
         host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
         var hash = host.StateHash();
         var frame = Framebuffer.CreateWorld();
@@ -157,8 +194,8 @@ public class FloorSceneTests
     [Fact]
     public void The_same_seed_and_inputs_give_the_same_floor_on_any_worker_count()
     {
-        using var one = new SimulationHost(new FloorScene(4, Content.Base, workers: 1));
-        using var four = new SimulationHost(new FloorScene(4, Content.Base, workers: 4));
+        using var one = new SimulationHost(new FloorScene(4, Content.Base, workers: 1, deck: BaseSpells.StartingDeck));
+        using var four = new SimulationHost(new FloorScene(4, Content.Base, workers: 4, deck: BaseSpells.StartingDeck));
         for (var i = 0; i < 240; i++)
         {
             var input = new TickInput((sbyte)((i * 53 % 255) - 127), (sbyte)((i * 29 % 255) - 127), 0, 0, InputActions.None);

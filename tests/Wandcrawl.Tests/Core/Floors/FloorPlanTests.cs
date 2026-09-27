@@ -1,15 +1,19 @@
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
+using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Floors;
 
 public class FloorPlanTests
 {
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
+
+    public static TheoryData<ulong, int, string> Arenas => [.. ((ulong[])[1, 2, 3, 17, 99]).SelectMany(s => (IEnumerable<(ulong, int, string)>)[(s, 1, RoomKind.BroodNest), (s, 2, RoomKind.Crucible)])];
 
     [Theory]
     [MemberData(nameof(Seeds))]
@@ -82,19 +86,19 @@ public class FloorPlanTests
     [MemberData(nameof(Seeds))]
     public void The_start_and_exit_rooms_of_a_floor_without_a_boss_are_of_quiet_kinds(ulong seed)
     {
-        var plan = FloorPlan.Generate(seed, Content.Base, depth: 2);
+        var plan = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
 
         Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Start].Kind].Quiet);
         Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Quiet);
     }
 
     [Theory]
-    [MemberData(nameof(Seeds))]
-    public void The_exit_of_a_floor_whose_boss_names_an_arena_is_that_arena_filling_the_view_and_the_other_rooms_are_as_without_it(ulong seed)
+    [MemberData(nameof(Arenas))]
+    public void The_exit_of_a_floor_whose_boss_names_an_arena_is_that_arena_filling_the_view_and_the_other_rooms_are_as_without_it(ulong seed, int depth, string kind)
     {
-        var arena = Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.BroodNest));
-        var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
-        var plain = FloorPlan.Generate(seed, Content.Base, depth: 2);
+        var arena = Content.Base.RoomKinds.HandleOf(NamespacedId.Of(kind));
+        var plan = FloorPlan.Generate(seed, Content.Base, depth);
+        var plain = FloorPlan.Generate(seed, new ContentBuilder().Add("no-arena", new NoArena(depth)).Build(), depth);
         var exit = plan.Rooms[plan.Exit];
 
         Assert.Equal(arena, exit.Kind);
@@ -117,14 +121,31 @@ public class FloorPlanTests
         Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 400, "The nest has too few pillars.");
     }
 
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_crucible_has_pillars_to_bait_charges_into_and_troughs_of_water_to_put_out_fire(ulong seed)
+    {
+        var crucible = new FloorChunks(seed, Content.Base).Structures(2).OfType<CrucibleScript>().Single();
+        var inside = crucible.Shape.Inside;
+        var cells = Enumerable.Range(inside.Top, inside.Height).SelectMany(y => Enumerable.Range(inside.Left, inside.Width).Select(x => crucible.CellAt(x, y, default))).ToList();
+
+        Assert.True(cells.Count(c => c.Material == MaterialId.Water) >= 1500, "The crucible has too little water.");
+        Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 1200, "The crucible has too few pillars.");
+    }
+
     [Fact]
-    public void The_base_game_registers_at_least_four_room_kinds_and_every_one_turns_up()
+    public void Every_floor_rolls_every_room_kind_of_its_own_and_none_of_another_floors()
     {
         var kinds = Content.Base.RoomKinds;
-        var seen = Enumerable.Range(1, 12).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth: 1).Rooms.Select(r => r.Kind)).ToHashSet();
+        Assert.Equal(2, Content.Base.LastFloor);
+        for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+        {
+            var seen = Enumerable.Range(1, 16).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth).Rooms.Select(r => r.Kind)).ToHashSet();
+            var own = kinds.Handles.Where(h => kinds[h].Floor == depth && !kinds.IsExcluded(h));
 
-        Assert.True(kinds.Count >= 4);
-        Assert.Equal(kinds.Handles, seen.OrderBy(k => k.Index));
+            Assert.True(own.Count() >= 4);
+            Assert.Equal(own, seen.Where(k => !kinds.IsExcluded(k)).OrderBy(k => k.Index));
+        }
     }
 
     [Fact]
@@ -155,8 +176,8 @@ public class FloorPlanTests
     {
         var content = new ContentBuilder().Add("few-kinds", new FewKinds()).Build();
 
-        Assert.Equal(FloorPlan.RoomCount - 1, content.RoomKinds.Handles.Count(h => !content.RoomKinds.IsExcluded(h)));
-        Assert.Throws<InvalidOperationException>(() => FloorPlan.Generate(1, content, depth: 2));
+        Assert.Equal(FloorPlan.RoomCount - 1, content.RoomKinds.Handles.Count(h => !content.RoomKinds.IsExcluded(h) && content.RoomKinds[h].Floor == 1));
+        Assert.Throws<InvalidOperationException>(() => FloorPlan.Generate(1, content, depth: 1));
     }
 
     [Theory]
@@ -236,14 +257,21 @@ public class FloorPlanTests
         }
     }
 
-    // Leaves one rolled Room kind fewer than a Floor has Rooms, the quiet ones kept.
+    // Takes the Arena off the Boss of Floor depth.
+    private sealed class NoArena(int depth) : IMod
+    {
+        public void Register(ModBuilder builder) =>
+            builder.Content.Enemies.Replace(builder.Content.Enemies.All.Single(k => k.BossOf == depth) with { Arena = null });
+    }
+
+    // Leaves Floor 1 one rolled Room kind fewer than it has Rooms, the quiet ones kept.
     private sealed class FewKinds : IMod
     {
         public void Register(ModBuilder builder)
         {
             var kinds = builder.Content.RoomKinds;
-            var loud = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].Quiet).ToList();
-            var rolled = kinds.Handles.Count(h => !kinds.IsExcluded(h));
+            var loud = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].Quiet && kinds[h].Floor == 1).ToList();
+            var rolled = kinds.Handles.Count(h => !kinds.IsExcluded(h) && kinds[h].Floor == 1);
             foreach (var h in loud.Take(rolled - FloorPlan.RoomCount + 1))
             {
                 kinds.Exclude(kinds[h].Id);

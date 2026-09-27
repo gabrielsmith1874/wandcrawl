@@ -43,7 +43,7 @@ public readonly record struct DoorPlan(int Room, int Passage, Side Side, Box Ope
 public readonly record struct PassagePlan(int From, int To, int FromDoor, int ToDoor, Box Floor, bool Across);
 
 /// <summary>
-/// The layout of one Floor, a pure function of its Rng and the Room kinds of a <see cref="Content"/>:
+/// The layout of one Floor, a pure function of its Rng and the Room kinds of its Floor in a <see cref="Content"/>:
 /// Rooms grown one by one into free neighboring bays of a grid from a random start bay (so every Room
 /// is reachable from the start), a few extra links between neighbors to make loops, and each link a
 /// straight Passage between two Doors. No two Rooms of a Floor are of one kind. A Room of a kind with a
@@ -133,7 +133,7 @@ public sealed class FloorPlan
         var links = plan.Grow(rng);
         plan.Start = 0;
         plan.Exit = plan.Farthest(links);
-        plan.PickKinds(rng, content);
+        plan.PickKinds(rng, content, depth);
         plan.FitKinds(content);
         if (content.BossOf(depth) is { } boss && content.Enemies[boss].Arena is { } arena)
         {
@@ -316,12 +316,12 @@ public sealed class FloorPlan
     /// Gives every Room a kind no other Room of the Floor has: the start and exit first, from the quiet kinds,
     /// so the Rooms before them cannot use the quiet kinds up; the exit's even when an arena replaces it.
     /// </summary>
-    private void PickKinds(Rng rng, Content content)
+    private void PickKinds(Rng rng, Content content, int depth)
     {
-        var left = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h)).ToList();
+        var left = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h) && content.RoomKinds[h].Floor == depth).ToList();
         if (left.Count < _rooms.Count || left.Count(h => content.RoomKinds[h].Quiet) < 2)
         {
-            throw new InvalidOperationException($"A Floor needs at least {_rooms.Count} Room kinds, two of them quiet, as no two of its Rooms share one.");
+            throw new InvalidOperationException($"Floor {depth} needs at least {_rooms.Count} Room kinds, two of them quiet, as no two of its Rooms share one.");
         }
 
         RoomKindId Take(bool quiet)

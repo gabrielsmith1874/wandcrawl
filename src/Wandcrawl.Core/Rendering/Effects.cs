@@ -172,7 +172,8 @@ public sealed class Effects
             Y = y,
             Rise = Math.Max(0, rise),
             Life = (short)Math.Min(life, short.MaxValue),
-            Radius = (byte)Math.Clamp(radius, 1, 60),
+            // A ring races out a quarter past its radius, and never past the widest circle the tables hold.
+            Radius = (byte)Math.Clamp(radius, 1, Reach * 4 / 5),
             LightRadius = (byte)Math.Clamp(lightRadius, 0, LightList.MaxRadius),
             Peak = peak,
             Parts = parts,
