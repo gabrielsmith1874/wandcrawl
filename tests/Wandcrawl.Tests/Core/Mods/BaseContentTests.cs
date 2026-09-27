@@ -17,9 +17,10 @@ public class BaseContentTests
     [Fact]
     public void The_base_game_registers_its_room_kinds_in_a_fixed_order()
     {
-        Assert.Equal(["sunken-bath", "oil-cistern", "frost-hall", "colonnade", "overgrown-court", "gas-bog", "glassworks", "chasm", "steam-baths", "burning-moat", "ossuary", "forge", "cloister", "buried-temple", "collapsed-mine", "conduits", "slag-lakes", "cinder-vault", "brimstone-fissures", "glass-furnace", "sinkholes", "ember-terraces", "firedamp-shaft", "cooled-flows", "basalt-steps", "geyser-field", "slag-channels", "ember-crypt", "brood-nest", "crucible"], Content.Base.RoomKinds.All.Select(k => k.Id.Key));
+        Assert.Equal(["sunken-bath", "oil-cistern", "frost-hall", "colonnade", "overgrown-court", "gas-bog", "glassworks", "chasm", "steam-baths", "burning-moat", "ossuary", "forge", "cloister", "buried-temple", "collapsed-mine", "conduits", "slag-lakes", "cinder-vault", "brimstone-fissures", "glass-furnace", "sinkholes", "ember-terraces", "firedamp-shaft", "cooled-flows", "basalt-steps", "geyser-field", "slag-channels", "ember-crypt", "frozen-lake", "crystal-grotto", "icefall", "galvanic-pools", "crevasse", "thaw-hearths", "frost-shrine", "steam-springs", "glacier-crypt", "frozen-marsh", "mirror-hall", "meltwater-falls", "brood-nest", "crucible", "rime-sanctum"], Content.Base.RoomKinds.All.Select(k => k.Id.Key));
         Assert.True(Content.Base.RoomKinds.IsExcluded(Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.BroodNest))));
         Assert.True(Content.Base.RoomKinds.IsExcluded(Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.Crucible))));
+        Assert.True(Content.Base.RoomKinds.IsExcluded(Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.RimeSanctum))));
         Assert.Contains(Content.Base.RoomKinds.All, k => k.Quiet);
     }
 

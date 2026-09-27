@@ -1,6 +1,7 @@
 using Wandcrawl.Core.Audio;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
+using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Raster;
 
@@ -30,6 +31,10 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string SlagBrute = "slag-brute";
     public const string AshWraith = "ash-wraith";
     public const string CinderColossus = "cinder-colossus";
+    public const string Shardling = "shardling";
+    public const string FrostWisp = "frost-wisp";
+    public const string RimeHurler = "rime-hurler";
+    public const string RimeLich = "rime-lich";
 
     public int Health { get; init; } = 10;
 
@@ -145,13 +150,41 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.Crucible),
         });
         kinds.Exclude(builder.Id(CinderColossus));
+
+        // The Rime Hollows, Floor 3.
+        kinds.Register(new EnemyKind(builder.Id(Shardling), new GlideBrain()) { Health = 10, Speed = Sub * 3 / 2, Radius = 3, Sprite = Shardling, Weight = 5, Floor = 3, Telegraph = new(150, 220, 255) });
+        kinds.Register(new EnemyKind(builder.Id(FrostWisp), new OrbitBrain()) { Health = 14, Speed = Sub * 3 / 5, Sprite = FrostWisp, Weight = 3, MostPerRoom = 2, Floor = 3, Telegraph = new(180, 240, 255) });
+        kinds.Register(new EnemyKind(builder.Id(RimeHurler), new LobBrain { Material = MaterialId.Ice, Count = 3, Spread = 36, Windup = 44, Amount = 50 }) { Health = 30, Speed = Sub / 4, Radius = 6, KnockPercent = 40, Sprite = RimeHurler, Weight = 3, MostPerRoom = 2, Floor = 3, Telegraph = new(120, 200, 255) });
+
+        // Floor 3's Boss.
+        kinds.Register(new EnemyKind(builder.Id(RimeLich), new LichBrain([builder.Id(Shardling), builder.Id(FrostWisp)]))
+        {
+            Health = 700,
+            Speed = Sub * 3 / 10,
+            Radius = 9,
+            KnockPercent = 10,
+            Sprite = RimeLich,
+            Name = "THE RIME LICH",
+            Epithet = "KEEPER OF THE STILL DEEP",
+            RiseTicks = 210,
+            Arrival = Arrival.Gather,
+            Telegraph = new(140, 220, 255),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.LichWail,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 3,
+            BossOf = 3,
+            Arena = builder.Id(RoomKind.RimeSanctum),
+        });
+        kinds.Exclude(builder.Id(RimeLich));
     }
 }
 
-/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, or bursting up through the floor.</summary>
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, or gathering out of frost.</summary>
 public enum Arrival : byte
 {
     Rise,
     Descend,
     Emerge,
+    Gather,
 }

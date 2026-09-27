@@ -16,6 +16,7 @@ public class EmberDepthsTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(3)]
     public void A_floor_rolls_only_its_own_enemy_kinds_and_every_one_of_them_turns_up(int depth)
     {
         var kinds = Content.Base.Enemies;

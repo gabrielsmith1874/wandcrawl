@@ -15,14 +15,17 @@ namespace Wandcrawl.Art.Scripts;
 /// crest of flame; the slag brute, a hunched hulk of cooled slag, molten through its seams, a glob of it
 /// hefted in one fist; the ash wraith, a drifting shroud of pale ash round a smouldering heart; and the
 /// Cinder Colossus, a Boss, a hunched stone giant bound in iron with a furnace burning in its belly, drawn
-/// also rearing and fallen.
+/// also rearing and fallen; the Rime Hollows' own: the shardling, a skittering shard of living ice on blade
+/// legs; the frost wisp, a drifting flame of pale frost round a burning-cold core; the rime hurler, a hunched
+/// hulk of frost-rimed stone hefting a boulder of ice; and the Rime Lich, a Boss, a gaunt skeletal lich in
+/// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen.
 /// </summary>
 internal static class EnemyScripts
 {
     public static IEnumerable<Sprite> Draw(ulong seed)
     {
         var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20)];
+        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20), ("shardling", (f, _) => Shardling(f), 6, 11), ("frost-wisp", (f, _) => FrostWisp(f), 7, 18), ("rime-hurler", (f, _) => RimeHurler(f), 10, 19)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
@@ -66,6 +69,20 @@ internal static class EnemyScripts
         yield return new Sprite(SpriteNames.EnemyHit(Colossus), stand!.Flash(Palette.Outline), ColossusX, ColossusY);
         yield return new Sprite(SpriteNames.EnemyWindup(Colossus), Finished(CinderColossus(Pose.Rear)), ColossusX, ColossusY);
         yield return new Sprite(SpriteNames.EnemyDead(Colossus), Finished(CinderColossus(Pose.Fallen)), ColossusX, ColossusY);
+
+        const string Lich = "rime-lich";
+        const int LichX = 18, LichY = 37;
+        Canvas? hover = null;
+        for (var f = 0; f < SpriteNames.EnemyFrames; f++)
+        {
+            var canvas = Finished(RimeLich(f == 1 ? Pose.Swell : Pose.Rest));
+            hover ??= canvas;
+            yield return new Sprite(SpriteNames.Enemy(Lich, f), canvas, LichX, LichY);
+        }
+
+        yield return new Sprite(SpriteNames.EnemyHit(Lich), hover!.Flash(Palette.Outline), LichX, LichY);
+        yield return new Sprite(SpriteNames.EnemyWindup(Lich), Finished(RimeLich(Pose.Rear)), LichX, LichY);
+        yield return new Sprite(SpriteNames.EnemyDead(Lich), Finished(RimeLich(Pose.Fallen)), LichX, LichY);
     }
 
     private enum Pose
@@ -459,6 +476,171 @@ internal static class EnemyScripts
         c.Line(3, 10 + bob, 1, 13 + bob, Palette.Cinder[4]);
         c.Line(11, 10 + bob, 13, 12 + bob - frame, Palette.Cinder[5]);
 
+        return c;
+    }
+
+    /// <summary>
+    /// The Rime Lich, 38x38, facing right: a gaunt skeleton hovering in tattered robes of deep blue that fray
+    /// into wisps of frost, a skull under a crown of ice shards with cold eyes burning in it, a bony hand
+    /// reaching out in front and a staff of ice held behind, a frozen crystal at its head. Rearing, it lifts
+    /// both arms high and the crystal and its eyes blaze; fallen, it lies in a heap of robes, the crown
+    /// broken off beside it and the crystal dark.
+    /// </summary>
+    private static Canvas RimeLich(Pose pose)
+    {
+        var c = new Canvas(38, 38);
+        var rear = pose == Pose.Rear;
+        var (lift, glow) = pose switch
+        {
+            Pose.Swell => (-1, 0.1),
+            Pose.Rear => (-2, 0.3),
+            _ => (0, 0.0),
+        };
+
+        if (pose == Pose.Fallen)
+        {
+            // A heap of robes, a skull lolling out of it, the crown and the staff broken beside it.
+            c.Ball(18, 31, 13, 5, Palette.Robe, ambient: 0.08, bias: -0.1);
+            c.Ball(12, 30, 6, 3.4, Palette.Night, ambient: 0.1, bias: -0.05);
+            c.Line(2, 35, 30, 33, Palette.Frost[2]);
+            c.Ball(31.5, 32.5, 2, 2, Palette.Frost, ambient: 0.1, bias: -0.3);
+            c.Ball(26, 29, 3.4, 3, Palette.Bone, ambient: 0.2, bias: -0.1);
+            c.Set(27, 29, Palette.Night[0]);
+            c.Set(25, 29, Palette.Night[0]);
+            foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(33, 28), (35, 29), (34, 26)])
+            {
+                c.Line(x, y, x, y + 3, Palette.Frost[3]);
+            }
+
+            return c;
+        }
+
+        // The staff of ice behind it, a crystal frozen at its head, blazing as it rears.
+        var (staffX, staffTop) = rear ? (8, 2) : (6, 6 + lift);
+        c.Line(staffX, staffTop + 4, staffX + 1, 36, Palette.Frost[2]);
+        c.Line(staffX + 1, staffTop + 4, staffX + 2, 36, Palette.Frost[1]);
+        c.Polygon([(staffX - 2.5, staffTop + 3.5), (staffX + 0.5, staffTop - 2), (staffX + 3.5, staffTop + 3.5), (staffX + 0.5, staffTop + 6)], Palette.Frost, (x, y) => 0.55 + glow + ((staffX - x) * 0.06));
+        c.Set(staffX, staffTop + 2, Palette.Frost[5]);
+
+        // The far arm, holding the staff.
+        c.Line(12, 14 + lift, staffX + 2, rear ? 10 : 18 + lift, Palette.Bone[1]);
+
+        // The robes: a tall cone of deep blue hanging from bony shoulders, fraying into wisps of frost.
+        c.Cone(18, 11 + lift, 31 + lift, 4, 9, Palette.Robe, ambient: 0.1, bias: -0.06 + (glow / 2));
+        for (var x = 10; x <= 26; x += 2)
+        {
+            var length = 2 + ((x + (pose == Pose.Swell ? 1 : 0)) % 4);
+            c.Line(x, 31 + lift, x + ((x / 2) % 2 == 0 ? 1 : -1), 31 + lift + length, Palette.Frost[x < 18 ? 2 : 3]);
+        }
+
+        // A hood draped back off the skull, and a sash of frost down the robe.
+        c.Ball(19, 10 + lift, 5.2, 4.8, Palette.Robe, ambient: 0.1, bias: -0.1);
+        c.Line(19, 15 + lift, 17, 30 + lift, Palette.Frost[2]);
+        c.Line(20, 15 + lift, 18, 30 + lift, Palette.Frost[3]);
+
+        // The skull, bone-white, cold light burning in the sockets.
+        c.Ball(21, 10 + lift, 3.6, 3.6, Palette.Bone, ambient: 0.25, bias: 0.05);
+        c.Set(22, 10 + lift, Palette.Frost[rear ? 5 : 4]);
+        c.Set(24, 10 + lift, Palette.Frost[rear ? 5 : 4]);
+        c.Set(23, 13 + lift, Palette.Night[1]);
+        c.Line(21, 13 + lift, 24, 13 + lift, Palette.Bone[1]);
+
+        // The crown of ice: jagged shards standing up round the brow.
+        foreach (var (x, height) in (ReadOnlySpan<(int, int)>)[(17, 3), (19, 5), (21, 4), (23, 6), (25, 3)])
+        {
+            c.Line(x, 6 + lift - height, x, 6 + lift, Palette.Frost[4]);
+            c.Set(x, 6 + lift - height, Palette.Frost[5]);
+        }
+
+        // The near arm: a bony hand reaching out, or flung up as it rears.
+        var (elbow, hand) = rear ? ((27, 8), (29, 2)) : ((26, 17 + lift), (31, 18 + lift));
+        c.Line(23, 15 + lift, elbow.Item1, elbow.Item2, Palette.Bone[2]);
+        c.Line(elbow.Item1, elbow.Item2, hand.Item1, hand.Item2, Palette.Bone[3]);
+        foreach (var dx in (ReadOnlySpan<int>)[-1, 0, 1])
+        {
+            c.Set(hand.Item1 + dx + 1, hand.Item2 + (rear ? -1 : dx), Palette.Bone[3]);
+        }
+
+        if (rear || pose == Pose.Swell)
+        {
+            // Frost gathering round the reaching hand.
+            c.Put(hand.Item1 + 2, hand.Item2 - 1, Palette.Frost, 0.9);
+            c.Put(hand.Item1 + 3, hand.Item2 + 1, Palette.Frost, 0.8);
+        }
+
+        return c;
+    }
+
+    /// <summary>A skittering shard of living ice, 13x12, facing right: a jagged crystal body on four blade legs, one cold eye.</summary>
+    private static Canvas Shardling(int frame)
+    {
+        var c = new Canvas(13, 12);
+        var step = frame == 0 ? 1 : -1;
+
+        Limb(c, (4, 8), (2 + step, 8), (1 + step, 11), Palette.Frost[1]);
+        Limb(c, (7, 8), (9 - step, 8), (10 - step, 11), Palette.Frost[1]);
+
+        // A jagged crystal body, leaning into its skate, lit on its top-left faces.
+        c.Polygon([(1.5, 7.5), (4, 2.5), (6.5, 4), (8, 1), (11.5, 6.5), (9, 9.5), (3, 9.5)], Palette.Frost, (x, y) => 0.75 - (x * 0.03) - (y * 0.05));
+        c.Line(4, 3, 6, 8, Palette.Frost[2]);
+        c.Line(8, 2, 9, 7, Palette.Frost[2]);
+
+        Limb(c, (5, 9), (3 - step, 9), (2 - step, 11), Palette.Frost[2]);
+        Limb(c, (8, 9), (10 + step, 9), (11 + step, 11), Palette.Frost[2]);
+
+        c.Set(10, 5, Palette.Night[0]);
+        c.Set(10, 4, Palette.Frost[5]);
+        return c;
+    }
+
+    /// <summary>A drifting flame of pale frost, 15x19, facing right: no feet, a burning-cold core showing through, wisps trailing off it.</summary>
+    private static Canvas FrostWisp(int frame)
+    {
+        var c = new Canvas(15, 19);
+        var bob = frame == 1 ? -1 : 0;
+
+        // A tall tongue of frost, tapering up to a flickering tip, trailing wisps below.
+        c.Cone(7, 2 + bob, 14 + bob, 0.8, 5, Palette.Frost, ambient: 0.35, bias: 0.05);
+        c.Line(7 + frame, 1 + bob, 7, 3 + bob, Palette.Frost[4]);
+        for (var x = 3; x <= 11; x += 2)
+        {
+            var length = 1 + ((x + frame) % 3);
+            c.Line(x, 15 + bob, x + ((x / 2) % 2 == frame ? 1 : -1), 15 + length + bob, Palette.Frost[x < 7 ? 3 : 2]);
+        }
+
+        // The core, white-cold, and two dark eyes above it.
+        c.Ball(7.5, 10 + bob, 2, 2.4, Palette.Frost, ambient: 0.8, bias: 0.3);
+        c.Set(8, 6 + bob, Palette.Night[0]);
+        c.Set(10, 6 + bob, Palette.Night[0]);
+        return c;
+    }
+
+    /// <summary>A hunched hulk of frost-rimed stone, 21x20, facing right, a boulder of ice hefted over its head in both fists.</summary>
+    private static Canvas RimeHurler(int frame)
+    {
+        var c = new Canvas(21, 20);
+        var bob = frame == 1 ? 1 : 0;
+
+        c.Rect(5, 15, 3, 4 + bob, Palette.Stone[1]);
+        c.Rect(11, 15 + bob, 3, 4 - bob, Palette.Stone[2]);
+
+        // The hunched body, rimed in frost across the shoulders.
+        c.Ball(9.5, 11 + bob, 7, 5.8, Palette.Stone, ambient: 0.12, bias: -0.04);
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(5, 6), (7, 5), (9, 5), (11, 5), (13, 6), (4, 8)])
+        {
+            c.Put(x, y + bob, Palette.Frost, 0.8);
+        }
+
+        // A small head thrust forward, two cold eyes.
+        c.Ball(15, 9 + bob, 2.6, 2.4, Palette.Stone, ambient: 0.14, bias: 0.04);
+        c.Set(16, 9 + bob, Palette.Frost[5]);
+        c.Set(17, 9 + bob, Palette.Frost[4]);
+
+        // Both arms raised, a boulder of ice hefted over its head.
+        c.Line(6, 8 + bob, 7, 4 - bob, Palette.Stone[3]);
+        c.Line(13, 8 + bob, 12, 4 - bob, Palette.Stone[3]);
+        c.Ball(9.5, 3 - bob, 4, 2.6, Palette.Frost, ambient: 0.35, bias: 0.1);
+        c.Set(8, 2 - bob, Palette.Frost[5]);
         return c;
     }
 
