@@ -38,7 +38,7 @@ public class RoomMapTests
     }
 
     [Fact]
-    public void Floor_twos_and_threes_maps_share_no_name_with_another_floors_and_are_walled_in_rough_stone()
+    public void No_two_maps_share_a_name_and_floors_two_and_three_are_walled_in_rough_stone_one_and_four_in_masonry()
     {
         // Floor 4's tombs are masonry again, as Floor 1's.
         var one = RoomMaps.All().Where(m => m.Floor is 1 or 4).ToList();
