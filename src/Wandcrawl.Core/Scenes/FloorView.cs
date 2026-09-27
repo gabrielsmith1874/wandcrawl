@@ -12,7 +12,8 @@ namespace Wandcrawl.Core.Scenes;
 /// the Room the Wizard is in framed in gold, a guarded one in red with a skull, the exit's stairs once
 /// found, the Spells still waiting on Pedestals in the Rooms found, locked Doors and the Wizard; the
 /// Travel Map, the same drawn large with the Room highlighted; a Boss's name and Health bar at the top
-/// of the screen; the Floor Cleared screen; and the Game Over screen.
+/// of the screen; the letterbox and title of a Boss Intro; the Floor Cleared screen; and the Game
+/// Over screen.
 /// </summary>
 internal sealed class FloorView(UiArt art)
 {
@@ -65,6 +66,52 @@ internal sealed class FloorView(UiArt art)
         target.FillRect(left + 1, barTop + 1, shown, 3, BossHealth);
         target.FillRect(left + 1, barTop + 1, shown, 1, BossShine);
     }
+
+    /// <summary>Rows of the letterbox bars of a Boss Intro in the last frame drawn, top and bottom; 0 when none showed.</summary>
+    public int IntroRows { get; private set; }
+
+    /// <summary>The screen rectangle a Boss's title covered in the last frame drawn; empty when none showed.</summary>
+    public Box IntroTitle { get; private set; } = new(0, 0, -1, -1);
+
+    /// <summary>
+    /// A Boss Intro: letterbox bars <paramref name="shown"/>/256 of the way in, and the Boss's
+    /// <paramref name="name"/> large over the lower bar with its <paramref name="epithet"/> in it, at
+    /// <paramref name="title"/>/256, a violet rule between them drawn out as the name comes in.
+    /// </summary>
+    public void DrawIntro(Framebuffer target, string name, string epithet, Rgba32 rule, int shown, int title)
+    {
+        IntroRows = BossIntro.Bars * shown / 256;
+        target.FillRect(0, 0, target.Width, IntroRows, UiDraw.Shadow);
+        target.FillRect(0, target.Height - IntroRows, target.Width, IntroRows, UiDraw.Shadow);
+        IntroTitle = new Box(0, 0, -1, -1);
+        if (title <= 0)
+        {
+            return;
+        }
+
+        const int Scale = 3;
+        var middle = target.Width / 2;
+        var top = target.Height - BossIntro.Bars - (TinyFont.Height * Scale) - 6;
+        var width = TinyFont.Width(name, Scale);
+        // A dark band under the name joins the lower bar, so the Room's clutter never shows between its letters.
+        for (var y = top - 4; y < target.Height - IntroRows; y++)
+        {
+            for (var x = middle - (width / 2) - 8; x < middle + (width / 2) + 8; x++)
+            {
+                target.Blend(x, y, UiDraw.Shadow, title * 200 / 256);
+            }
+        }
+
+        TinyFont.Draw(target, name, middle - (width / 2) + Scale, top + Scale, UiDraw.Shadow, Scale, title);
+        TinyFont.Draw(target, name, middle - (width / 2), top, UiDraw.Gold, Scale, title);
+        var half = width * title / 512;
+        target.FillRect(middle - half, top + (TinyFont.Height * Scale) + 3, 2 * half, 1, rule);
+        TinyFont.DrawCentered(target, epithet, middle, target.Height - BossIntro.Bars + 9, UiDraw.Ink, 1, title);
+        IntroTitle = new Box(middle - (width / 2) - 8, top - 4, middle + (width / 2) + 8, target.Height - 1);
+    }
+
+    /// <summary>Marks that no Boss Intro showed in this frame.</summary>
+    public void HideIntro() => (IntroRows, IntroTitle) = (0, new Box(0, 0, -1, -1));
 
     /// <summary>Marks that no Boss's Health bar showed in this frame.</summary>
     public void HideBossBar() => BossBar = new Box(0, 0, -1, -1);

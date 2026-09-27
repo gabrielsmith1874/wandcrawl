@@ -9,7 +9,8 @@ namespace Wandcrawl.Art.Scripts;
 /// Room dressing: what stands in a Room and lies on its floor so each Room kind reads as its own
 /// place. On the north wall a crimson banner and a torch in its bracket; on the floor candles, an urn,
 /// a stone coffin, a barrel and stacked crates, a spire of rock, glowing mushrooms and reeds; flat on
-/// the ground bones, a crack, a rug, pebbles and a cobweb in the corner; and a shut Door's iron gate,
+/// the ground bones, a crack, a rug, pebbles, a sheet of silk and a cobweb in the corner; the Brood
+/// Mother's egg sacs; and a shut Door's iron gate,
 /// across or along its doorway, with the red sigil that seals a locked one.
 /// </summary>
 internal static class DressingScripts
@@ -31,6 +32,8 @@ internal static class DressingScripts
         yield return new Sprite(SpriteNames.Stalagmite, Stalagmite(rng), 5, 19);
         yield return new Sprite(SpriteNames.Mushrooms, Mushrooms(), 5, 9);
         yield return new Sprite(SpriteNames.Reeds, Reeds(), 6, 15);
+        yield return new Sprite(SpriteNames.EggSac, EggSac(), 7, 11);
+        yield return new Sprite(SpriteNames.Web, Web(), 12, 8);
         yield return new Sprite(SpriteNames.Bones, Bones(), 6, 4);
         yield return new Sprite(SpriteNames.Crack, Crack(rng), 9, 4);
         yield return new Sprite(SpriteNames.Rug, Rug(rng), 13, 20);
@@ -462,6 +465,58 @@ internal static class DressingScripts
             c.Put(x, y + 1, Palette.Stone, 0.1);
         }
 
+        return c;
+    }
+
+    /// <summary>A clutch of cream eggs laid side by side on a flat pad of silk, each lit from the top left with the dark speck of a brood low inside, a few threads tying it down.</summary>
+    private static Canvas EggSac()
+    {
+        var c = new Canvas(15, 12);
+        c.Ball(7, 9.5, 6.6, 2.2, Palette.Bone, ambient: 0.25, bias: -0.15);
+        foreach (var (x, y) in ((double, double)[])[(3.5, 8), (7.5, 7), (11.5, 8), (5.5, 4.5), (9.5, 4.5)])
+        {
+            c.Ball(x, y, 2.3, 2.1, Palette.Skin, ambient: 0.3, bias: 0.15);
+        }
+
+        foreach (var (x, y) in ((int, int)[])[(3, 8), (7, 7), (11, 8), (5, 4), (9, 4)])
+        {
+            c.Put(x + 1, y + 1, Palette.Skin, 0.1);
+            c.Put(x - 1, y - 1, Palette.Bone, 1);
+        }
+
+        foreach (var (x0, y0, x1, y1) in ((int, int, int, int)[])[(0, 11, 2, 9), (14, 11, 12, 9)])
+        {
+            c.Line(x0, y0, x1, y1, Palette.Bone[1]);
+        }
+
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
+    /// <summary>A sheet of silk seen from above: eight spokes from a bright hub, strung with three rings of straight threads between them.</summary>
+    private static Canvas Web()
+    {
+        var c = new Canvas(25, 17);
+        var thread = Palette.Bone[1];
+        (int X, int Y) At(int r, int a)
+        {
+            var (x, y) = Turns.Around(0, 0, r, (a * Turns.Whole / 8) + (Turns.Whole / 32));
+            return (12 + x, 8 + (y * 2 / 3));
+        }
+
+        for (var a = 0; a < 8; a++)
+        {
+            var (x, y) = At(12, a);
+            c.Line(12, 8, x, y, thread);
+            foreach (var r in (int[])[4, 8, 11])
+            {
+                var (x0, y0) = At(r, a);
+                var (x1, y1) = At(r, a + 1);
+                c.Line(x0, y0, x1, y1, thread);
+            }
+        }
+
+        c.Set(12, 8, Palette.Bone[2]);
         return c;
     }
 

@@ -8,6 +8,7 @@ using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
+using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
@@ -23,6 +24,8 @@ public class BossTests
     private static EnemyKindId Mother => Arena.Kind(EnemyKind.BroodMother);
 
     private static BroodBrain Brain => (BroodBrain)Content.Base.Enemies[Mother].Brain;
+
+    private static int Rise => Content.Base.Enemies[Mother].RiseTicks;
 
     [Theory]
     [InlineData(1UL)]
@@ -44,7 +47,7 @@ public class BossTests
     [Fact]
     public void A_floor_with_no_boss_of_its_own_keeps_a_plain_exit()
     {
-        var plan = FloorPlan.Generate(7, Content.Base);
+        var plan = FloorPlan.Generate(7, Content.Base, depth: 2);
         var floor = new Floor(plan, 2);
         using var layer = new MaterialLayer(1);
 
@@ -68,7 +71,7 @@ public class BossTests
         var (at, boss, _) = Assert.Single(Bodies(scene.World));
         Assert.Equal((Mother, exit, false), (boss.Kind, boss.Room, boss.Active));
         Assert.True(Body.Fits(scene.Layer, at, Content.Base.Enemies[Mother].Radius));
-        host.Run(EncounterSystem.SpawnTicks);
+        host.Run(Rise);
         Assert.True(Assert.Single(Bodies(scene.World)).Enemy.Active);
         Assert.Equal(100, scene.Mood.Combat);
     }
@@ -86,7 +89,7 @@ public class BossTests
         host.Run(10);
         Assert.Equal((false, 0), (scene.Floor.Reached, scene.Cleared));
 
-        host.Run(EncounterSystem.SpawnTicks);
+        host.Run(Rise);
         Slay(scene.World, e => e.Kind == Mother);
         host.Run((EncounterSystem.BossFallTicks / 2) + FloorScene.KillHitstop);
         MoveWizard(scene, landing.X, landing.Y);
@@ -229,7 +232,7 @@ public class BossTests
         using var host = new SimulationHost(new FloorScene(2, Content.Base));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
-        host.Run(EncounterSystem.SpawnTicks);
+        host.Run(Rise);
         var most = 0;
         for (var summon = 0; summon < 4; summon++)
         {
@@ -262,7 +265,7 @@ public class BossTests
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
         IntoBossRoom(host, scene);
-        host.Run(EncounterSystem.SpawnTicks);
+        host.Run(Rise);
         var heard = new List<CueEvent>();
         scene.Cues.TakeInto(heard);
         heard.Clear();
@@ -299,7 +302,7 @@ public class BossTests
         using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
         IntoBossRoom(host, scene);
-        host.Run(EncounterSystem.SpawnTicks);
+        host.Run(Rise);
         var frame = Framebuffer.CreateWorld();
 
         scene.Present(frame, 0, 0, 128);
@@ -307,6 +310,90 @@ public class BossTests
         var top = Enumerable.Range(0, 30).SelectMany(y => Enumerable.Range(frame.Width / 2 - 60, 120).Select(x => frame[x, y])).ToList();
         Assert.Contains(top, p => p.R == UiDraw.Gold.R && p.G == UiDraw.Gold.G && p.B == UiDraw.Gold.B);
         Assert.Equal(255, frame[frame.Width / 2, 20].A);
+    }
+
+    [Fact]
+    public void While_the_brood_mother_drops_in_the_wizard_is_held_and_cannot_cast_then_walks_free_once_it_lands()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        IntoBossRoom(host, scene);
+        var held = scene.WizardPosition;
+        var push = new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.Cast | InputActions.Dodge | InputActions.Edit | InputActions.Map);
+
+        for (var i = 0; i < Rise - 1; i++)
+        {
+            host.Step(push);
+        }
+
+        Assert.True(scene.Introducing);
+        Assert.Equal(held, scene.WizardPosition);
+        Assert.Equal(0, scene.World.CountEntities(new QueryDescription().WithAll<Projectile>()));
+        Assert.False(scene.Editor.IsOpen || scene.Map.IsOpen);
+
+        host.Step(push);
+        Assert.False(scene.Introducing);
+        Assert.True(Assert.Single(Bodies(scene.World)).Enemy.Active);
+        host.Run(5);
+        host.Step(push);
+        Assert.NotEqual(held, scene.WizardPosition);
+    }
+
+    [Theory]
+    [InlineData(InputActions.Confirm)]
+    [InlineData(InputActions.PointerPressed)]
+    public void A_confirm_or_click_skips_the_boss_intro_to_its_landing_which_still_lands_and_roars(InputActions skip)
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        IntoBossRoom(host, scene);
+        host.Run(10);
+        var heard = new List<CueEvent>();
+        scene.Cues.TakeInto(heard);
+        heard.Clear();
+
+        host.Step(new TickInput(0, 0, 0, 0, skip));
+        host.Run(BossIntro.Land - 1);
+        Assert.True(scene.Introducing);
+        host.Step();
+        scene.Cues.TakeInto(heard);
+
+        Assert.False(scene.Introducing);
+        Assert.Contains(heard, e => e.Cue == SoundCue.BossLand);
+        Assert.Contains(heard, e => e.Cue == SoundCue.BossRoar);
+    }
+
+    [Fact]
+    public void Space_pressed_to_roll_as_the_doors_lock_never_skips_the_boss_intro()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        IntoBossRoom(host, scene);
+
+        host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm | InputActions.Dodge));
+        host.Run(BossIntro.Land);
+
+        Assert.True(scene.Introducing);
+    }
+
+    [Fact]
+    public void The_boss_intro_draws_the_bosss_name_in_letterbox_bars_and_hides_the_health_bar_until_it_lands()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base, TestArt.Atlas));
+        var scene = (FloorScene)host.Scene;
+        IntoBossRoom(host, scene);
+        host.Run(Rise - BossIntro.Roar);
+        var frame = Framebuffer.CreateWorld();
+
+        scene.Present(frame, 0, 0, Motion.Full);
+
+        Assert.All(Enumerable.Range(0, frame.Width), x => Assert.Equal((UiDraw.Shadow.R, UiDraw.Shadow.G, UiDraw.Shadow.B), (frame[x, 0].R, frame[x, 0].G, frame[x, 0].B)));
+        Assert.All(Enumerable.Range(0, frame.Width), x => Assert.Equal(UiDraw.Shadow.B, frame[x, frame.Height - 1].B));
+        var title = Enumerable.Range(frame.Height - 60, 60).SelectMany(y => Enumerable.Range(frame.Width / 2 - 80, 160).Select(x => frame[x, y])).ToList();
+        Assert.Contains(title, p => p.R == UiDraw.Gold.R && p.G == UiDraw.Gold.G && p.B == UiDraw.Gold.B);
+        Assert.Equal(255, frame[frame.Width / 2, 2].A);
+        var top = Enumerable.Range(0, 30).SelectMany(y => Enumerable.Range(frame.Width / 2 - 60, 120).Select(x => frame[x, y])).ToList();
+        Assert.DoesNotContain(top, p => p.R == UiDraw.Gold.R && p.G == UiDraw.Gold.G && p.B == UiDraw.Gold.B);
     }
 
     [Fact]

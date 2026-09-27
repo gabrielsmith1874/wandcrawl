@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
@@ -16,7 +17,8 @@ public class BaseContentTests
     [Fact]
     public void The_base_game_registers_its_room_kinds_in_a_fixed_order()
     {
-        Assert.Equal(["hall", "flooded", "oil-store", "pillared-crypt", "cave"], Content.Base.RoomKinds.All.Select(k => k.Id.Key));
+        Assert.Equal(["hall", "flooded", "oil-store", "pillared-crypt", "cave", "brood-nest"], Content.Base.RoomKinds.All.Select(k => k.Id.Key));
+        Assert.True(Content.Base.RoomKinds.IsExcluded(Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.BroodNest))));
         Assert.Contains(Content.Base.RoomKinds.All, k => k.Quiet);
     }
 

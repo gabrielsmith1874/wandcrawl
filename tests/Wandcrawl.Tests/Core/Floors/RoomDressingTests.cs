@@ -23,6 +23,8 @@ public class RoomDressingTests
         [PropKind.Stalagmite] = 3,
         [PropKind.Mushrooms] = 2,
         [PropKind.Reeds] = 1,
+        [PropKind.EggSac] = 7,
+        [PropKind.Web] = 12,
         [PropKind.Bones] = 3,
         [PropKind.Crack] = 4,
         [PropKind.Pebbles] = 2,
@@ -38,6 +40,7 @@ public class RoomDressingTests
         (typeof(OilStoreScript), [PropKind.Crates, PropKind.Barrel]),
         (typeof(PillaredCryptScript), [PropKind.Coffin, PropKind.Candles, PropKind.Urn]),
         (typeof(CaveScript), [PropKind.Stalagmite, PropKind.Mushrooms]),
+        (typeof(BroodNestScript), [PropKind.EggSac, PropKind.Web]),
     ];
 
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];

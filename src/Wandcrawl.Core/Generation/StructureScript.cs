@@ -24,11 +24,17 @@ public enum PropKind : byte
     Mushrooms,
     Reeds,
 
+    /// <summary>A clutch of the Brood Mother's eggs on a pad of silk.</summary>
+    EggSac,
+
     /// <summary>Lies flat on the ground, as do the kinds after it.</summary>
     Bones,
     Crack,
     Rug,
     Pebbles,
+
+    /// <summary>A sheet of spider silk spun over the floor.</summary>
+    Web,
 
     /// <summary>Spun across the top-left corner of a Room, from the Cell it stands on.</summary>
     CobwebLeft,

@@ -110,6 +110,12 @@ public static class SpriteNames
     /// <summary>Reeds growing at the rim of a pool.</summary>
     public const string Reeds = "reeds";
 
+    /// <summary>A clutch of cream eggs on a pad of silk, laid by the Brood Mother.</summary>
+    public const string EggSac = "egg-sac";
+
+    /// <summary>Flat on the ground: a sheet of spider silk.</summary>
+    public const string Web = "web";
+
     /// <summary>Flat on the ground: a skull and bones.</summary>
     public const string Bones = "bones";
 
@@ -302,7 +308,7 @@ public static class SpriteNames
             names.Add(Candles(f));
         }
 
-        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, Bones, Crack, Rug, Pebbles, Cobweb]);
+        names.AddRange([Banner, Urn, Coffin, Barrel, Crates, Stalagmite, Mushrooms, Reeds, EggSac, Bones, Crack, Rug, Pebbles, Web, Cobweb]);
         for (var f = 0; f < GateFrames; f++)
         {
             names.Add(DoorAcross(f));
