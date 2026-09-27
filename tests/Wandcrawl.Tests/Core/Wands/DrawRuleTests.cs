@@ -32,15 +32,15 @@ public class DrawRuleTests
     [Fact]
     public void Example_1_a_multicast_a_modifier_and_a_trigger()
     {
-        var wand = Wand(Stats, "double-spell", "damage-plus", "spark-bolt", "trigger", "bouncing-burst", "spark-bolt");
+        var wand = Wand(Stats, "double-spell", "damage-plus", "spark-bolt", "trigger", "spark-bolt", "bouncing-burst", "spark-bolt");
 
         var casts = Hold(wand, 103);
 
         var first = casts[0];
         Assert.Equal(0, first.Tick);
-        Assert.Equal(["spark-bolt 13", "trigger 13 [bouncing-burst 3]"], first.Fired);
+        Assert.Equal(["spark-bolt 13 [bouncing-burst 3]", "spark-bolt 13 [bouncing-burst 3]"], first.Fired);
         Assert.All(first.Result.Projectiles, p => Assert.Equal(0, p.Offset));
-        Assert.Equal(75 * Unit, first.ManaAfter);
+        Assert.Equal(70 * Unit, first.ManaAfter);
         Assert.Equal(21, first.Result.CastDelay);
         Assert.False(first.Result.Recharged);
         Assert.Equal(["spark-bolt"], first.Deck);
@@ -48,16 +48,16 @@ public class DrawRuleTests
         var second = casts[1];
         Assert.Equal(21, second.Tick);
         Assert.Equal(["spark-bolt 3"], second.Fired);
-        Assert.Equal(91 * Unit, second.ManaAfter);
+        Assert.Equal(86 * Unit, second.ManaAfter);
         Assert.Equal(13, second.Result.CastDelay);
         Assert.True(second.Result.Recharged);
         Assert.Equal(30, second.Result.Wait);
-        Assert.Equal(6, second.Deck.Length);
+        Assert.Equal(7, second.Deck.Length);
 
         var third = casts[2];
         Assert.Equal(51, third.Tick);
         Assert.Equal(first.Fired, third.Fired);
-        Assert.Equal(75 * Unit, third.ManaAfter);
+        Assert.Equal(70 * Unit, third.ManaAfter);
 
         // Twice every 51 ticks.
         Assert.Equal([0L, 21, 51, 72, 102], casts.Select(c => c.Tick));
@@ -87,30 +87,30 @@ public class DrawRuleTests
     [Fact]
     public void Example_3_not_enough_mana()
     {
-        var stats = Stats with { Mana = 12, ManaChargeSpeed = 6 };
-        var wand = Wand(stats, "trigger", "bouncing-burst", "spark-bolt");
+        var stats = Stats with { Mana = 15, ManaChargeSpeed = 12 };
+        var wand = Wand(stats, "trigger", "spark-bolt", "bouncing-burst");
 
-        var casts = Hold(wand, 69);
+        var casts = Hold(wand, 74);
 
-        Assert.Equal([0L, 30, 38, 68], casts.Select(c => c.Tick));
-        Assert.Equal(["trigger 3 []"], casts[0].Fired);
-        Assert.Equal(2 * Unit, casts[0].ManaAfter);
+        Assert.Equal([0L, 30, 43, 73], casts.Select(c => c.Tick));
+        Assert.Equal(["spark-bolt 3 []"], casts[0].Fired);
+        Assert.Equal(0, casts[0].ManaAfter);
         Assert.Equal(13, casts[0].Result.CastDelay);
         Assert.True(casts[0].Result.Recharged);
         Assert.Equal(30, casts[0].Result.Wait);
 
-        Assert.Equal(["bouncing-burst 3"], casts[1].Fired);
-        Assert.Equal(0, casts[1].ManaAfter);
-        Assert.Equal(8, casts[1].Result.CastDelay);
+        Assert.Equal(["spark-bolt 3"], casts[1].Fired);
+        Assert.Equal(1 * Unit, casts[1].ManaAfter);
+        Assert.Equal(13, casts[1].Result.CastDelay);
         Assert.False(casts[1].Result.Recharged);
-        Assert.Equal(["spark-bolt"], casts[1].Deck);
+        Assert.Equal(["bouncing-burst"], casts[1].Deck);
 
-        // 0.8 Mana: the Spark Bolt is skipped, the last of the Deck, so nothing fires and the Wand recharges.
+        // 3.6 Mana: the Bouncing Burst is skipped, the last of the Deck, so nothing fires and the Wand recharges.
         Assert.Empty(casts[2].Fired);
-        Assert.Equal(48, casts[2].ManaAfter);
+        Assert.Equal(216, casts[2].ManaAfter);
         Assert.True(casts[2].Result.Recharged);
         Assert.Equal(30, casts[2].Result.Wait);
-        Assert.Equal(["trigger", "bouncing-burst", "spark-bolt"], casts[2].Deck);
+        Assert.Equal(["trigger", "spark-bolt", "bouncing-burst"], casts[2].Deck);
     }
 
     [Fact]
@@ -143,13 +143,46 @@ public class DrawRuleTests
     }
 
     [Fact]
-    public void A_payload_keeps_its_own_modifiers_and_nests_to_any_depth()
+    public void A_trigger_gives_every_projectile_of_its_group_the_one_payload_it_draws()
     {
-        var wand = Wand(Stats, "trigger", "damage-plus", "trigger", "spark-bolt");
+        var wand = Wand(Stats, "double-spell", "spark-bolt", "trigger", "bouncing-burst", "spark-bolt");
 
         var cast = wand.Cast();
 
-        Assert.Equal(["trigger 3 [trigger 13 [spark-bolt 3]]"], cast.Projectiles.Select(Describe));
+        Assert.Equal(["spark-bolt 3 [spark-bolt 3]", "bouncing-burst 3 [spark-bolt 3]"], cast.Projectiles.Select(Describe));
+        Assert.Equal(75 * Unit, wand.Mana);
+    }
+
+    [Fact]
+    public void A_second_trigger_in_a_group_draws_into_the_same_payload()
+    {
+        var wand = Wand(Stats, "double-spell", "trigger", "spark-bolt", "bouncing-burst", "trigger", "spark-bolt", "bouncing-burst");
+
+        var cast = wand.Cast();
+
+        Assert.Equal(Enumerable.Repeat("spark-bolt 3 [bouncing-burst 3, bouncing-burst 3]", 2), cast.Projectiles.Select(Describe));
+    }
+
+    [Fact]
+    public void A_trigger_whose_group_fires_nothing_is_still_paid_for()
+    {
+        var wand = Wand(Stats with { Mana = 12 }, "trigger", "spark-bolt");
+
+        var cast = wand.Cast();
+
+        Assert.Empty(cast.Projectiles);
+        Assert.Equal(2 * Unit, wand.Mana);
+        Assert.True(cast.Recharged);
+    }
+
+    [Fact]
+    public void A_payload_keeps_its_own_modifiers_and_nests_to_any_depth()
+    {
+        var wand = Wand(Stats, "trigger", "spark-bolt", "damage-plus", "trigger", "spark-bolt", "spark-bolt");
+
+        var cast = wand.Cast();
+
+        Assert.Equal(["spark-bolt 3 [spark-bolt 13 [spark-bolt 3]]"], cast.Projectiles.Select(Describe));
 
         // Only the main group counts toward the Cast Delay.
         Assert.Equal(10 + 3, cast.CastDelay);
@@ -226,7 +259,7 @@ public class DrawRuleTests
     [Fact]
     public void Recharge_time_modifiers_add_up_until_the_next_recharge_and_count_from_payloads()
     {
-        var wand = Wand(Stats, "slow-recharge", "spark-bolt", "trigger", "slow-recharge", "spark-bolt");
+        var wand = Wand(Stats, "slow-recharge", "spark-bolt", "trigger", "spark-bolt", "slow-recharge", "spark-bolt");
 
         var first = wand.Cast();
         Assert.Equal(20, wand.PendingRechargeTime);

@@ -63,7 +63,7 @@ public class WandEditingTests
 
         Assert.Equal(["trigger", "bouncing-burst", "spark-bolt"], Places(wand)[..3]);
         var cast = wand.Step(held: true)!;
-        Assert.Equal("trigger 3 [bouncing-burst 3]", Describe(Assert.Single(cast.Projectiles)));
+        Assert.Equal("bouncing-burst 3 [spark-bolt 3]", Describe(Assert.Single(cast.Projectiles)));
     }
 
     [Fact]
