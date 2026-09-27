@@ -12,7 +12,7 @@ namespace Wandcrawl.Core.Scenes;
 /// to every <see cref="Scale"/> Cells that follows the Wizard over the Rooms found so far and the
 /// Passages leading from them (dimmed toward Rooms not yet found), with the Floor and the Room the
 /// Wizard is in named under it; each Room lit from the top left, the Wizard's framed in gold, a guarded
-/// one in red with a skull, the exit in blue with its stairs; the Spells still waiting on Pedestals,
+/// one in red with a skull, the exit in blue with its stairs, the Shop with its coin; the Spells still waiting on Pedestals,
 /// locked Doors in red and the Wizard; the Travel Map, the same drawn large, the Room highlighted framed
 /// in white and named; a Boss's name and Health bar at the top of the screen; the letterbox and title
 /// of a Boss Intro; a Calamity's banner; the Floor Cleared screen; and the Game Over screen.
@@ -50,6 +50,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     private readonly int _stairs = art.Atlas.IndexOf(SpriteNames.MapStairs);
     private readonly int _spell = art.Atlas.IndexOf(SpriteNames.MapSpell);
     private readonly int _foe = art.Atlas.IndexOf(SpriteNames.MapFoe);
+    private readonly int _shop = art.Atlas.IndexOf(SpriteNames.MapShop);
     private readonly int _wizard = art.Atlas.IndexOf(SpriteNames.MapWizard);
     private readonly Framebuffer _mini = new(MiniWidth, MiniHeight);
 
@@ -216,6 +217,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         var waiting = room < 0 ? 0 : SpellsIn(floor.Plan, room, spells);
         var line = waiting > 0 ? UiDraw.Format(text, $"{about}  {waiting} {(waiting == 1 ? "SPELL" : "SPELLS")}")
             : room >= 0 && room == floor.Plan.Exit ? UiDraw.Format(text, $"{about}  STAIRS")
+            : room >= 0 && room == floor.Plan.Shop ? UiDraw.Format(text, $"{about}  WARES FOR GOLD")
             : about;
 
         var width = Math.Max(content.Width, Math.Max(TinyFont.Width(Hint), TinyFont.Width(name) + 8 + TinyFont.Width(line)) + 8);
@@ -325,10 +327,10 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
                 var (sx, sy) = plan.ShapeOf(i).Stairs.Center;
                 art.DrawAt(target, _stairs, ox + (sx / scale), oy + (sy / scale));
             }
-            else if (floor.IsGuarded(i))
+            else if (floor.IsGuarded(i) || i == plan.Shop)
             {
                 var (cx, cy) = plan.Rooms[i].Inside.Center;
-                art.DrawAt(target, _foe, ox + (cx / scale), oy + (cy / scale));
+                art.DrawAt(target, i == plan.Shop ? _shop : _foe, ox + (cx / scale), oy + (cy / scale));
             }
         }
 

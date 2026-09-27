@@ -192,7 +192,7 @@ A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walkin
 _Avoid_: Pickup
 
 **Breakable**:
-An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood. Nothing collides with it, and no Chain or Homing seeks it.
+An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood, and one now and then drops Gold. Nothing collides with it, and no Chain or Homing seeks it.
 _Avoid_: Destructible, pot
 
 **Training Dummy**:
@@ -282,6 +282,22 @@ The Rime Lich's Arena: a hall as large as the view, with square pillars to shelt
 A stone stand in some Rooms of a Floor holding a Spell to be found.
 _Avoid_: Altar, chest
 
+**Shop**:
+The one Room of every Floor, neither its start nor its exit, where no enemies fight and Wares are sold for Gold.
+
+**Stall**:
+The Shop's counter, draped in crimson, that its Wares lie on.
+
+**Shopkeeper**:
+The keeper of the Shop, cowering behind its Stall. It neither fights nor moves.
+_Avoid_: Merchant, vendor
+
+**Ware**:
+What the Shop sells, lying on its Stall, for its Price in Gold: a Spell, or a Heart of Health. Walking up to it with Gold enough buys it.
+
+**Price**:
+The Gold a Ware costs.
+
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
@@ -338,6 +354,17 @@ One group of the enemies a Calamity sends into its Room, each spawning once the 
 
 **Barrage**:
 The Lobs a Calamity drops on the Wizard from its Room's ceiling, time after time, while the fight lasts.
+
+**Gold**:
+What the Wizard gathers from slain enemies and broken Breakables and spends in the Shop. It is kept from Floor to Floor for the run, in the Wizard's Purse. The Adds of a Boss drop none.
+_Avoid_: Money, currency
+
+**Coin**:
+Gold lying where an enemy was slain or a Breakable broken. It drifts to the Wizard once near and goes into the Purse.
+
+**Purse**:
+The Gold the Wizard carries.
+_Avoid_: Wallet
 
 **Health**:
 What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.

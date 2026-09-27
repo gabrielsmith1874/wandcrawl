@@ -49,7 +49,7 @@ public readonly record struct PassagePlan(int From, int To, int FromDoor, int To
 /// straight Passage between two Doors. No two Rooms of a Floor are of one kind. A Room of a kind with a
 /// size of its own, such as a Room Map, is built to it in the middle of its bay. The exit Room is the one
 /// most Doors away from the start; on a Floor whose Boss names an arena, it is that arena, as large as
-/// fits the view, in the middle of its bay.
+/// fits the view, in the middle of its bay. One other Room, neither start nor exit, is the Shop.
 /// </summary>
 public sealed class FloorPlan
 {
@@ -119,6 +119,9 @@ public sealed class FloorPlan
 
     public int Exit { get; private set; }
 
+    /// <summary>The Room built as the Shop.</summary>
+    public int Shop { get; private set; }
+
     /// <summary>Every Cell of the Floor lies in this box.</summary>
     public Box Area { get; }
 
@@ -134,6 +137,7 @@ public sealed class FloorPlan
         plan.Start = 0;
         plan.Exit = plan.Farthest(links);
         plan.PickKinds(rng, content, depth);
+        plan.PickShop(content);
         plan.FitKinds(content);
         if (content.BossOf(depth) is { } boss && content.Enemies[boss].Arena is { } arena)
         {
@@ -283,6 +287,17 @@ public sealed class FloorPlan
     /// </summary>
     private void BuildArena(int room, RoomKindId kind) =>
         _rooms[room] = Centered(_rooms[room], (2 * ArenaHalfWidth) + 1, (2 * ArenaHalfHeight) + 1) with { Kind = kind };
+
+    /// <summary>
+    /// Makes a Room other than the start and the exit the Shop, picked from a stream of its own, so the
+    /// other Rooms come out as they would.
+    /// </summary>
+    private void PickShop(Content content)
+    {
+        var rooms = _rooms.Where(r => r.Index != Start && r.Index != Exit).ToList();
+        var room = rooms[Rng.Stream(Seed, "floor.shop").NextInt(rooms.Count)].Index;
+        (Shop, _rooms[room]) = (room, _rooms[room] with { Kind = content.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.Shop)) });
+    }
 
     /// <summary>Builds each Room whose kind has a size of its own to that size, in the middle of its bay. No Rng is drawn.</summary>
     private void FitKinds(Content content)

@@ -15,7 +15,7 @@ public readonly record struct Pedestal(int Room, int X, int Y, SpellId Spell)
 
     /// <summary>
     /// The Pedestals of the Floor laid out as <paramref name="plan"/>: <see cref="PerFloor"/> Rooms other
-    /// than the start and the exit, each holding a Spell drawn from the random pool of
+    /// than the start, the exit and the Shop, each holding a Spell drawn from the random pool of
     /// <paramref name="spells"/>. A pure function of the Floor's seed, from a stream of its own, so the
     /// Floor's layout never depends on it.
     /// </summary>
@@ -27,7 +27,7 @@ public readonly record struct Pedestal(int Room, int X, int Y, SpellId Spell)
             return [];
         }
 
-        var rooms = plan.Rooms.Select(r => r.Index).Where(r => r != plan.Start && r != plan.Exit).ToList();
+        var rooms = plan.Rooms.Select(r => r.Index).Where(r => r != plan.Start && r != plan.Exit && r != plan.Shop).ToList();
         var rng = Rng.Stream(plan.Seed, "floor.pedestals");
         var pedestals = new List<Pedestal>(PerFloor);
         while (pedestals.Count < PerFloor && rooms.Count > 0)

@@ -24,12 +24,12 @@ public class RoomMapTests
     public static TheoryData<string> Maps => [.. RoomMaps.All().Select(m => m.Name)];
 
     [Fact]
-    public void The_rolled_room_kinds_are_the_room_maps_and_only_the_arenas_besides()
+    public void The_rolled_room_kinds_are_the_room_maps_and_only_the_arenas_and_the_shop_besides()
     {
         var kinds = Content.Base.RoomKinds;
 
         Assert.Equal(RoomMaps.All().Select(m => m.Name), kinds.Handles.Where(h => !kinds.IsExcluded(h)).Select(h => kinds[h].Id.Key));
-        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
+        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum, RoomKind.Shop], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 3), FloorPlan.RoomCount, 20);

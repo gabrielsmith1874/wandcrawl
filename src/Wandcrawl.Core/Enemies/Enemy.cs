@@ -9,6 +9,7 @@ namespace Wandcrawl.Core.Enemies;
 /// and <see cref="AimY"/> are the way it will dash or shoot, <see cref="Side"/> the way it circles (1 or -1),
 /// <see cref="Stuck"/> the ticks its walk has been blocked, <see cref="Detour"/> those left stepping round what blocked it,
 /// and <see cref="Round"/> the attacks it has made, which picks the next of a brain that takes turns.
+/// <see cref="Gold"/> is what it drops when slain: its kind's for an enemy of an Encounter, none for an add.
 /// </summary>
 public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 {
@@ -32,6 +33,8 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 
     public int Round { get; set; }
 
+    public int Gold { get; set; }
+
     public readonly bool Active => Phase != Spawning;
 
     public readonly void AddTo(StateHasher hasher)
@@ -47,5 +50,6 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
         hasher.Add(Stuck);
         hasher.Add(Detour);
         hasher.Add(Round);
+        hasher.Add(Gold);
     }
 }
