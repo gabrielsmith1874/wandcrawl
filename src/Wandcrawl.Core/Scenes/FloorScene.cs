@@ -392,10 +392,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 _effects.Step();
             }
 
-            _chunks.Prepare(Floor.Depth + 1, PreparePerTick);
+            _chunks.Prepare(_run.Content.NextFloor(Floor.Depth), PreparePerTick);
             if (--_cleared == 0)
             {
-                Enter(Floor.Depth + 1);
+                Enter(_run.Content.NextFloor(Floor.Depth));
             }
 
             _ticks++;
@@ -575,7 +575,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
         (_dodge, _hold, _holdBefore, _arrived, _struck) = (InputActions.None, 0, 0, _ticks, null);
-        _chunks.Release(depth - 1);
+        _chunks.ReleaseAbove(depth);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(Flying);
         _run.World.Destroy(Shots);
@@ -1008,7 +1008,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         if (descent >= StairsView.DescentTicks)
         {
-            _view.DrawCleared(target, Floor.Depth);
+            _view.DrawCleared(target, Floor.Depth, _run.Content.NextFloor(Floor.Depth));
         }
         else if (Won)
         {

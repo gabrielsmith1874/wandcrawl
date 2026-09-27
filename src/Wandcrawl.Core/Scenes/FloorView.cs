@@ -423,7 +423,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         return count;
     }
 
-    public void DrawCleared(Framebuffer target, int depth)
+    public void DrawCleared(Framebuffer target, int depth, int next)
     {
         UiDraw.Dim(target, 2);
         Span<char> text = stackalloc char[24];
@@ -433,7 +433,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         var top = target.Height / 3;
         var line = UiDraw.Format(text, $"FLOOR {depth} CLEARED");
         UiDraw.Text(target, line, middle - (TinyFont.Width(line, 3) / 2), top - 14, UiDraw.Gold, 3);
-        line = UiDraw.Format(text, $"DOWN TO FLOOR {depth + 1}");
+        line = UiDraw.Format(text, $"DOWN TO FLOOR {next}");
         UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
     }
 
