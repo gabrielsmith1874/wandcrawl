@@ -14,8 +14,8 @@ namespace Wandcrawl.Core.Simulation;
 public sealed class FixedOrderScheduler : IDisposable
 {
     // Spins of a waiting worker before it sleeps: enough to catch the next Run of the same tick or
-    // frame, few enough not to burn a core between ticks.
-    private const int SpinsBeforeSleep = 2000;
+    // frame, short enough to sleep between frames even at 320 Hz.
+    private const int SpinsBeforeSleep = 200;
 
     /// <summary>Most items one Run hands out; a larger Run runs on the caller alone.</summary>
     public const int MaxItems = ushort.MaxValue;

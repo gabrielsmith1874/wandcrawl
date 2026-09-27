@@ -59,6 +59,29 @@ public class FixedOrderSchedulerTests
     }
 
     [Fact]
+    public void Workers_asleep_between_runs_all_wake_for_the_next()
+    {
+        // Each item waits for every thread to hold one, so a Run completes only if every worker woke.
+        const int Workers = 4;
+        using var scheduler = new FixedOrderScheduler(Workers);
+        using var all = new Barrier(Workers);
+        var met = 0;
+        for (var round = 0; round < 10; round++)
+        {
+            Thread.Sleep(20);
+            scheduler.Run(Workers, _ =>
+            {
+                if (all.SignalAndWait(TimeSpan.FromSeconds(1)))
+                {
+                    Interlocked.Increment(ref met);
+                }
+            });
+        }
+
+        Assert.Equal(10 * Workers, met);
+    }
+
+    [Fact]
     public void Worker_failures_surface_on_the_caller()
     {
         using var scheduler = new FixedOrderScheduler(3);
