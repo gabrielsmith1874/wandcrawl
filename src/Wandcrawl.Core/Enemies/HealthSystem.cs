@@ -44,15 +44,20 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
     private readonly List<Entity> _slain = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
+    private readonly List<(int X, int Y, int Damage)> _burns = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     /// <summary>What happened to bodies on the last tick. Output for sound and sight, never read back.</summary>
     public IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> Events => _events;
 
+    /// <summary>Where Burning hurt an enemy on the last tick, in Cells, and by how much. Output for sight, never read back.</summary>
+    public IReadOnlyList<(int X, int Y, int Damage)> Burns => _burns;
+
     public void Update(Run run)
     {
         var world = run.World;
         _events.Clear();
+        _burns.Clear();
         if (world.Get<Wizard>(wizard).Vanished)
         {
             // A vanished Wizard is not there to be pushed.
@@ -161,9 +166,10 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         // Hurt(0) would still grant Grace and flash, so a body that takes no burn damage is never hurt.
-        if (--health.Burning % burnEvery == 0 && burnDamage > 0)
+        var points = health.Points;
+        if (--health.Burning % burnEvery == 0 && burnDamage > 0 && health.Hurt(burnDamage, grace) && kind is not null)
         {
-            health.Hurt(burnDamage, grace);
+            _burns.Add((x, y, points - health.Points));
         }
 
         if (health.Burning % SpreadEvery == 0 && underfoot != MaterialId.Fire && MaterialCatalog.Get(underfoot).BurnTicks > 0)
