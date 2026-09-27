@@ -8,7 +8,7 @@ using Wandcrawl.Core.Simulation;
 namespace Wandcrawl.Core.Ui;
 
 /// <summary>
-/// The Travel Map's state, stepped by Tick Inputs: the whole Floor drawn large, where the Wizard picks a
+/// The Travel Map's state, stepped by Tick Inputs: the Rooms found drawn large, where the Wizard picks a
 /// Room found and no longer guarded and is taken there at once. It opens only where the Wizard has
 /// Haste, so never in a fight. The move keys step the highlight to the nearest Room that way and Confirm
 /// travels to it; the pointer highlights the Room under it and a click travels. A Map or Edit press
@@ -38,17 +38,35 @@ public sealed class TravelMap : IStateHashed
     /// <summary>The Sound Cue of this tick's change, if any.</summary>
     public SoundCue? Sound { get; private set; }
 
-    /// <summary>Where the Floor's Cell (0, 0) falls on screen: the map centered in the view.</summary>
-    public static (int X, int Y) Origin(FloorPlan plan) =>
-        (((Framebuffer.WorldWidth - (plan.Area.Width / Scale)) / 2) - (plan.Area.Left / Scale),
-         ((Framebuffer.WorldHeight - (plan.Area.Height / Scale)) / 2) - (plan.Area.Top / Scale));
+    /// <summary>Cells a Passage toward a Room not yet found shows past the Room it leads from.</summary>
+    public const int Stub = 64;
 
-    /// <summary>A Room's inside on screen.</summary>
-    public static Box OnScreen(FloorPlan plan, Box cells)
+    /// <summary>The Cells the maps show: every Room found, walls included, and room for the Passages leading from them.</summary>
+    public static Box Shown(Floor floor)
     {
-        var (ox, oy) = Origin(plan);
-        return new Box(ox + (cells.Left / Scale), oy + (cells.Top / Scale), ox + (cells.Right / Scale), oy + (cells.Bottom / Scale));
+        var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
+        foreach (var room in floor.Plan.Rooms)
+        {
+            if (floor.IsDiscovered(room.Index))
+            {
+                var b = room.Bounds;
+                (left, top, right, bottom) = (Math.Min(left, b.Left), Math.Min(top, b.Top), Math.Max(right, b.Right), Math.Max(bottom, b.Bottom));
+            }
+        }
+
+        return left > right ? floor.Plan.Area : new Box(left - Stub, top - Stub, right + Stub, bottom + Stub);
     }
+
+    /// <summary>Where the Floor's Cell (0, 0) falls on screen: the Rooms found centered in the view.</summary>
+    public static (int X, int Y) Origin(Floor floor)
+    {
+        var shown = Shown(floor);
+        return (((Framebuffer.WorldWidth - (shown.Width / Scale)) / 2) - (shown.Left / Scale),
+            ((Framebuffer.WorldHeight - (shown.Height / Scale)) / 2) - (shown.Top / Scale));
+    }
+
+    /// <summary>A box of Cells on screen.</summary>
+    public static Box OnScreen(Floor floor, Box cells) => OnScreen(Origin(floor), cells);
 
     /// <summary>Whether the Wizard can travel to <paramref name="room"/>: found, not guarded, and not where it stands.</summary>
     public static bool CanReach(Floor floor, int room) =>
@@ -57,9 +75,10 @@ public sealed class TravelMap : IStateHashed
     /// <summary>The Room the Wizard can travel to under screen pixel (<paramref name="x"/>, <paramref name="y"/>), or -1.</summary>
     public static int RoomUnder(Floor floor, int x, int y)
     {
+        var origin = Origin(floor);
         foreach (var room in floor.Plan.Rooms)
         {
-            if (CanReach(floor, room.Index) && OnScreen(floor.Plan, room.Inside).Contains(x, y))
+            if (CanReach(floor, room.Index) && OnScreen(origin, room.Inside).Contains(x, y))
             {
                 return room.Index;
             }
@@ -133,6 +152,9 @@ public sealed class TravelMap : IStateHashed
         hasher.Add(_pointer.X);
         hasher.Add(_pointer.Y);
     }
+
+    private static Box OnScreen((int X, int Y) origin, Box cells) =>
+        new(origin.X + (cells.Left / Scale), origin.Y + (cells.Top / Scale), origin.X + (cells.Right / Scale), origin.Y + (cells.Bottom / Scale));
 
     private static int Axis(int value) => value >= StickThreshold ? 1 : value <= -StickThreshold ? -1 : 0;
 
