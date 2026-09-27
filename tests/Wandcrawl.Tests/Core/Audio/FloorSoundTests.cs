@@ -19,11 +19,11 @@ public class FloorSoundTests
     public void A_projectile_sounds_its_spells_impact_and_a_hit_on_a_body_and_a_quenched_trail_hisses()
     {
         var spells = Content.Base.Spells;
-        List<SoundCue> Heard(ImpactKind kind, string spell)
+        List<SoundCue> Heard(ImpactKind kind, string spell, bool released = false)
         {
             var cues = new SoundCues();
             var id = spells.TryFind(spell, out var found) ? found : throw new ArgumentException(spell);
-            cues.Raise(new Impact(kind, id, 30, 40), spells[id], 10, 10);
+            cues.Raise(new Impact(kind, id, 30, 40, Released: released), spells[id], 10, 10);
             var heard = new List<SoundCue>();
             cues.TakeInto(heard);
             return heard;
@@ -33,7 +33,8 @@ public class FloorSoundTests
         Assert.Equal([SoundCue.Bounce], Heard(ImpactKind.Bounce, BaseSpells.BouncingBurst));
         Assert.Equal([SoundCue.Bounce], Heard(ImpactKind.Wall, BaseSpells.BouncingBurst));
         Assert.Equal([SoundCue.Impact, SoundCue.Hit], Heard(ImpactKind.Enemy, BaseSpells.SparkBolt));
-        Assert.Equal([SoundCue.Release, SoundCue.Hit], Heard(ImpactKind.Dummy, BaseSpells.SparkBoltWithTrigger));
+        Assert.Equal([SoundCue.Release, SoundCue.Hit], Heard(ImpactKind.Dummy, BaseSpells.SparkBolt, released: true));
+        Assert.Equal([SoundCue.Release], Heard(ImpactKind.Wall, BaseSpells.BouncingBurst, released: true));
         Assert.Equal([SoundCue.Steam], Heard(ImpactKind.Quench, BaseSpells.SparkBolt));
         Assert.Equal([SoundCue.Ignite], Heard(ImpactKind.Kindle, BaseSpells.SparkBolt));
     }
@@ -41,7 +42,7 @@ public class FloorSoundTests
     [Fact]
     public void Every_base_projectile_spell_has_an_impact_of_its_own()
     {
-        var impacts = Content.Base.Spells.All.Where(s => s.Kind is SpellKind.Projectile or SpellKind.Trigger).Select(s => s.Impact).ToList();
+        var impacts = Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Projectile).Select(s => s.Impact).ToList();
 
         Assert.Equal(impacts.Count, impacts.Distinct().Count());
     }

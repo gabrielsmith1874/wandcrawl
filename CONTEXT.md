@@ -99,7 +99,7 @@ The Spells drawn by the cast in progress. None of them can be drawn again until 
 The Spells already cast, or skipped for want of Mana, since the Deck was last filled.
 
 **Draw**:
-Taking the top Spell of the Deck for a cast. A cast starts with Spells per Cast draws, and Modifiers, Multicasts and Triggers make more.
+Taking the top Spell of the Deck for a cast. A cast starts with Spells per Cast draws, and Modifiers and Multicasts make more.
 
 **Wrap**:
 A draw finding the Deck empty in the middle of a cast, so the Discard returns to the Deck and the cast goes on. The Wand recharges after that cast.
@@ -139,7 +139,7 @@ How far a Projectile may stray from the aim: the Wand's Spread plus that of the 
 _Avoid_: Accuracy
 
 **Spell**:
-One entry in a Wand, of one of four kinds: Projectile, Modifier, Multicast or Trigger.
+One entry in a Wand, of one of three kinds: Projectile, Modifier or Multicast.
 _Avoid_: Rune, card
 
 **Projectile**:
@@ -154,7 +154,7 @@ The kind of Spell that draws several more Spells into the same group, so they le
 _Avoid_: Multishot
 
 **Trigger**:
-A Projectile that draws a Payload for itself and releases it when it hits something.
+A Modifier that draws a Payload for its group. Every Projectile of the group carries it and releases it when it hits something.
 
 **Loose Spell**:
 A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand's first empty place; a full Wand leaves it lying.
@@ -165,7 +165,7 @@ A straw figure on a post that Projectiles hit and that counts the damage they de
 _Avoid_: Target dummy, test enemy
 
 **Payload**:
-The Spells a Trigger draws for itself during the cast, released as Projectiles when the Trigger hits. The Modifiers of the cast do not reach it; its own Modifiers apply only within it.
+The Spells a Trigger draws for its group during the cast, released as Projectiles where a Projectile of that group hits. The Modifiers of the group do not reach it; its own Modifiers apply only within it.
 _Avoid_: Child spell, sub-spell
 
 **Aim**:

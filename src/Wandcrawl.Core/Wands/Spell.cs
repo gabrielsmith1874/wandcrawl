@@ -5,7 +5,7 @@ using Wandcrawl.Core.Mods;
 
 namespace Wandcrawl.Core.Wands;
 
-/// <summary>The four kinds of Spell the draw rule knows. An engine concept, so a closed enum (ADR 0008, ADR 0009).</summary>
+/// <summary>The three kinds of Spell the draw rule knows. An engine concept, so a closed enum (ADR 0008, ADR 0009).</summary>
 public enum SpellKind : byte
 {
     /// <summary>Added to its group; draws nothing.</summary>
@@ -16,9 +16,6 @@ public enum SpellKind : byte
 
     /// <summary>Makes its <see cref="SpellDef.Draws"/> draws into its group.</summary>
     Multicast,
-
-    /// <summary>A Projectile that opens its own group, its Payload, and draws one Spell into it.</summary>
-    Trigger,
 }
 
 /// <summary>A Spell in <see cref="Content.Spells"/>.</summary>
@@ -47,7 +44,7 @@ public readonly record struct ProjectileStats(int Damage, int Speed, int Lifetim
 /// <summary>
 /// One Spell: its kind and the values it adds to a cast (Mana in whole Mana, Cast Delay and Recharge
 /// Time in ticks, Spread in 1/<see cref="Raster.Turns.Whole"/> of a turn, each may be negative), what a
-/// Projectile or Trigger puts in the world, and what a Modifier does to the Projectiles of its group.
+/// Projectile puts in the world, and what a Modifier does to the Projectiles of its group.
 /// </summary>
 public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 {
@@ -65,11 +62,14 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
     /// <summary>How many draws a Multicast makes.</summary>
     public int Draws { get; init; } = 1;
 
-    /// <summary>What a Projectile or a Trigger launches.</summary>
+    /// <summary>What a Projectile launches.</summary>
     public ProjectileStats Projectile { get; init; }
 
     /// <summary>What a Modifier does to each Projectile of its group.</summary>
     public Func<ProjectileStats, ProjectileStats>? Modify { get; init; }
+
+    /// <summary>Whether a Modifier is a Trigger: after its own draw it makes one more, into the Payload every Projectile of its group carries. Only a Modifier reads it.</summary>
+    public bool Trigger { get; init; }
 
     /// <summary>The Sprite name its Projectile is drawn with, one per <see cref="Rendering.SpriteNames.ProjectileDirections"/>.</summary>
     public string Look { get; init; } = "";
