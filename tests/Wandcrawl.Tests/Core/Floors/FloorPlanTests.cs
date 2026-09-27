@@ -3,6 +3,7 @@ using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
 
 namespace Wandcrawl.Tests.Core.Floors;
 
@@ -14,7 +15,7 @@ public class FloorPlanTests
     [MemberData(nameof(Seeds))]
     public void A_floor_has_about_a_dozen_rooms_one_start_and_a_different_exit_all_reachable_through_doors(ulong seed)
     {
-        var plan = FloorPlan.Generate(seed, Content.Base);
+        var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
 
         Assert.Equal(FloorPlan.RoomCount, plan.Rooms.Count);
         Assert.NotEqual(plan.Start, plan.Exit);
@@ -38,7 +39,7 @@ public class FloorPlanTests
     [MemberData(nameof(Seeds))]
     public void Rooms_lie_apart_inside_the_floor_and_every_passage_runs_straight_between_its_two_doors(ulong seed)
     {
-        var plan = FloorPlan.Generate(seed, Content.Base);
+        var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
 
         foreach (var a in plan.Rooms)
         {
@@ -59,7 +60,7 @@ public class FloorPlanTests
     [Fact]
     public void Some_floors_have_loops_through_extra_passages()
     {
-        var plans = Enumerable.Range(1, 20).Select(s => FloorPlan.Generate((ulong)s, Content.Base)).ToList();
+        var plans = Enumerable.Range(1, 20).Select(s => FloorPlan.Generate((ulong)s, Content.Base, depth: 1)).ToList();
 
         Assert.Contains(plans, p => p.Passages.Count > p.Rooms.Count - 1);
         Assert.All(plans, p => Assert.Equal(2 * p.Passages.Count, p.Doors.Count));
@@ -68,9 +69,9 @@ public class FloorPlanTests
     [Fact]
     public void A_floor_is_a_pure_function_of_its_seed()
     {
-        var a = FloorPlan.Generate(5, Content.Base);
-        var b = FloorPlan.Generate(5, Content.Base);
-        var c = FloorPlan.Generate(6, Content.Base);
+        var a = FloorPlan.Generate(5, Content.Base, depth: 1);
+        var b = FloorPlan.Generate(5, Content.Base, depth: 1);
+        var c = FloorPlan.Generate(6, Content.Base, depth: 1);
 
         Assert.Equal(a.Rooms.Select(r => (r.Bounds, r.Kind)), b.Rooms.Select(r => (r.Bounds, r.Kind)));
         Assert.Equal(a.Doors, b.Doors);
@@ -79,19 +80,48 @@ public class FloorPlanTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void The_start_and_exit_rooms_are_of_quiet_kinds(ulong seed)
+    public void The_start_and_exit_rooms_of_a_floor_without_a_boss_are_of_quiet_kinds(ulong seed)
     {
-        var plan = FloorPlan.Generate(seed, Content.Base);
+        var plan = FloorPlan.Generate(seed, Content.Base, depth: 2);
 
         Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Start].Kind].Quiet);
         Assert.True(Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Quiet);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_exit_of_a_floor_whose_boss_names_an_arena_is_that_arena_filling_the_view_and_the_other_rooms_are_as_without_it(ulong seed)
+    {
+        var arena = Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.BroodNest));
+        var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
+        var plain = FloorPlan.Generate(seed, Content.Base, depth: 2);
+        var exit = plan.Rooms[plan.Exit];
+
+        Assert.Equal(arena, exit.Kind);
+        Assert.True(exit.Bounds.Width <= Framebuffer.WorldWidth && exit.Bounds.Height <= Framebuffer.WorldHeight);
+        Assert.True(exit.Bounds.Width >= Framebuffer.WorldWidth * 9 / 10 && exit.Bounds.Height >= Framebuffer.WorldHeight - 2);
+        Assert.Equal(plain.Exit, plan.Exit);
+        Assert.Equal(plain.Rooms.Where(r => r.Index != plain.Exit).Select(r => (r.Bounds, r.Kind)), plan.Rooms.Where(r => r.Index != plan.Exit).Select(r => (r.Bounds, r.Kind)));
+        Assert.DoesNotContain(arena, plain.Rooms.Select(r => r.Kind));
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_brood_nest_has_pillars_to_hide_behind_and_pools_of_oil_to_light(ulong seed)
+    {
+        var nest = new FloorChunks(seed, Content.Base).Structures(1).OfType<BroodNestScript>().Single();
+        var inside = nest.Shape.Inside;
+        var cells = Enumerable.Range(inside.Top, inside.Height).SelectMany(y => Enumerable.Range(inside.Left, inside.Width).Select(x => nest.CellAt(x, y, default))).ToList();
+
+        Assert.True(cells.Count(c => c.Material == MaterialId.Oil) >= 1000, "The nest has too little oil.");
+        Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 400, "The nest has too few pillars.");
     }
 
     [Fact]
     public void The_base_game_registers_at_least_four_room_kinds_and_every_one_turns_up()
     {
         var kinds = Content.Base.RoomKinds;
-        var seen = Enumerable.Range(1, 12).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base).Rooms.Select(r => r.Kind)).ToHashSet();
+        var seen = Enumerable.Range(1, 12).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth: 1).Rooms.Select(r => r.Kind)).ToHashSet();
 
         Assert.True(kinds.Count >= 4);
         Assert.Equal(kinds.Handles, seen.OrderBy(k => k.Index));
@@ -103,7 +133,7 @@ public class FloorPlanTests
         var content = new ContentBuilder().Add("no-caves", new NoCaves()).Build();
         var cave = content.RoomKinds.HandleOf(NamespacedId.Of("cave"));
 
-        Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(cave, FloorPlan.Generate((ulong)s, content).Rooms.Select(r => r.Kind)));
+        Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(cave, FloorPlan.Generate((ulong)s, content, depth: 1).Rooms.Select(r => r.Kind)));
     }
 
     [Theory]

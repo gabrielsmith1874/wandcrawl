@@ -177,6 +177,9 @@ internal sealed class FeelView(WandView wand)
         _shake.Add(KillTrauma);
     }
 
+    /// <summary>Shakes the view by <paramref name="percent"/> of the most trauma, as a Boss lands or roars.</summary>
+    public void Shake(int percent) => _shake.Add(percent / 100f);
+
     /// <summary>The Wizard hurt on this tick.</summary>
     public void Hurt()
     {
