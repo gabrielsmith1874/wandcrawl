@@ -37,6 +37,9 @@ public sealed partial class ExampleSpells : IMod
         spells.Register(new SpellDef(builder.Id("heavy"), SpellKind.Modifier) { ManaMultiplier = 150, Modify = p => p with { Damage = p.Damage + 10 } });
         spells.Register(new SpellDef(builder.Id("costly"), SpellKind.Modifier) { ManaMultiplier = 150 });
         spells.Register(new SpellDef(builder.Id("twin-trigger"), SpellKind.Modifier) { Trigger = true, CombinesInto = builder.Id("twin-trigger-plus") });
+        spells.Register(new SpellDef(builder.Id("into-another-family"), SpellKind.Modifier) { CombinesInto = builder.Id("scatter") });
+        spells.Register(new SpellDef(builder.Id("into-a-projectile"), SpellKind.Modifier) { CombinesInto = builder.Id("free-bolt") });
+        spells.Register(new SpellDef(builder.Id("into-nothing"), SpellKind.Modifier) { CombinesInto = builder.Id("no-such-spell") });
         spells.Register(new SpellDef(builder.Id("twin-trigger-plus"), SpellKind.Modifier) { Trigger = true, Family = builder.Id("twin-trigger") });
     }
 

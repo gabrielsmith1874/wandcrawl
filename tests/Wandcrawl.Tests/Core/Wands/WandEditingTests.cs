@@ -231,6 +231,19 @@ public class WandEditingTests
         Assert.Equal(["free-bolt 3", "free-bolt 3", "free-bolt 3"], wand.Cast().Projectiles.Select(Describe));
     }
 
+    [Theory]
+    [InlineData("into-another-family")]
+    [InlineData("into-a-projectile")]
+    [InlineData("into-nothing")]
+    public void A_modifier_never_combines_into_what_is_not_a_modifier_of_its_family(string name)
+    {
+        var wand = Wand(Stats, $"spark-bolt+{name}", $"free-bolt+{name}");
+        var before = Hash(wand);
+
+        Assert.False(wand.Combine(wand.SocketSlot(0, 0), wand.SocketSlot(1, 0)));
+        Assert.Equal(before, Hash(wand));
+    }
+
     [Fact]
     public void A_trigger_never_combines_so_no_payload_is_left_behind()
     {

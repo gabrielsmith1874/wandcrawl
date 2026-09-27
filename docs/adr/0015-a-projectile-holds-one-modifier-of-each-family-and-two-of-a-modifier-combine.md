@@ -17,7 +17,7 @@ The owner chose, in order: combining by putting one Modifier down on the same Mo
 - **Stronger forms are excluded from random pools**, so no Pedestal holds one: only combining makes them.
 - **Double Spell is renamed Projectile+**, a Modifier of this kind; Damage Plus is renamed Damage+. Neither changes what it does.
 - **Hit behavior is data on the Projectile's stats**, hashed with them: Chains, Pierces, Forks, Homing, a Blast radius (at most 24 Cells however grown), whether it ignites, and Area. Modifiers add to them and Projectiles may start with them, so no code asks which Spell it is. Since every Modifier of a place reaches its Payloads (ADR 0014), a Payload carries them too. Presentation follows from the hits: an arc for each Chain and an explosion for each Blast.
-- **One way through a body.** A Projectile that pierces a body, and the Forks it splits into there, pass through that body as a Payload released on it does (ADR 0014): not again until out of its reach and flying away. Forks carry no Payload and split no more.
+- **Through a body.** A Projectile never meets a body it pierced again, and neither do the Forks it splits into. Forks pass through the body they split on as a Payload released on it does (ADR 0014): not again until out of its reach and flying away. Forks carry no Payload and split no more. The bodies pierced are kept with the Projectile and hashed.
 - **Two Triggers on one Projectile are no longer possible**, as ADR 0013 and the vision allowed; with ADR 0014 a Payload still takes every other Modifier of its place.
 
 ## Considered Options

@@ -201,7 +201,7 @@ public sealed class EffectsScene : IScene, IDisposable
                 _wand.Hit(new Impact(ImpactKind.Wall, spell, to, ground, Released: released));
                 if (stats.Blast > 0)
                 {
-                    _wand.Hit(new Impact(ImpactKind.Blast, spell, to, ground, Radius: stats.Grown(stats.Blast)));
+                    _wand.Hit(new Impact(ImpactKind.Blast, spell, to, ground, Radius: Math.Min(ProjectileSystem.MostBlast, stats.Grown(stats.Blast))));
                 }
 
                 if (stats.Chains > 0)
