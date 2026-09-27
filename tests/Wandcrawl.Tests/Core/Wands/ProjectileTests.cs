@@ -1,4 +1,5 @@
 using Arch.Core;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
@@ -16,14 +17,14 @@ internal sealed class Range : IDisposable
 
     private readonly ProjectileSystem _system;
 
-    public Range(Func<int, int, Cell?>? cellAt = null)
+    public Range(Func<int, int, Cell?>? cellAt = null, IReadOnlyList<(int X, int Y)>? braziers = null)
     {
         Layer = Layers.Create((x, y) => x >= WallX ? Cell.Bare(MaterialId.Masonry, 90) : cellAt?.Invoke(x, y) ?? Cell.Bare(MaterialId.Flagstone, 50));
         Run = new Run(1, Content.Base);
         Run.Register<Position>();
         Run.Register<Projectile>();
         Run.Register<Dummy>();
-        _system = new ProjectileSystem(Layer);
+        _system = new ProjectileSystem(Layer, braziers);
         Run.Add(_system);
     }
 
@@ -256,6 +257,42 @@ public class ProjectileTests
         Assert.Equal(new Impact(ImpactKind.Kindle, Range.Spell(BaseSpells.SparkBolt), -20, 0), Assert.Single(range.Impacts));
         Assert.Contains(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X > -10);
         Assert.DoesNotContain(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X < -20);
+    }
+
+    [Fact]
+    public void A_brazier_lights_a_projectile_that_flies_through_its_flame()
+    {
+        using var range = new Range(braziers: [(-20, 1)]);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -30);
+
+        range.Step(6);
+
+        Assert.Equal(MaterialId.Fire, Assert.Single(range.Flying()).Projectile.Stats.Trail);
+        Assert.Equal(new Impact(ImpactKind.Kindle, Range.Spell(BaseSpells.SparkBolt), -20 - HealthSystem.FlameReach, 0), Assert.Single(range.Impacts));
+        Assert.Contains(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X > -10);
+    }
+
+    [Fact]
+    public void A_projectile_passing_clear_of_a_brazier_is_not_lit()
+    {
+        using var range = new Range(braziers: [(-20, HealthSystem.FlameReach + 1)]);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -30);
+
+        range.Step(6);
+
+        Assert.Equal(MaterialId.None, Assert.Single(range.Flying()).Projectile.Stats.Trail);
+        Assert.Empty(range.Impacts);
+    }
+
+    [Fact]
+    public void A_cast_is_not_lit_by_a_brazier_between_the_wizard_and_the_orb()
+    {
+        using var range = new Range(braziers: [(7, 0)]);
+        range.Cast(Range.Shot(BaseSpells.SparkBolt), reach: 15);
+
+        range.Step();
+
+        Assert.Equal(MaterialId.None, Assert.Single(range.Flying()).Projectile.Stats.Trail);
     }
 
     [Fact]
