@@ -238,7 +238,16 @@ One level of the dungeon: a set of Rooms joined by Passages, laid out from a see
 _Avoid_: Chamber
 
 **Exit Stairs**:
-The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins, or on the last Floor the Victory screen. In a Boss Room they lead nowhere until the Boss has fallen.
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Descent plays, the Floor Cleared screen shows, then the next Floor begins with the Arrival, or on the last Floor the Victory screen shows. In a Boss Room they lead nowhere until the Boss has fallen.
+
+**Stairwell**:
+How the Exit Stairs look: a well of steps going down into the dark inside a rim of stone cut with sigils, a stone post at each top corner. Its sigils pulse and its posts' crystals burn while the stairs lead down; before that a red ward bars it, and shatters when the Boss falls.
+
+**Descent**:
+The Wizard going down the Exit Stairs: it walks down the steps and out of sight under the Stairwell's front rim as the view closes on the well, before the Floor Cleared screen.
+
+**Arrival**:
+The Wizard coming onto a Floor: the view opens on it dropping into the start Room, landing in a burst of frost.
 
 **Ember Depths**:
 Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brimstone and cooled flows under a red light, and Enemy Kinds of its own.
@@ -362,6 +371,13 @@ _Avoid_: Freeze frame, hit pause
 **Pause Menu**:
 The menu Esc opens during play. The game is frozen completely while it is open, and no tick runs.
 _Avoid_: Options menu, escape menu
+
+**Spell Choice**:
+The screen a run opens on, where the player picks the one Starting Spell the Wizard's Wand begins with. It holds the world in a Standstill until a Spell is chosen.
+_Avoid_: Loadout, class select
+
+**Starting Spell**:
+One of the Spells offered on the Spell Choice: Fireball, Spark Bolt or Lightning.
 
 **Wand Editing Screen**:
 The screen that shows the Wizard's Wand whole, its Wand Stats and every place in Wand order, where its Spells are reordered or dropped. It opens only in a Room without enemies, and holds the world in a Standstill while open.

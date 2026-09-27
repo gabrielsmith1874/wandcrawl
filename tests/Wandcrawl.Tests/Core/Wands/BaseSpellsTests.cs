@@ -107,7 +107,7 @@ public class BaseSpellsTests
     }
 
     [Fact]
-    public void The_starting_wand_holds_two_spark_bolts_in_five_places()
+    public void The_starting_wand_holds_one_spark_bolt_in_five_places()
     {
         var wand = BaseSpells.StartingWand(Content.Base, new Rng(1));
         var casts = new List<string>();
@@ -120,7 +120,7 @@ public class BaseSpellsTests
         }
 
         Assert.Equal(5, wand.Places.Count);
-        Assert.Equal(3, wand.Places.Count(p => p is null));
+        Assert.Equal(4, wand.Places.Count(p => p is null));
         Assert.Equal(["spark-bolt 3", "spark-bolt 3", "spark-bolt 3"], casts);
     }
 

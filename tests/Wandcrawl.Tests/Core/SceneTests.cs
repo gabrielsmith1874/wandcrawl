@@ -23,7 +23,8 @@ public class SceneTests
     [MemberData(nameof(SceneNames))]
     public void Same_seed_gives_same_state_hash_every_tick(string scene)
     {
-        DeterminismAssert.Stable(scene, seed: 1, ticks: 600);
+        // A confirm first, so the floor scene leaves the Spell Choice and plays.
+        DeterminismAssert.Stable(scene, seed: 1, [TickInput.Idle with { Actions = InputActions.Confirm }, .. new TickInput[599]]);
     }
 
     [Theory]
