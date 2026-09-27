@@ -16,7 +16,7 @@ namespace Wandcrawl.Core.Enemies;
 /// exit and the Shop and guards those Rooms; the exit Room of a Floor that has a Boss (an Enemy Kind whose
 /// <see cref="EnemyKind.BossOf"/> is its depth) is guarded by the Boss alone, and is the Boss Room. Once
 /// the Wizard is inside a guarded Room and its Doors have locked, its enemies spawn at open Cells of the
-/// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near the middle as it
+/// Room reachable from its middle, away from the Wizard and the Doors (a Boss as near its spot, the middle unless it names another, as it
 /// can), each behind a spawn Telegraph, and each worth its kind's Gold.
 /// Adds a Boss summons, worth no Gold, (read from <paramref name="enemies"/>) spawn the same way round it, while the Room
 /// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
@@ -270,7 +270,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
             // Past its spawn Telegraph and spent, so the Health System slays it on the next tick for good.
             world.Get<Health>(entity).Points = 0;
             ref var enemy = ref world.Get<Enemy>(entity);
-            (enemy.Phase, enemy.Stage) = (Math.Max(enemy.Phase, EnemyBrain.Start), Enemy.Spent);
+            (enemy.Phase, enemy.Stage, enemy.Risen) = (Math.Max(enemy.Phase, EnemyBrain.Start), Enemy.Spent, true);
         }
 
         _withering.Clear();
@@ -387,7 +387,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     {
         var kinds = content.Enemies;
         var count = calamity?.Crowd == true ? MostEnemies : Math.Min(MostEnemies, 3 + (inside.Width * inside.Height / 50_000) + depth - 1);
-        var from = depth + (calamity?.Deeper ?? 0);
+        var from = content.FloorBelow(depth, calamity?.Deeper ?? 0);
         var roster = new List<EnemyKindId>();
         for (var n = 0; n < count; n++)
         {
@@ -421,8 +421,10 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
         var pool = far.Count > 0 ? far : open;
         if (_bossRoom[room] && pool.Count > 0)
         {
-            // A Boss rises as near the middle of its Room as the Wizard leaves room for, to fight across all of it.
+            // A Boss rises as near its spot, the middle of its Room unless it names another, as the Wizard leaves room for, to fight across all of it.
             var (cx, cy) = _floor.Plan.ShapeOf(room).Center;
+            var rises = _rosters[room].Select(k => content.Enemies[k].RisesAt).FirstOrDefault();
+            (cx, cy) = (cx + rises.X, cy + rises.Y);
             pool = [pool.MinBy(p => ((long)(p.X - cx) * (p.X - cx)) + ((long)(p.Y - cy) * (p.Y - cy)))];
         }
 
@@ -454,7 +456,7 @@ public sealed class EncounterSystem(Entity wizard, MaterialLayer layer, Rng rng,
     private void Place(World world, Content content, int room, IReadOnlyList<EnemyKindId> kinds, List<(int X, int Y)> pool, bool rostered)
     {
         var calamity = Of(content, room);
-        var (depth, percent) = (_floor.Depth + (calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
+        var (depth, percent) = (content.FloorBelow(_floor.Depth, calamity?.Deeper ?? 0), calamity?.HealthPercent ?? 100);
         var taken = new List<(int X, int Y)>();
         foreach (var id in kinds)
         {

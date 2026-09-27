@@ -53,9 +53,9 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         var depth = cli.OptionalInt("depth", fallback: 1, min: 1);
-        if (depth > Content.Base.LastFloor)
+        if (!Content.Base.Floors.Contains(depth))
         {
-            throw new UsageException($"'--depth' is at most {Content.Base.LastFloor}, the last Floor of a run.");
+            throw new UsageException($"'--depth' is one of {string.Join(", ", Content.Base.Floors)}, the Floors of a run.");
         }
 
         return new FloorCommand(

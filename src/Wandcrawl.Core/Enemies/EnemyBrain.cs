@@ -32,8 +32,9 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
 /// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
 /// if any, and greater acts: a ring or a Wall of Shots, adds summoned, Lobs thrown, a move elsewhere in its
 /// Room. <see cref="Windup"/> marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a
-/// charging body slams into a wall, <see cref="Surface"/> the tick a buried body bursts up out of the sand and
-/// <see cref="Vanish"/> the tick a body vanishes in a puff of dust.
+/// charging body slams into a wall, <see cref="Surface"/> the tick a buried body bursts up out of the sand,
+/// <see cref="Vanish"/> the tick a body vanishes in a puff of dust and <see cref="Burst"/> the tick it bursts
+/// in its own attack and dies.
 /// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
@@ -56,24 +57,33 @@ public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
     public bool Surface { get; init; }
 
     public bool Vanish { get; init; }
+
+    public bool Burst { get; init; }
 }
 
 /// <summary>
 /// <paramref name="Count"/> Shots fired all round at once, evenly spaced from angle <paramref name="Offset"/>
 /// (in <see cref="Turns.Whole"/> units, 0 straight up, clockwise), leaving out those within half of
-/// <paramref name="GapWidth"/> of angle <paramref name="Gap"/>, so a lane stays open to slip through.
+/// <paramref name="GapWidth"/> of angle <paramref name="Gap"/>, so a lane stays open to slip through; with
+/// <paramref name="Gaps"/> above 1, that many lanes evenly round, the first at <paramref name="Gap"/>.
 /// </summary>
-public readonly record struct RingOfShots(int Count, int Offset, int Gap, int GapWidth, int Speed, int Damage)
+public readonly record struct RingOfShots(int Count, int Offset, int Gap, int GapWidth, int Speed, int Damage, int Gaps = 1)
 {
-    /// <summary>The angle of each Shot of the ring, the gap left out.</summary>
+    /// <summary>The angle of each Shot of the ring, the gaps left out.</summary>
     public IEnumerable<int> Angles()
     {
         const int Whole = Turns.Whole;
         for (var i = 0; i < Count; i++)
         {
             var angle = (((Offset + (i * Whole / Count)) % Whole) + Whole) % Whole;
-            var off = Math.Abs(angle - (((Gap % Whole) + Whole) % Whole));
-            if (Math.Min(off, Whole - off) * 2 >= GapWidth)
+            var open = true;
+            for (var g = 0; g < Gaps && open; g++)
+            {
+                var off = Math.Abs(angle - ((((Gap + (g * Whole / Gaps)) % Whole) + Whole) % Whole));
+                open = Math.Min(off, Whole - off) * 2 >= GapWidth;
+            }
+
+            if (open)
             {
                 yield return angle;
             }
@@ -180,6 +190,9 @@ public abstract class EnemyBrain
 
     /// <summary>Whether a buried body may swim through a Cell of <paramref name="material"/>: sand or ash.</summary>
     public static bool Burrowable(MaterialId material) => material is MaterialId.Sand or MaterialId.Ash;
+
+    /// <summary>Whether <paramref name="self"/> is rooted where it stands: it neither walks nor is pushed by the enemies crowding it.</summary>
+    public virtual bool Rooted(in Enemy self) => false;
 
     /// <summary>A step of <paramref name="speed"/> along (dx, dy); blocked a while, a step aside, round the wall in the way.</summary>
     protected static EnemyAct Walk(ref Enemy self, in EnemySense sense, long dx, long dy, int speed)
@@ -629,4 +642,147 @@ public sealed class OrbitBrain : EnemyBrain
                 return Walk(ref self, sense, (-dy * self.Side * 256) + (dx * lean), (dx * self.Side * 256) + (dy * lean), sense.Kind.Speed);
         }
     }
+}
+
+/// <summary>
+/// Waddles straight at the Wizard, and once within <see cref="Reach"/> Cells swells for <see cref="Windup"/>
+/// ticks (its Telegraph), standing still, then bursts: its spores splash where it stands and it dies. The
+/// burst hurts a Wizard still within reach of its splash, so one that steps away in time is spared.
+/// </summary>
+public sealed class BurstBrain : EnemyBrain
+{
+    public const byte Waddle = Start;
+    public const byte Swell = 2;
+
+    public int Reach { get; init; } = Lob.Reach;
+
+    public int Windup { get; init; } = 30;
+
+    public override int Telegraph(in Enemy self) => self.Phase == Swell ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Phase == Swell)
+        {
+            return --self.Timer > 0 ? EnemyAct.Still : EnemyAct.Still with { Burst = true };
+        }
+
+        if (sense.Distance <= Reach * Position.SubCells)
+        {
+            (self.Phase, self.Timer) = (Swell, Windup);
+            return EnemyAct.Still with { Windup = true };
+        }
+
+        return Walk(ref self, sense, sense.ToWizardX, sense.ToWizardY, sense.Kind.Speed);
+    }
+}
+
+/// <summary>
+/// Creeps to <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard for up to <see cref="CreepTicks"/>, then
+/// roots where it stands for <see cref="RootTicks"/>. Rooted, whenever it may, it rattles for <see cref="Windup"/>
+/// ticks (its Telegraph: the spokes of its fan drawn toward the Wizard, following it until the last
+/// <see cref="Lock"/>) and fires <see cref="Fans"/> fans of <see cref="FanShots"/> thorns (of a ring of
+/// <see cref="Spokes"/>), <see cref="FanEvery"/> ticks apart. <see cref="Enemy.AimX"/> holds the angle of its
+/// fan, <see cref="Enemy.Round"/> the ticks it has left rooted.
+/// </summary>
+public sealed class RootBrain : EnemyBrain
+{
+    public const byte Creep = Start;
+    public const byte Root = 2;
+    public const byte Rattle = 3;
+    public const byte Thorns = 4;
+
+    public int Near { get; init; } = 70;
+
+    public int Far { get; init; } = 130;
+
+    public int CreepTicks { get; init; } = 180;
+
+    public (int Least, int Most) RootTicks { get; init; } = (300, 420);
+
+    /// <summary>How near the Wizard must be, in Cells, for it to rattle.</summary>
+    public int Reach { get; init; } = 180;
+
+    public int Windup { get; init; } = 36;
+
+    public int Lock { get; init; } = 10;
+
+    public (int Least, int Most) Between { get; init; } = (90, 140);
+
+    public int Fans { get; init; } = 3;
+
+    public int FanEvery { get; init; } = 10;
+
+    public int FanShots { get; init; } = 3;
+
+    public int Spokes { get; init; } = 32;
+
+    public int ShotSpeed { get; init; } = Position.SubCells * 13 / 10;
+
+    public override int Telegraph(in Enemy self) => self.Phase switch
+    {
+        Rattle => (Windup - self.Timer) * 256 / Windup,
+        Thorns => 256,
+        _ => -1,
+    };
+
+    public override RingOfShots? RingAhead(in Enemy self) => self.Phase is Rattle or Thorns ? Fan(self) : null;
+
+    public override bool Rooted(in Enemy self) => self.Phase is Root or Rattle or Thorns;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        switch (self.Phase)
+        {
+            case Root:
+                if (--self.Round <= 0)
+                {
+                    (self.Phase, self.Timer) = (Creep, CreepTicks);
+                    return EnemyAct.Still;
+                }
+
+                if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+                {
+                    (self.Phase, self.Timer, self.AimX) = (Rattle, Windup, IntMath.Angle(sense.ToWizardX, sense.ToWizardY));
+                    return EnemyAct.Still with { Windup = true };
+                }
+
+                return EnemyAct.Still;
+            case Rattle:
+                self.Round--;
+                if (self.Timer > Lock)
+                {
+                    self.AimX = IntMath.Angle(sense.ToWizardX, sense.ToWizardY);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Timer) = (Thorns, Fans * FanEvery);
+                }
+
+                return EnemyAct.Still;
+            case Thorns:
+                self.Round--;
+                RingOfShots? fan = self.Timer % FanEvery == 0 ? Fan(self) : null;
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Cooldown) = (Root, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+                }
+
+                return EnemyAct.Still with { Ring = fan };
+            default:
+                var distance = sense.Distance;
+                if (--self.Timer <= 0 || (distance >= Near * Position.SubCells && distance <= Far * Position.SubCells))
+                {
+                    (self.Phase, self.Round, self.Cooldown) = (Root, sense.Rng.NextInt(RootTicks.Least, RootTicks.Most + 1), sense.Rng.NextInt(Between.Least / 2, Between.Most / 2 + 1));
+                    return EnemyAct.Still;
+                }
+
+                return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+        }
+    }
+
+    // Its FanShots spokes of a ring of Spokes round its aim; a gap takes the rest.
+    private RingOfShots Fan(in Enemy self) =>
+        new(Spokes, self.AimX - (FanShots / 2 * Turns.Whole / Spokes), self.AimX + (Turns.Whole / 2), Turns.Whole - (FanShots * Turns.Whole / Spokes), ShotSpeed, 1);
 }

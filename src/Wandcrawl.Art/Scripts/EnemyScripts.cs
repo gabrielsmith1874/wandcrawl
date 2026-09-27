@@ -18,14 +18,19 @@ namespace Wandcrawl.Art.Scripts;
 /// also rearing and fallen; the Rime Hollows' own: the shardling, a skittering shard of living ice on blade
 /// legs; the frost wisp, a drifting flame of pale frost round a burning-cold core; the rime hurler, a hunched
 /// hulk of frost-rimed stone hefting a boulder of ice; and the Rime Lich, a Boss, a gaunt skeletal lich in
-/// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen.
+/// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen; the Blight
+/// Gardens' own: the puffball, a waddling spore cap speckled pale on stubby feet; the thornvine, a knot of
+/// thorny vines on a clump of roots under a bulb ringed in thorns; the husk, a fungus-hollowed corpse, moss
+/// and toadstools on its shoulders, eyes glowing bile-green; and the Hollow Bloom, a Boss, a huge rotting
+/// flower rooted in a tangle of roots, its spotted petals half open round a hollow heart of violet light and
+/// teeth of bone, drawn also flung open and fallen.
 /// </summary>
 internal static class EnemyScripts
 {
     public static IEnumerable<Sprite> Draw(ulong seed)
     {
         var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20), ("shardling", (f, _) => Shardling(f), 6, 11), ("frost-wisp", (f, _) => FrostWisp(f), 7, 18), ("rime-hurler", (f, _) => RimeHurler(f), 10, 19)];
+        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20), ("shardling", (f, _) => Shardling(f), 6, 11), ("frost-wisp", (f, _) => FrostWisp(f), 7, 18), ("rime-hurler", (f, _) => RimeHurler(f), 10, 19), ("puffball", (f, _) => Puffball(f), 6, 11), ("thornvine", (f, _) => Thornvine(f), 8, 19), ("husk", (f, _) => Husk(f), 7, 20)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
@@ -83,6 +88,20 @@ internal static class EnemyScripts
         yield return new Sprite(SpriteNames.EnemyHit(Lich), hover!.Flash(Palette.Outline), LichX, LichY);
         yield return new Sprite(SpriteNames.EnemyWindup(Lich), Finished(RimeLich(Pose.Rear)), LichX, LichY);
         yield return new Sprite(SpriteNames.EnemyDead(Lich), Finished(RimeLich(Pose.Fallen)), LichX, LichY);
+
+        const string Bloom = "hollow-bloom";
+        const int BloomX = 24, BloomY = 42;
+        Canvas? breathe = null;
+        for (var f = 0; f < SpriteNames.EnemyFrames; f++)
+        {
+            var canvas = Finished(HollowBloom(f == 1 ? Pose.Swell : Pose.Rest));
+            breathe ??= canvas;
+            yield return new Sprite(SpriteNames.Enemy(Bloom, f), canvas, BloomX, BloomY);
+        }
+
+        yield return new Sprite(SpriteNames.EnemyHit(Bloom), breathe!.Flash(Palette.Outline), BloomX, BloomY);
+        yield return new Sprite(SpriteNames.EnemyWindup(Bloom), Finished(HollowBloom(Pose.Rear)), BloomX, BloomY);
+        yield return new Sprite(SpriteNames.EnemyDead(Bloom), Finished(HollowBloom(Pose.Fallen)), BloomX, BloomY);
     }
 
     private enum Pose
@@ -641,6 +660,168 @@ internal static class EnemyScripts
         c.Line(13, 8 + bob, 12, 4 - bob, Palette.Stone[3]);
         c.Ball(9.5, 3 - bob, 4, 2.6, Palette.Frost, ambient: 0.35, bias: 0.1);
         c.Set(8, 2 - bob, Palette.Frost[5]);
+        return c;
+    }
+
+    private static Canvas Puffball(int frame)
+    {
+        var c = new Canvas(13, 12);
+        var step = frame == 0 ? 1 : 0;
+
+        // Stubby feet waddling in turn under a swollen cap.
+        c.Rect(3, 9 + step, 2, 2 - step, Palette.Moss[1]);
+        c.Rect(8, 10 - step, 2, 1 + step, Palette.Moss[2]);
+        c.Ball(6.5, 8.6, 3.6, 1.6, Palette.Moss, ambient: 0.25, bias: 0.1);
+        c.Ball(6.2, 5.4 - (step * 0.4), 5.4, 4.6, Palette.Bile, ambient: 0.14, bias: -0.06);
+
+        // Pale spots over the cap, and a small dark mouth toward the way it faces.
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(4, 3), (5, 3), (8, 2), (2, 6), (7, 6), (10, 5)])
+        {
+            c.Set(x, y - step, Palette.Bone[4]);
+        }
+
+        c.Set(9, 8, Palette.Outline);
+        c.Set(10, 8, Palette.Outline);
+        return c;
+    }
+
+    private static Canvas Thornvine(int frame)
+    {
+        var c = new Canvas(17, 20);
+        var sway = frame == 1 ? 1 : 0;
+
+        // A clump of roots gripping the ground.
+        foreach (var (x0, x1) in (ReadOnlySpan<(int, int)>)[(8, 2), (8, 5), (9, 12), (9, 15), (8, 8)])
+        {
+            c.Line(x0, 15, x1, 19, Palette.Wood[x1 < 8 ? 2 : 3]);
+        }
+
+        // Vines knotting up from them into a stalk, two leaves spread off it.
+        c.Line(7, 16, 8 + sway, 9, Palette.Moss[2]);
+        c.Line(9, 16, 9 + sway, 9, Palette.Moss[3]);
+        c.Line(6, 14, 10, 11, Palette.Moss[1]);
+        c.Polygon([(7.5, 11), (2, 8.5), (1, 12), (5, 12.5)], Palette.Moss, (x, y) => 0.8 - (x * 0.03) - (y * 0.03));
+        c.Polygon([(10, 11), (15, 8.5 + sway), (16, 12), (12, 12.5)], Palette.Moss, (x, y) => 0.55 - (x * 0.02) - (y * 0.03));
+
+        // The bulb of a head, ringed in thorns.
+        c.Ball(8.5 + sway, 5.5, 4.2, 4, Palette.Bile, ambient: 0.14, bias: -0.04);
+        c.Line(8 + sway, 3, 8 + sway, 7, Palette.Moss[2]);
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(8, 0), (3, 3), (14, 3), (2, 7), (15, 7), (5, 1), (12, 1)])
+        {
+            c.Set(x + sway, y, Palette.Wood[4]);
+        }
+
+        c.Set(10 + sway, 4, Palette.Bile[5]);
+        return c;
+    }
+
+    private static Canvas Husk(int frame)
+    {
+        var c = new Canvas(15, 21);
+        var step = frame == 0 ? 1 : -1;
+
+        // Bone-thin legs shambling in turn under a rag of a loincloth.
+        Limb(c, (6, 13), (5 + step, 16), (5 + step, 20), Palette.Bone[1]);
+        Limb(c, (8, 13), (9 - step, 16), (9 - step, 20), Palette.Bone[2]);
+        c.Rect(5, 12, 5, 3, Palette.Wood[2]);
+
+        // A hunched torso of grey skin over ribs, moss grown over the shoulders.
+        c.Ball(7, 9, 3.6, 3.8, Palette.Grave, ambient: 0.2, bias: 0.04);
+        c.Line(6, 9, 9, 9, Palette.Grave[1]);
+        c.Line(6, 11, 9, 11, Palette.Grave[1]);
+        c.Ball(7, 6.6, 5, 2.2, Palette.Moss, ambient: 0.22, bias: 0.12);
+
+        // Arms hanging past the knees, the far one darker.
+        c.Line(3, 7, 2, 15 + (frame == 0 ? 0 : 1), Palette.Bone[1]);
+        c.Line(11, 7, 12, 15 + (frame == 0 ? 1 : 0), Palette.Bone[2]);
+
+        // A skull of a head thrust forward, its sockets glowing bile-green, toadstools sprouting from it.
+        c.Ball(8.4, 3.6, 2.8, 2.8, Palette.Grave, ambient: 0.25, bias: 0.12);
+        c.Set(9, 3, Palette.Bile[5]);
+        c.Set(11, 3, Palette.Bile[5]);
+        c.Set(10, 5, Palette.Outline);
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(6, 0), (2, 4), (12, 5)])
+        {
+            c.Set(x, y, Palette.Wood[4]);
+            c.Set(x + 1, y, Palette.Wood[3]);
+            c.Set(x, y + 1, Palette.Bone[2]);
+        }
+
+        return c;
+    }
+
+    /// <summary>
+    /// The Hollow Bloom, 48x44, facing right: a tangle of roots spread over the ground, a thick stalk, and a
+    /// huge rotting flower of five spotted petals half open round a hollow heart of violet light ringed with
+    /// teeth of bone, vines drooping from under its petals. Swelling, the heart glows brighter; rearing, the
+    /// petals fling wide and the heart blazes; fallen, the petals droop shut over a dark heart.
+    /// </summary>
+    private static Canvas HollowBloom(Pose pose)
+    {
+        var c = new Canvas(48, 44);
+        var (open, glow) = pose switch
+        {
+            Pose.Swell => (1.0, 0.15),
+            Pose.Rear => (3.0, 0.35),
+            Pose.Fallen => (-3.0, -1.0),
+            _ => (0.0, 0.0),
+        };
+
+        // Roots spread over the ground.
+        foreach (var (x0, x1, y1) in (ReadOnlySpan<(int, int, int)>)[(22, 3, 42), (22, 10, 43), (24, 18, 43), (25, 31, 43), (26, 38, 43), (26, 45, 41), (21, 1, 38), (27, 47, 37)])
+        {
+            c.Line(x0, 33, x1, y1, Palette.Wood[x1 < 24 ? 2 : 3]);
+            c.Line(x0 + 1, 33, x1 + 1, y1, Palette.Wood[1]);
+        }
+
+        // A thick stalk, and vines drooping off it.
+        c.Cone(24, 26, 36, 4, 6, Palette.Moss, ambient: 0.15, bias: -0.05);
+        foreach (var (x, top, length) in (ReadOnlySpan<(int, int, int)>)[(7, 18, 12), (10, 22, 9), (40, 18, 13), (37, 23, 8)])
+        {
+            c.Line(x, top, x - 1, top + length, Palette.Moss[x < 24 ? 3 : 2]);
+            c.Set(x - 1, top + length + 1, Palette.Bile[3]);
+        }
+
+        if (pose == Pose.Fallen)
+        {
+            // Petals drooped shut in a wilted heap over the stalk.
+            c.Ball(24, 28, 17, 8, Palette.Bile, ambient: 0.05, bias: -0.3);
+            c.Ball(18, 30, 8, 5, Palette.Moss, ambient: 0.1, bias: -0.1);
+            c.Ball(31, 31, 8, 4.4, Palette.Moss, ambient: 0.05, bias: -0.2);
+            foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(14, 25), (22, 23), (30, 26), (35, 28), (19, 31)])
+            {
+                c.Set(x, y, Palette.Wood[1]);
+            }
+
+            c.Set(24, 29, Palette.Grave[1]);
+            return c;
+        }
+
+        // The back petals, then the hollow heart, then the front petals over it, spotted with rot.
+        c.Polygon([(24, 2 - open), (18, 9), (24, 16), (30, 9)], Palette.Bile, (x, y) => 0.9 - (x * 0.008) - (y * 0.02));
+        c.Polygon([(9 - open, 6), (6 - open, 16), (15, 22), (19, 12)], Palette.Bile, (x, y) => 1.0 - (x * 0.01) - (y * 0.02));
+        c.Polygon([(39 + open, 6), (42 + open, 16), (33, 22), (29, 12)], Palette.Bile, (x, y) => 0.7 - (x * 0.006) - (y * 0.015));
+        c.Ball(24, 16, 6 + open, 5.4 + (open / 2), Palette.Arcane, ambient: 0, bias: -0.6 + glow);
+        c.Ball(24, 16.5, 2.2, 1.8, Palette.Arcane, ambient: 0.3 + glow, bias: 0.1 + glow);
+        foreach (var (x, y, length) in (ReadOnlySpan<(int, int, int)>)[(20, 11, 2), (22, 11, 3), (24, 11, 2), (26, 11, 3), (28, 11, 2), (21, 21, -2), (24, 21, -3), (27, 21, -2)])
+        {
+            c.Line(x, y, x, y + length, Palette.Bone[length > 0 ? 3 : 2]);
+        }
+
+        c.Polygon([(8 - open, 18), (12, 30), (22, 30), (21, 20)], Palette.Bile, (x, y) => 0.95 - (x * 0.012) - (y * 0.012));
+        c.Polygon([(40 + open, 18), (36, 30), (26, 30), (27, 20)], Palette.Bile, (x, y) => 0.75 - (x * 0.008) - (y * 0.012));
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(12, 22), (15, 26), (18, 23), (32, 23), (35, 26), (30, 27), (10, 10), (13, 14), (37, 11), (34, 15), (24, 5)])
+        {
+            c.Set(x, y, Palette.Wood[1]);
+            c.Set(x + 1, y, Palette.Wood[2]);
+        }
+
+        // Spores drifting up off it.
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(6, 3), (42, 2), (3, 12), (45, 10)])
+        {
+            c.Set(x, y - (int)open, Palette.Bile[4]);
+        }
+
         return c;
     }
 

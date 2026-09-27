@@ -266,11 +266,14 @@ Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen a
 **Sunken Tombs**:
 Floor 4: Rooms of masonry over sand, of many sizes, with glass, oil, ash, pyres, spark coils and incense under a gold light, and Enemy Kinds of its own.
 
+**Blight Gardens**:
+Floor 6: Rooms of rough stone over flagstone overgrown with moss and grass, with spore gas (the marsh gas that burns), oil pits, shallow pools and chasms under a sick green light, and Enemy Kinds of its own that heal, burst and rise again.
+
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum or the Pharaoh's Vault.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault or the Blight Garden.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
@@ -283,6 +286,9 @@ The Rime Lich's Arena: a hall as large as the view, with square pillars to shelt
 
 **Pharaoh's Vault**:
 The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls of Shots, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
+
+**Blight Garden**:
+The Hollow Bloom's Arena: a garden as large as the view, moss and grass over its flagstones, square pillars to shelter behind from its petals and its lash, and a shallow pool toward each corner.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -355,12 +361,25 @@ The Boss of Floor 4: a wrapped king under a gold death mask that takes turns at 
 **Unbound**:
 Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and more at once.
 
+**Hollow Bloom**:
+The Boss of Floor 6: a huge rotting flower rooted where it rises, that takes turns at firing rings of Shots with lanes through them, lobbing spore gas, lashing streams of Shots along its roots and planting its Adds, and heals by every Tethered Add alive.
+
+**Regrowth**:
+The healing of an enemy of a kind that has it while it stands on moss or grass and is not Burning, such as the thornvine's.
+
+**Rise Again**:
+What an enemy of a kind that has it does when slain while not Burning: it falls, lies behind the spawn Telegraph, and rises once more with half its Health. Slain again, or slain Burning, it stays down.
+_Avoid_: Revive, resurrect
+
+**Tether**:
+The tie between a Boss and an Add of a kind that has it, drawn as a line of beads between them, by which the Boss heals while the Add lives.
+
 **Stagger**:
 The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
 _Avoid_: Daze
 
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge; the Hollow Bloom sprouts up through the floor in a cloud of spores) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
@@ -406,7 +425,7 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall of Shots about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, the puffball's swelling, the thornvine's rattle with the spokes of its fan of thorns, the husk's crouch and the line it will lunge along, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall of Shots about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.

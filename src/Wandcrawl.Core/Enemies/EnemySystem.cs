@@ -22,10 +22,11 @@ public enum EnemyEvent : byte
 
 /// <summary>
 /// Runs every enemy in Entity order: counts down its spawn Telegraph, lets its brain think, walks it
-/// (slowed by its Footing, kept apart from the others, and a buried one only through sand), fires its
-/// Shots, rings and Walls of Shots and throws its Lobs; an enemy touching the Wizard hurts it and knocks it
-/// away, unless it is out of reach. Adds it summons, and the moves it makes elsewhere in its Room, are asked
-/// of the <see cref="EncounterSystem"/> through <see cref="Summons"/> and <see cref="Relocations"/>. Draws from its own Rng stream.
+/// (slowed by its Footing, kept apart from the others, and a buried one only through sand) unless it is rooted,
+/// fires its Shots, rings and Walls of Shots and throws its Lobs; one that bursts splashes its spores where it
+/// stands, hurting the Wizard within reach, and dies. An enemy touching the Wizard hurts it and knocks it away,
+/// unless it is out of reach. Adds it summons, and the moves it makes elsewhere in its Room, are asked of the
+/// <see cref="EncounterSystem"/> through <see cref="Summons"/> and <see cref="Relocations"/>. Draws from its own Rng stream.
 /// </summary>
 public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : ISystem
 {
@@ -111,8 +112,24 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
 
                 var underfoot = layer.TryGetCell(at.CellX, at.CellY, out var cell) ? cell.Material : MaterialId.None;
                 var act = kind.Brain.Think(ref enemy, new EnemySense(at, target, kind, rng) { Underfoot = underfoot, Health = healths[i] });
-                Move(ref enemy, ref at, act, kind.Radius, index, kind.Brain.Buried(enemy));
+                if (kind.Brain.Rooted(enemy))
+                {
+                    enemy.Stuck = 0;
+                }
+                else
+                {
+                    Move(ref enemy, ref at, act, kind.Radius, index, kind.Brain.Buried(enemy));
+                }
+
                 Act(enemy, at, act, target);
+                if (act.Burst)
+                {
+                    // The burst only hurts; its spores are laid as it is slain, as any slain puffball's are.
+                    _lobbed.Add((at, new Lob(at.X, at.Y, 1, MaterialId.Gas, 0, 1)));
+                    healths[i].Points = 0;
+                    continue;
+                }
+
                 if (act.Relocate is { } move)
                 {
                     _relocations.Add((chunk.Entities[i], enemy.Room, move));

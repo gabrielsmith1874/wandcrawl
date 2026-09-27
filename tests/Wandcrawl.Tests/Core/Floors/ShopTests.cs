@@ -37,7 +37,7 @@ public sealed class ShopTests : IDisposable
     public void Every_floor_has_one_shop_neither_start_nor_exit_and_no_other_room_of_its_kind(ulong seed)
     {
         var shop = Content.Base.RoomKinds.HandleOf(NamespacedId.Of(RoomKind.Shop));
-        for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+        foreach (var depth in Content.Base.Floors)
         {
             var plan = FloorPlan.Generate(seed, Content.Base, depth);
 

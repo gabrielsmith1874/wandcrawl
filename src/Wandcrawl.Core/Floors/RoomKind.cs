@@ -34,6 +34,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The Hollow Pharaoh's arena, never rolled, as the Brood Nest.</summary>
     public const string PharaohsVault = "pharaohs-vault";
 
+    /// <summary>The Hollow Bloom's arena, never rolled, as the Brood Nest.</summary>
+    public const string BlightGarden = "blight-garden";
+
     /// <summary>The ambient light of the dungeon between Rooms, and of a Room kind that names no mood of its own: a deep cool dark, so every flame reads as a pool of light.</summary>
     public static AmbientLight Dungeon { get; } = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
 
@@ -54,7 +57,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
     public (int Width, int Height)? Inside { get; init; }
 
-    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault and the Shop.</summary>
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault, the Blight Garden and the Shop.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
@@ -78,6 +81,10 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         // The Pharaoh's Vault a deep lamplit gold.
         kinds.Register(new RoomKind(NamespacedId.Of(PharaohsVault), s => new PharaohsVaultScript(s)) { Floor = 4, Name = "PHARAOH'S VAULT", Mood = AmbientLight.Even(new(120, 96, 70), new(214, 198, 168)) });
         kinds.Exclude(NamespacedId.Of(PharaohsVault));
+
+        // The Blight Garden a sick green.
+        kinds.Register(new RoomKind(NamespacedId.Of(BlightGarden), s => new BlightGardenScript(s)) { Floor = 6, Mood = AmbientLight.Even(new(70, 92, 64), new(196, 214, 170)), Drips = 25 });
+        kinds.Exclude(NamespacedId.Of(BlightGarden));
 
         // The Shop a warm lamplit gold, quiet, so it holds no hazard.
         kinds.Register(new RoomKind(NamespacedId.Of(Shop), s => new ShopScript(s)) { Quiet = true, Inside = ShopScript.Size, Mood = AmbientLight.Even(new(128, 108, 84), new(226, 208, 178)) });

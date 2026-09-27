@@ -22,7 +22,7 @@ public class CalamityTests
         var (rooms, struck) = (0, 0);
         for (var seed = 1UL; seed <= 30; seed++)
         {
-            for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
+            foreach (var depth in Content.Base.Floors)
             {
                 var (floor, encounters) = Begin(seed, Content.Base, depth);
                 var again = Begin(seed, Content.Base, depth).Encounters;
@@ -86,6 +86,12 @@ public class CalamityTests
         var plan = floor.Plan;
         var guarded = plan.Rooms.Where(r => r.Index != plan.Start && r.Index != plan.Exit && r.Index != plan.Shop).ToList();
         Assert.All(guarded, r => Assert.All(encounters.Roster(r.Index), k => Assert.Equal(2, content.Enemies[k].Floor)));
+
+        // Past a Floor not yet built, from the next Floor of the run.
+        var (three, onThree) = Begin(1, content, 3);
+        var below = three.Plan.Rooms.Where(r => r.Index != three.Plan.Start && r.Index != three.Plan.Exit).ToList();
+        Assert.All(below, r => Assert.All(onThree.Roster(r.Index), k => Assert.Equal(content.NextFloor(3), content.Enemies[k].Floor)));
+        Assert.Contains(below, r => onThree.Roster(r.Index).Count > 0);
 
         var (_, last) = Begin(1, content, content.LastFloor);
         Assert.All(plan.Rooms, r => Assert.Null(last.StruckBy(r.Index)));
