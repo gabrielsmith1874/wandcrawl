@@ -45,11 +45,12 @@ public sealed class TravelMap : IStateHashed
     public static Box Shown(Floor floor)
     {
         var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
-        foreach (var room in floor.Plan.Rooms)
+        var rooms = floor.Plan.Rooms;
+        for (var i = 0; i < rooms.Count; i++)
         {
-            if (floor.IsDiscovered(room.Index))
+            if (floor.IsDiscovered(i))
             {
-                var b = room.Bounds;
+                var b = rooms[i].Bounds;
                 (left, top, right, bottom) = (Math.Min(left, b.Left), Math.Min(top, b.Top), Math.Max(right, b.Right), Math.Max(bottom, b.Bottom));
             }
         }
@@ -68,6 +69,10 @@ public sealed class TravelMap : IStateHashed
     /// <summary>A box of Cells on screen.</summary>
     public static Box OnScreen(Floor floor, Box cells) => OnScreen(Origin(floor), cells);
 
+    /// <summary>A box of Cells on screen, from an <see cref="Origin(Floor)"/> worked out once.</summary>
+    public static Box OnScreen((int X, int Y) origin, Box cells) =>
+        new(origin.X + (cells.Left / Scale), origin.Y + (cells.Top / Scale), origin.X + (cells.Right / Scale), origin.Y + (cells.Bottom / Scale));
+
     /// <summary>Whether the Wizard can travel to <paramref name="room"/>: found, not guarded, and not where it stands.</summary>
     public static bool CanReach(Floor floor, int room) =>
         room >= 0 && room != floor.Current && floor.IsDiscovered(room) && !floor.IsGuarded(room);
@@ -76,11 +81,12 @@ public sealed class TravelMap : IStateHashed
     public static int RoomUnder(Floor floor, int x, int y)
     {
         var origin = Origin(floor);
-        foreach (var room in floor.Plan.Rooms)
+        var rooms = floor.Plan.Rooms;
+        for (var i = 0; i < rooms.Count; i++)
         {
-            if (CanReach(floor, room.Index) && OnScreen(origin, room.Inside).Contains(x, y))
+            if (CanReach(floor, i) && OnScreen(origin, rooms[i].Inside).Contains(x, y))
             {
-                return room.Index;
+                return i;
             }
         }
 
@@ -152,9 +158,6 @@ public sealed class TravelMap : IStateHashed
         hasher.Add(_pointer.X);
         hasher.Add(_pointer.Y);
     }
-
-    private static Box OnScreen((int X, int Y) origin, Box cells) =>
-        new(origin.X + (cells.Left / Scale), origin.Y + (cells.Top / Scale), origin.X + (cells.Right / Scale), origin.Y + (cells.Bottom / Scale));
 
     private static int Axis(int value) => value >= StickThreshold ? 1 : value <= -StickThreshold ? -1 : 0;
 
