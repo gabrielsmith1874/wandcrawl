@@ -76,7 +76,7 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinder-colossus"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus"];
 
     /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
     public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus"];

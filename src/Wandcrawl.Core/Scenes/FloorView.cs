@@ -219,18 +219,27 @@ internal sealed class FloorView(UiArt art)
     /// <summary>The Game Over screen: how far the run got, and once <paramref name="ready"/>, how to try again.</summary>
     public void DrawGameOver(Framebuffer target, int depth, int slain, bool ready)
     {
-        UiDraw.Dim(target, 3);
         Span<char> text = stackalloc char[32];
+        DrawRunOver(target, "GAME OVER", UiDraw.Danger, UiDraw.Format(text, $"FLOOR {depth}   {slain} SLAIN"), "CLICK OR PRESS ENTER TO TRY AGAIN", ready);
+    }
+
+    /// <summary>The Victory screen: the Floors cleared and the enemies slain, and once <paramref name="ready"/>, how to play again.</summary>
+    public void DrawVictory(Framebuffer target, int depth, int slain, bool ready)
+    {
+        Span<char> text = stackalloc char[32];
+        DrawRunOver(target, "VICTORY", UiDraw.Gold, UiDraw.Format(text, $"{depth} FLOORS CLEARED   {slain} SLAIN"), "CLICK OR PRESS ENTER TO PLAY AGAIN", ready);
+    }
+
+    private static void DrawRunOver(Framebuffer target, string title, Rgba32 color, ReadOnlySpan<char> line, string again, bool ready)
+    {
+        UiDraw.Dim(target, 3);
         var middle = target.Width / 2;
         var top = target.Height / 3;
-        const string Title = "GAME OVER";
-        const string Again = "CLICK OR PRESS ENTER TO TRY AGAIN";
-        UiDraw.Text(target, Title, middle - (TinyFont.Width(Title, 3) / 2), top - 14, UiDraw.Danger, 3);
-        var line = UiDraw.Format(text, $"FLOOR {depth}   {slain} SLAIN");
+        UiDraw.Text(target, title, middle - (TinyFont.Width(title, 3) / 2), top - 14, color, 3);
         UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
         if (ready)
         {
-            UiDraw.Text(target, Again, middle - (TinyFont.Width(Again) / 2), top + 24, UiDraw.Faint);
+            UiDraw.Text(target, again, middle - (TinyFont.Width(again) / 2), top + 24, UiDraw.Faint);
         }
     }
 

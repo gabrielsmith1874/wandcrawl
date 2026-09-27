@@ -13,7 +13,8 @@ public readonly record struct RoomKindId(int Index) : IHandle<RoomKindId>
 /// One kind of Room: the code that builds a Room of it from its <see cref="RoomShape"/>. A
 /// <see cref="Quiet"/> kind holds no hazard, so a Floor may start and end in it. Its
 /// <see cref="Mood"/> is the ambient light the view settles into inside it. A kind with an
-/// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>.
+/// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>. A Floor rolls only
+/// the kinds of its own <see cref="Floor"/>.
 /// </summary>
 public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build) : IDefinition
 {
@@ -27,6 +28,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     public static AmbientLight Dungeon { get; } = AmbientLight.Even(new(96, 98, 132), new(196, 192, 220));
 
     public bool Quiet { get; init; }
+
+    /// <summary>The Floor a Room of this kind is rolled on.</summary>
+    public int Floor { get; init; } = 1;
 
     /// <summary>How loud water drips in a Room of this kind, 0 to 100: its Ambience.</summary>
     public int Drips { get; init; }
@@ -43,7 +47,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         var kinds = builder.Content.RoomKinds;
         foreach (var map in RoomMaps.All())
         {
-            kinds.Register(new RoomKind(NamespacedId.Of(map.Name), s => new MappedRoomScript(s, map)) { Quiet = map.Quiet, Mood = map.Mood, Drips = map.Drips, Inside = map.Size });
+            kinds.Register(new RoomKind(NamespacedId.Of(map.Name), s => new MappedRoomScript(s, map)) { Quiet = map.Quiet, Mood = map.Mood, Drips = map.Drips, Inside = map.Size, Floor = map.Floor });
         }
 
         // The nest a sickly violet.
@@ -51,7 +55,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         kinds.Exclude(NamespacedId.Of(BroodNest));
 
         // The Crucible a dim ember red.
-        kinds.Register(new RoomKind(NamespacedId.Of(Crucible), s => new CrucibleScript(s)) { Mood = AmbientLight.Even(new(112, 80, 70), new(206, 190, 180)), Drips = 5 });
+        kinds.Register(new RoomKind(NamespacedId.Of(Crucible), s => new CrucibleScript(s)) { Floor = 2, Mood = AmbientLight.Even(new(112, 80, 70), new(206, 190, 180)), Drips = 5 });
         kinds.Exclude(NamespacedId.Of(Crucible));
     }
 }
