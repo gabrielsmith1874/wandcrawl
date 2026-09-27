@@ -13,7 +13,7 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// Game feel over a play scene: the view leaning toward the pointer, screen shake on
-/// hits, kills and hurts and a kick at every cast, the Wizard's recoil, the Wand floating beside it and the Light
+/// hits, kills and hurts, the Wizard's recoil, the Wand floating beside it and the Light
 /// Flash of its orb, Projectiles trailing light, the damage of each hit on an enemy rising from it, the Reticle answering casts, the wait and hits, and the edge of the view reddening when the
 /// Wizard is hurt. Presentation only: never hashed, never read by a system. The scene tells it what
 /// each tick did and it steps with the ticks, so a headless render of a tick is exact.
@@ -31,11 +31,9 @@ internal sealed class FeelView(WandView wand)
     private const float KillTrauma = 0.45f;
     private const float HurtTrauma = 0.7f;
 
-    // The view leans 1/LeanShare of the way from its center to the pointer, closing 1/LeanEase of the gap each tick;
-    // the kick at a cast, in 1/256 Cells, halves every tick.
+    // The view leans 1/LeanShare of the way from its center to the pointer, closing 1/LeanEase of the gap each tick.
     private const int LeanShare = 8;
     private const int LeanEase = 6;
-    private const int Kick = 384;
     private const int MuzzleTicks = 5;
     private const int MarkerTicks = 8;
     private const int KillMarkerTicks = 14;
@@ -67,8 +65,6 @@ internal sealed class FeelView(WandView wand)
     private long _time;
     private (int X, int Y) _lean;
     private (int X, int Y) _leanBefore;
-    private (int X, int Y) _kick;
-    private (int X, int Y) _kickBefore;
     private long _cast = long.MinValue / 2;
     private int _castAim;
     private Rgba32 _castGlow;
@@ -79,13 +75,13 @@ internal sealed class FeelView(WandView wand)
     /// <summary>How much the view shakes now, 0 to 1.</summary>
     public float Trauma => _shake.Trauma;
 
-    /// <summary>Steps with world tick <paramref name="tick"/>, which moved the world when <paramref name="advanced"/>; a held world holds the lean, the kick and what the hits left.</summary>
+    /// <summary>Steps with world tick <paramref name="tick"/>, which moved the world when <paramref name="advanced"/>; a held world holds the lean and what the hits left.</summary>
     public void Step(long tick, in TickInput input, bool advanced)
     {
         _tick = tick;
         _time++;
         _shake.Step();
-        (_leanBefore, _kickBefore) = (_lean, _kick);
+        _leanBefore = _lean;
         _lantern.Hold();
         if (!advanced)
         {
@@ -93,14 +89,13 @@ internal sealed class FeelView(WandView wand)
         }
 
         _lean = (Ease(_lean.X, Toward(input.PointerX, Framebuffer.WorldWidth)), Ease(_lean.Y, Toward(input.PointerY, Framebuffer.WorldHeight)));
-        _kick = (_kick.X / 2, _kick.Y / 2);
         _numbers.RemoveAll(n => tick - n.Last >= NumberTicks);
         _sparks.RemoveAll(d => tick - d.Tick >= SparkTicks);
     }
 
     /// <summary>
     /// Steps with world tick <paramref name="tick"/>, which moved the world: the Wizard at <paramref name="at"/>
-    /// vanishing in a Blink, with its sound, or reappearing throws out sparks, a <paramref name="cast"/> kicks the view and
+    /// vanishing in a Blink, with its sound, or reappearing throws out sparks, a <paramref name="cast"/> throws the Wizard back and
     /// flares the Wand's orb, and the Projectiles' <paramref name="impacts"/> mark and shake.
     /// </summary>
     public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
@@ -120,7 +115,6 @@ internal sealed class FeelView(WandView wand)
         if (cast is { Projectiles: [var first, ..] })
         {
             (_cast, _castAim, _castGlow) = (_tick, input.Aim, wand.Glow(first.Spell, first.Stats.Trail));
-            _kick = IntMath.Around(0, 0, Kick, input.Aim + (Turns.Whole / 2));
         }
 
         Hit(impacts);
@@ -191,14 +185,11 @@ internal sealed class FeelView(WandView wand)
         return camera with { Left = camera.Left + x, Top = camera.Top + y };
     }
 
-    /// <summary><paramref name="camera"/> shaken and kicked by whole Cells at <paramref name="percent"/> of full shake.</summary>
+    /// <summary><paramref name="camera"/> shaken by whole Cells at <paramref name="percent"/> of full shake.</summary>
     public Camera Shaken(Camera camera, int blend, int percent)
     {
         var (sx, sy) = _shake.Offset((_time * Motion.Full) + blend, percent);
-        var share = Math.Clamp(percent, 0, 100);
-        var kx = Blend(_kickBefore.X, _kick.X, blend) * share / 100 / Motion.Full;
-        var ky = Blend(_kickBefore.Y, _kick.Y, blend) * share / 100 / Motion.Full;
-        return camera with { Left = camera.Left + sx + kx, Top = camera.Top + sy + ky };
+        return camera with { Left = camera.Left + sx, Top = camera.Top + sy };
     }
 
     /// <summary>How far the Wizard's sprite is thrown back from the Aim just after a cast, in Cells.</summary>

@@ -398,6 +398,33 @@ public class BossTests
     }
 
     [Fact]
+    public void The_view_holds_on_the_boss_room_through_the_intro_then_follows_the_wizard_in_the_fight()
+    {
+        using var host = new SimulationHost(new FloorScene(1, Content.Base));
+        var scene = (FloorScene)host.Scene;
+        scene.Settings = new Settings { ShakePercent = 0 };
+        IntoBossRoom(host, scene);
+        var frame = Framebuffer.CreateWorld();
+        var bounds = scene.Floor.Plan.Rooms[scene.Floor.Plan.Exit].Bounds;
+        var centered = (((bounds.Left + bounds.Right + 1) / 2) - (frame.Width / 2), ((bounds.Top + bounds.Bottom + 1) / 2) - (frame.Height / 2));
+
+        host.Run(Rise - 1);
+        host.Render(frame);
+        Assert.True(scene.Introducing);
+        Assert.Equal(centered, (scene.View.Left, scene.View.Top));
+
+        for (var i = 0; i < 90; i++)
+        {
+            KeepAlive(scene);
+            host.Step();
+        }
+
+        host.Render(frame);
+        Assert.Equal((scene.WizardPosition.CellX - (frame.Width / 2), scene.WizardPosition.CellY - (frame.Height / 2)), (scene.View.Left, scene.View.Top));
+        Assert.NotEqual(centered, (scene.View.Left, scene.View.Top));
+    }
+
+    [Fact]
     public void A_boss_fight_is_the_same_on_any_worker_count()
     {
         using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1));
