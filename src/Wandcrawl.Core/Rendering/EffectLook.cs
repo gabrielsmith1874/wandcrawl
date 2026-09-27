@@ -17,7 +17,7 @@ public sealed record EffectLook(Ramp Colors, Rgba32 Light)
     /// <summary>Gold sparks, as metal struck.</summary>
     public static EffectLook Gold { get; } = new(Ramp.Of(0x4a2a18, 0x8a5a24, 0xc8903a, 0xf0c860, 0xfff0b0, 0xfffcf0), LightColors.Kelvin(3000));
 
-    /// <summary>The icy cyan of a crystal, for Triggers and their Payloads.</summary>
+    /// <summary>The icy cyan of a crystal, for a Payload released.</summary>
     public static EffectLook Crystal { get; } = new(Ramp.Of(0x16203e, 0x223e72, 0x2e6aa4, 0x4c9cc8, 0x94d4ec, 0xe6fbff), LightColors.Crystal);
 
     /// <summary>The spitter's bile.</summary>

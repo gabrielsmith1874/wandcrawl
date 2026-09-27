@@ -186,7 +186,7 @@ public sealed class WandEditorView
         var values = Invariant($"MANA {spell.Mana}   CAST DELAY {Seconds(spell.CastDelay, true)}   RECHARGE {Seconds(spell.RechargeTime, true)}   SPREAD {Degrees(spell.Spread, true)}");
         var extra = spell.Kind switch
         {
-            SpellKind.Projectile or SpellKind.Trigger => Invariant($"   DAMAGE {spell.Projectile.Damage}"),
+            SpellKind.Projectile => Invariant($"   DAMAGE {spell.Projectile.Damage}"),
             SpellKind.Multicast => Invariant($"   DRAWS {spell.Draws}"),
             _ => "",
         };

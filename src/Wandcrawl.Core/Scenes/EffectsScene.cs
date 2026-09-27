@@ -55,7 +55,7 @@ public sealed class EffectsScene : IScene, IDisposable
         _enemies = new EnemyView(atlas, content.Enemies, _effects);
 
         var spells = content.Spells;
-        var flying = spells.Handles.Where(s => spells[s].Kind is SpellKind.Projectile or SpellKind.Trigger).ToList();
+        var flying = spells.Handles.Where(s => spells[s].Kind == SpellKind.Projectile).ToList();
         foreach (var spell in flying)
         {
             AddFlight(spells[spell].Name, spell, spells[spell].Projectile);
@@ -64,9 +64,10 @@ public sealed class EffectsScene : IScene, IDisposable
         if (flying.Count > 0)
         {
             var first = flying[0];
-            foreach (var modifier in spells.All.Where(s => s.Kind == SpellKind.Modifier && s.Modify is not null))
+            foreach (var modifier in spells.All.Where(s => s.Kind == SpellKind.Modifier && (s.Modify is not null || s.Trigger)))
             {
-                AddFlight(modifier.Name, first, modifier.Modify!(spells[first].Projectile));
+                var stats = spells[first].Projectile;
+                AddFlight(modifier.Name, first, modifier.Modify?.Invoke(stats) ?? stats, modifier.Trigger);
             }
         }
 
@@ -162,8 +163,8 @@ public sealed class EffectsScene : IScene, IDisposable
 
     public void Dispose() => _layer.Dispose();
 
-    /// <summary>A pen where a Projectile of <paramref name="spell"/> with <paramref name="stats"/> is cast from the left, flies across trailing its motes, skips off the air halfway if it bounces, and hits the right.</summary>
-    private void AddFlight(string label, SpellId spell, ProjectileStats stats)
+    /// <summary>A pen where a Projectile of <paramref name="spell"/> with <paramref name="stats"/> is cast from the left, flies across trailing its motes, skips off the air halfway if it bounces, and hits the right, releasing a Payload there when <paramref name="released"/>.</summary>
+    private void AddFlight(string label, SpellId spell, ProjectileStats stats, bool released = false)
     {
         var index = _pens.Count;
         Add(label, (x, y, t) =>
@@ -193,7 +194,7 @@ public sealed class EffectsScene : IScene, IDisposable
 
             if (t == ticks)
             {
-                _wand.Hit(new Impact(ImpactKind.Wall, spell, to, ground));
+                _wand.Hit(new Impact(ImpactKind.Wall, spell, to, ground, Released: released));
             }
 
             _pens[index] = pen with { Flight = null };

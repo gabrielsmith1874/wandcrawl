@@ -219,11 +219,17 @@ public sealed class Wand : IStateHashed
             switch (spell.Kind)
             {
                 case SpellKind.Projectile:
-                    group.Projectiles.Add((id, null));
+                    group.Projectiles.Add(id);
                     break;
                 case SpellKind.Modifier:
                     group.Modifiers.Add(spell);
                     Draw(group);
+                    if (spell.Trigger)
+                    {
+                        group.Payload ??= new Group();
+                        Draw(group.Payload);
+                    }
+
                     break;
                 case SpellKind.Multicast:
                     for (var i = 0; i < spell.Draws; i++)
@@ -232,23 +238,22 @@ public sealed class Wand : IStateHashed
                     }
 
                     break;
-                case SpellKind.Trigger:
-                    var payload = new Group();
-                    group.Projectiles.Add((id, payload));
-                    Draw(payload);
-                    break;
             }
 
             return;
         }
     }
 
-    /// <summary>The Projectiles of <paramref name="group"/>, each changed by every Modifier of the group and rolled its Spread.</summary>
+    /// <summary>
+    /// The Projectiles of <paramref name="group"/>, each changed by every Modifier of the group, carrying the group's
+    /// Payload and rolled its Spread. The Payload's rolls come first.
+    /// </summary>
     private List<CastProjectile> Release(Group group)
     {
+        var payload = group.Payload is null ? null : Release(group.Payload);
         var spread = Math.Max(0, Stats.Spread + group.Spread);
         var released = new List<CastProjectile>(group.Projectiles.Count);
-        foreach (var (id, payload) in group.Projectiles)
+        foreach (var id in group.Projectiles)
         {
             var stats = _spells[id].Projectile;
             foreach (var modifier in group.Modifiers)
@@ -257,7 +262,7 @@ public sealed class Wand : IStateHashed
             }
 
             var offset = spread > 0 ? _rng.NextInt(-spread, spread + 1) : 0;
-            released.Add(new CastProjectile(id, stats, offset, payload is null ? null : Release(payload)));
+            released.Add(new CastProjectile(id, stats, offset, payload));
         }
 
         return released;
@@ -293,10 +298,12 @@ public sealed class Wand : IStateHashed
         }
     }
 
-    /// <summary>A group of a cast in progress: the main group or a Payload.</summary>
+    /// <summary>A group of a cast in progress: the main group or a Payload, and the Payload its Trigger Modifiers drew.</summary>
     private sealed class Group
     {
-        public List<(SpellId Spell, Group? Payload)> Projectiles { get; } = [];
+        public List<SpellId> Projectiles { get; } = [];
+
+        public Group? Payload { get; set; }
 
         public List<SpellDef> Modifiers { get; } = [];
 

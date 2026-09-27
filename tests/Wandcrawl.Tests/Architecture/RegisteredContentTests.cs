@@ -15,7 +15,7 @@ public class RegisteredContentTests
         Assert.All(Content.Base.Spells.All, spell =>
         {
             Assert.True(TestArt.Atlas.Contains(spell.Icon), $"{spell.Id} has no icon Sprite '{spell.Icon}'.");
-            if (spell.Kind is SpellKind.Projectile or SpellKind.Trigger)
+            if (spell.Kind == SpellKind.Projectile)
             {
                 Assert.All(Enumerable.Range(0, SpriteNames.ProjectileDirections), d =>
                     Assert.True(TestArt.Atlas.Contains(SpriteNames.Projectile(spell.Look, d)), $"{spell.Id} has no Sprite '{SpriteNames.Projectile(spell.Look, d)}'."));

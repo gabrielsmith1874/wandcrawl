@@ -125,10 +125,23 @@ public class ProjectileTests
     }
 
     [Fact]
+    public void A_bounce_is_not_a_hit_and_releases_no_payload()
+    {
+        using var range = new Range();
+        var burst = Range.Shot(BaseSpells.BouncingBurst, [Range.Shot(BaseSpells.SparkBolt)]);
+        range.Launch(burst with { Stats = burst.Stats with { Bounces = 1, Lifetime = 1000 } }, x: 30);
+
+        range.Step(10);
+
+        Assert.Equal(Range.Spell(BaseSpells.BouncingBurst), Assert.Single(range.Flying()).Projectile.Spell);
+        Assert.False(Assert.Single(range.Impacts, i => i.Kind == ImpactKind.Bounce).Released);
+    }
+
+    [Fact]
     public void A_projectile_runs_out_after_its_lifetime_without_a_hit()
     {
         using var range = new Range();
-        var shot = Range.Shot(BaseSpells.SparkBoltWithTrigger, [Range.Shot(BaseSpells.SparkBolt)]);
+        var shot = Range.Shot(BaseSpells.SparkBolt, [Range.Shot(BaseSpells.SparkBolt)]);
         range.Launch(shot with { Stats = shot.Stats with { Lifetime = 3 } }, x: -60);
 
         range.Step(4);
@@ -171,15 +184,15 @@ public class ProjectileTests
     }
 
     [Fact]
-    public void A_trigger_releases_its_payload_where_it_hits_the_way_it_was_flying()
+    public void A_projectile_carrying_a_payload_releases_it_where_it_hits_the_way_it_was_flying()
     {
         using var range = new Range();
         var payload = new[] { Range.Shot(BaseSpells.BouncingBurst), Range.Shot(BaseSpells.BouncingBurst) with { Offset = 1024 } };
-        range.Launch(Range.Shot(BaseSpells.SparkBoltWithTrigger, payload), x: 10, angle: 2048 - 1024);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt, payload), x: 10, angle: 2048 - 1024);
 
         range.Step(12);
 
-        Assert.Equal(ImpactKind.Wall, range.Impacts[0].Kind);
+        Assert.Equal((ImpactKind.Wall, true), (range.Impacts[0].Kind, range.Impacts[0].Released));
         var released = range.Flying();
         Assert.Equal(2, released.Count);
         Assert.All(released, r => Assert.Equal(Range.Spell(BaseSpells.BouncingBurst), r.Projectile.Spell));
@@ -189,14 +202,15 @@ public class ProjectileTests
     }
 
     [Fact]
-    public void A_trigger_with_an_empty_payload_releases_nothing()
+    public void A_projectile_carrying_an_empty_payload_releases_nothing()
     {
         using var range = new Range();
-        range.Launch(Range.Shot(BaseSpells.SparkBoltWithTrigger, []), x: 10);
+        range.Launch(Range.Shot(BaseSpells.SparkBolt, []), x: 10);
 
         range.Step(12);
 
         Assert.Empty(range.Flying());
+        Assert.False(Assert.Single(range.Impacts).Released);
     }
 
     [Fact]

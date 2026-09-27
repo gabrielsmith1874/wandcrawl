@@ -19,15 +19,18 @@ public enum ImpactKind : byte
     Kindle,
 }
 
-/// <summary>Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells, and the damage it dealt there. Output for sound and sight, never read back.</summary>
-public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y, int Damage = 0);
+/// <summary>
+/// Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells, the damage it
+/// dealt there and whether it released a Payload. Output for sound and sight, never read back.
+/// </summary>
+public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y, int Damage = 0, bool Released = false);
 
 /// <summary>
 /// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
 /// off walls while it has Bounces left, else a wall stops it; it hits the first Training Dummy it comes
 /// within <see cref="Dummy.Radius"/> of, or the first enemy past its spawn Telegraph it comes within
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
-/// sets it Burning); a Trigger releases its Payload where it hits, around the way it
+/// sets it Burning); one carrying a Payload releases it where it hits, around the way it
 /// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
@@ -267,10 +270,10 @@ public sealed class ProjectileSystem(MaterialLayer layer) : ISystem
         p.Stats = p.Stats with { Bounces = p.Stats.Bounces - 1 };
     }
 
-    /// <summary>Records the hit and a Trigger's Payload to release where it hit, around the way it was flying.</summary>
+    /// <summary>Records the hit and the Payload to release where it hit, around the way it was flying.</summary>
     private void Hit(ImpactKind kind, in Projectile p, Position at)
     {
-        _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY, kind is ImpactKind.Enemy or ImpactKind.Dummy ? p.Stats.Damage : 0));
+        _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY, kind is ImpactKind.Enemy or ImpactKind.Dummy ? p.Stats.Damage : 0, p.Payload is { Count: > 0 }));
         var heading = IntMath.Angle(p.Vx, p.Vy);
         foreach (var released in p.Payload ?? [])
         {

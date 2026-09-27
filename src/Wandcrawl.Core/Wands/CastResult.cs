@@ -4,8 +4,8 @@ namespace Wandcrawl.Core.Wands;
 
 /// <summary>
 /// A Projectile a cast launches: its Spell, its stats once every Modifier of its group applied, its
-/// angle off the aim (Spread, in 1/<see cref="Raster.Turns.Whole"/> of a turn) and, for a Trigger, the
-/// Payload it releases on a hit (empty when its draw found nothing; null for a plain Projectile).
+/// angle off the aim (Spread, in 1/<see cref="Raster.Turns.Whole"/> of a turn) and the Payload a Trigger
+/// in its group gave it to release on a hit (empty when the draws found nothing; null with no Trigger).
 /// </summary>
 public sealed record CastProjectile(SpellId Spell, ProjectileStats Stats, int Offset, IReadOnlyList<CastProjectile>? Payload) : IStateHashed
 {

@@ -7,7 +7,7 @@ namespace Wandcrawl.Art.Scripts;
 /// <summary>
 /// What the Wand puts on screen: the Wand itself, floating by the Wizard pointing eight ways (a wooden rod with a gold
 /// collar under a burning orb, pivoted on the orb), the Projectiles facing eight ways (a violet Spark Bolt with its
-/// tail, the pale blue Spark Bolt With Trigger, the gold Bouncing Burst), each Spell's icon for the
+/// tail, the gold Bouncing Burst), each Spell's icon for the
 /// interface, the aim's reticle and the straw training dummy with its hit flash.
 /// </summary>
 internal static class WandScripts
@@ -28,7 +28,6 @@ internal static class WandScripts
         for (var d = 0; d < SpriteNames.ProjectileDirections; d++)
         {
             yield return new Sprite(SpriteNames.Projectile(SpriteNames.SparkLook, d), Streak(d, Palette.Arcane, 1.5), Mid, Mid);
-            yield return new Sprite(SpriteNames.Projectile(SpriteNames.TriggerLook, d), Streak(d, Palette.Frost, 1.9), Mid, Mid);
             yield return new Sprite(SpriteNames.Projectile(SpriteNames.BurstLook, d), Burst(d), Mid, Mid);
         }
 
@@ -103,7 +102,7 @@ internal static class WandScripts
     {
         yield return (BaseSpells.SparkBolt, Glyph(Palette.Arcane, ["....hh.", "...hL..", "..hL...", ".LM....", "LM.....", "M......"]));
         yield return (BaseSpells.BouncingBurst, Glyph(Palette.Gold, [".......", "..hh...", ".hLLM..", ".LLMM..", "..MM...", "M.....M", ".M.M.M."]));
-        yield return (BaseSpells.SparkBoltWithTrigger, Glyph(Palette.Frost, ["....hh.", "...hL..", "..hL...", ".LM....", "LM..hh.", "M...hh."]));
+        yield return (BaseSpells.Trigger, Glyph(Palette.Frost, ["L..h..L", ".L.h.L.", "..hLh..", "hhLMLhh", "..hLh..", ".M.M.M.", "MMMMMMM"]));
         yield return (BaseSpells.DamagePlus, Glyph(Palette.Blood, ["..hL...", "..LM...", "hhLMMM.", "LLMMMM.", "..MM...", "..MM..."]));
         yield return (BaseSpells.FireTrail, Glyph(Palette.Fire, ["...h...", "..hL...", "..LL.h.", ".hLMML.", ".LMMMM.", "MMMMMMM"]));
         yield return (BaseSpells.DoubleSpell, Glyph(Palette.Arcane, [".h...h.", "hLM.hLM", "LMM.LMM", ".M...M.", ".......", "hhhhhhh"]));

@@ -16,7 +16,8 @@ public class BaseSpellsTests
         Assert.Equal(BaseSpells.Names, Content.Base.Spells.Ids.Select(id => id.Name));
         Assert.Equal(SpellKind.Projectile, Spell(BaseSpells.SparkBolt).Kind);
         Assert.Equal(SpellKind.Projectile, Spell(BaseSpells.BouncingBurst).Kind);
-        Assert.Equal(SpellKind.Trigger, Spell(BaseSpells.SparkBoltWithTrigger).Kind);
+        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.Trigger).Kind);
+        Assert.True(Spell(BaseSpells.Trigger).Trigger);
         Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.DamagePlus).Kind);
         Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.FireTrail).Kind);
         Assert.Equal(SpellKind.Multicast, Spell(BaseSpells.DoubleSpell).Kind);
@@ -25,7 +26,7 @@ public class BaseSpellsTests
         {
             Assert.Contains(spell.Icon, SpriteNames.All);
             Assert.False(string.IsNullOrEmpty(spell.Name));
-            if (spell.Kind is SpellKind.Projectile or SpellKind.Trigger)
+            if (spell.Kind == SpellKind.Projectile)
             {
                 Assert.Contains(SpriteNames.Projectile(spell.Look, 0), SpriteNames.All);
                 Assert.True(spell.Projectile.Speed > 0 && spell.Projectile.Lifetime > 0 && spell.Projectile.Damage > 0);

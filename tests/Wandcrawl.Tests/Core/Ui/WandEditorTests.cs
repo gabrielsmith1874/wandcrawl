@@ -21,7 +21,7 @@ public class WandEditorTests
     private static Wand Filled() => BaseSpells.Make(
         Content.Base,
         Stats,
-        [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.FireTrail, BaseSpells.SparkBolt, BaseSpells.DoubleSpell, BaseSpells.DamagePlus, BaseSpells.SparkBoltWithTrigger, BaseSpells.BouncingBurst],
+        [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.FireTrail, BaseSpells.SparkBolt, BaseSpells.DoubleSpell, BaseSpells.DamagePlus, BaseSpells.Trigger, BaseSpells.BouncingBurst],
         new Rng(1));
 
     private static string?[] Keys(Wand wand) => [.. wand.Places.Select(p => p is { } id ? Content.Base.Spells[id].Id.Key : null)];
