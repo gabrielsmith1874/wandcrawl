@@ -233,6 +233,28 @@ public class ColossusTests
         Assert.Contains(heard, e => e.Cue == SoundCue.BossSlain);
     }
 
+    [Fact]
+    public void A_fight_in_the_crucible_is_the_same_on_any_worker_count()
+    {
+        using var one = new SimulationHost(new FloorScene(3, Content.Base, workers: 1, depth: 2));
+        using var four = new SimulationHost(new FloorScene(3, Content.Base, workers: 4, depth: 2));
+        var (a, b) = ((FloorScene)one.Scene, (FloorScene)four.Scene);
+        BossTests.IntoBossRoom(one, a);
+        BossTests.IntoBossRoom(four, b);
+        var (pilotA, pilotB) = (new FloorPilot(), new FloorPilot());
+        for (var i = 0; i < 900; i++)
+        {
+            one.Step(pilotA.Next(a.Floor, a.World, a.WizardPosition));
+            four.Step(pilotB.Next(b.Floor, b.World, b.WizardPosition));
+            if (i % 50 == 0)
+            {
+                Assert.Equal(one.StateHash(), four.StateHash());
+            }
+        }
+
+        Assert.Equal(one.StateHash(), four.StateHash());
+    }
+
     /// <summary>Puts the Boss in the arena past its Opening, about to start attack <paramref name="round"/> of its turn.</summary>
     private static void Opening(Arena arena, Entity boss, int round)
     {
