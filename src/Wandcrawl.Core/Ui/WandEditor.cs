@@ -22,9 +22,9 @@ public enum EditRefusal : byte
 /// The Wand editing screen's state, stepped by Tick Inputs: whether it is open, the slot highlighted
 /// (a place, a Socket, an open Payload Socket, or the drop well), the Spell picked up, and why it last
 /// refused to open. Keys or the stick move the highlight to the nearest slot that way, and Confirm picks
-/// a Spell up and puts it down, combining it with the same Modifier there, else swapping it with what was there when each fits; the pointer drags a
+/// a Spell up and puts it down, combining it with the same Spell there, else swapping it with what was there when each fits; the pointer drags a
 /// Spell, or clicks it up and clicks it down. A Spell put in the drop well leaves the Wand. One staff holds
-/// <see cref="PerRow"/> places; the screen has room for one staff, so a larger Capacity needs a new layout. Simulation
+/// <see cref="PerRow"/> places; the screen has room for one staff of a Wand with at most 2 Sockets, so a larger Capacity or more Sockets needs a new layout. Simulation
 /// state: its changes reach the Wand, so it is hashed, and its scene holds the world still while it is
 /// open (a Standstill, ADR 0006).
 /// </summary>
@@ -41,10 +41,13 @@ public sealed class WandEditor : IStateHashed
 
     public const int Socket = 16;
 
-    /// <summary>The step from a Socket to the next one down, and to its Payload Socket on the right.</summary>
+    /// <summary>The step from a Socket to what hangs next below it: another Socket or its Payload Socket.</summary>
     public const int SocketPitch = 24;
 
-    /// <summary>The step from one place to the next along the staff, and the places on one staff. Two staves fill the screen.</summary>
+    /// <summary>The step from a place's first column of Sockets to the column of those it grew by: close, so it reads as the same place's and not the next.</summary>
+    public const int ColumnStep = 21;
+
+    /// <summary>The step from one place to the next along the staff, and the places on one staff.</summary>
     public const int Pitch = 46;
 
     public const int PerRow = 8;
@@ -109,11 +112,31 @@ public sealed class WandEditor : IStateHashed
 
         var place = wand.PlaceOf(slot);
         var (x, y) = (StaffLeft(wand) + (place % PerRow * Pitch), StaffTop(wand, place / PerRow));
-        return wand.KindOf(slot) switch
+        if (wand.KindOf(slot) == SlotKind.Place)
         {
-            SlotKind.Place => (x, y, Gem),
-            var kind => (x + ((Gem - Socket) / 2) + (kind == SlotKind.Payload ? SocketPitch : 0), y + Gem + 8 + (SocketIndex(slot, wand) * SocketPitch), Socket),
-        };
+            return (x, y, Gem);
+        }
+
+        var (column, row) = Hang(slot, wand);
+        return (x + ((Gem - Socket) / 2) + (column * ColumnStep), y + Gem + 8 + (row * SocketPitch), Socket);
+    }
+
+    /// <summary>
+    /// Where a Socket or Payload Socket hangs under its place: in the column under the gem (0) for the Wand Stat Sockets, or
+    /// beside it (1) for the Sockets the place grew by, and its row down. A Trigger's Payload Socket hangs just below it,
+    /// and the Sockets below it in its column one row lower.
+    /// </summary>
+    public static (int Column, int Row) Hang(int slot, Wand wand)
+    {
+        var (place, socket) = (wand.PlaceOf(slot), wand.SocketIndex(slot));
+        var column = socket < wand.Stats.Sockets ? 0 : 1;
+        var row = socket - (column * wand.Stats.Sockets);
+        for (var above = socket - row; above < socket; above++)
+        {
+            row += wand.IsOpen(wand.PayloadSlot(place, above)) ? 1 : 0;
+        }
+
+        return (column, row + (wand.KindOf(slot) == SlotKind.Payload ? 1 : 0));
     }
 
     public static (int X, int Y) SlotCenter(int slot, Wand wand)
@@ -245,9 +268,8 @@ public sealed class WandEditor : IStateHashed
 
     private static int Rows(Wand wand) => Math.Max(1, (wand.Places.Count + PerRow - 1) / PerRow);
 
-    private static int RowHeight(Wand wand) => Gem + 12 + (wand.Stats.Sockets * SocketPitch);
-
-    private static int SocketIndex(int slot, Wand wand) => (wand.OwnerOf(slot) - wand.Places.Count) % Math.Max(1, wand.Stats.Sockets);
+    /// <summary>A staff's height: its gems and the tallest column any place can have, its Sockets and a Payload Socket, so no edit moves the screen.</summary>
+    private static int RowHeight(Wand wand) => Gem + 6 + ((Math.Max(wand.Stats.Sockets, Wand.MaxGrown) + 1) * SocketPitch);
 
     /// <summary>The slot shown nearest <paramref name="from"/> in direction <paramref name="way"/>, straying sideways costing double, or -1.</summary>
     private static int Nearest(Wand wand, int from, (int X, int Y) way)
@@ -285,7 +307,7 @@ public sealed class WandEditor : IStateHashed
     }
 
     /// <summary>
-    /// Puts the Spell held down at <paramref name="slot"/>: onto the same Modifier it combines them, else it swaps with what
+    /// Puts the Spell held down at <paramref name="slot"/>: onto the same Spell it combines them, else it swaps with what
     /// is there, or it drops in the drop well. When either would not fit where it goes, nothing moves, the Spell stays held and the refusal sounds.
     /// </summary>
     private bool PutDown(Wand wand, int slot)
