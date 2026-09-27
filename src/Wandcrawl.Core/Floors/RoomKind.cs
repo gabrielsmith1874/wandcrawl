@@ -12,7 +12,8 @@ public readonly record struct RoomKindId(int Index) : IHandle<RoomKindId>
 /// <summary>
 /// One kind of Room: the code that builds a Room of it from its <see cref="RoomShape"/>. A
 /// <see cref="Quiet"/> kind holds no hazard, so a Floor may start and end in it. Its
-/// <see cref="Mood"/> is the ambient light the view settles into inside it.
+/// <see cref="Mood"/> is the ambient light the view settles into inside it. A kind with an
+/// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>.
 /// </summary>
 public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build) : IDefinition
 {
@@ -30,16 +31,19 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The ambient light inside a Room of this kind; presentation only.</summary>
     public AmbientLight Mood { get; init; } = Dungeon;
 
-    /// <summary>The base game's Room kinds.</summary>
+    /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
+    public (int Width, int Height)? Inside { get; init; }
+
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
-        // Moods: the nest a sickly violet, the hall a little warmer than the dungeon, the flooded room sea-green, the oil store a dim amber, the crypt a cold violet, the cave a dark teal.
-        kinds.Register(new RoomKind(NamespacedId.Of("hall"), s => new HallScript(s)) { Quiet = true, Mood = AmbientLight.Even(new(108, 100, 124), new(204, 194, 214)), Drips = 20 });
-        kinds.Register(new RoomKind(NamespacedId.Of("flooded"), s => new FloodedRoomScript(s)) { Mood = AmbientLight.Even(new(80, 106, 126), new(184, 206, 220)), Drips = 90 });
-        kinds.Register(new RoomKind(NamespacedId.Of("oil-store"), s => new OilStoreScript(s)) { Mood = AmbientLight.Even(new(112, 92, 82), new(210, 190, 180)), Drips = 10 });
-        kinds.Register(new RoomKind(NamespacedId.Of("pillared-crypt"), s => new PillaredCryptScript(s)) { Quiet = true, Mood = AmbientLight.Even(new(86, 82, 136), new(188, 182, 224)), Drips = 40 });
-        kinds.Register(new RoomKind(NamespacedId.Of("cave"), s => new CaveScript(s)) { Mood = AmbientLight.Even(new(70, 98, 104), new(176, 202, 206)), Drips = 70 });
+        foreach (var map in RoomMaps.All())
+        {
+            kinds.Register(new RoomKind(NamespacedId.Of(map.Name), s => new MappedRoomScript(s, map)) { Quiet = map.Quiet, Mood = map.Mood, Drips = map.Drips, Inside = map.Size });
+        }
+
+        // The nest a sickly violet.
         kinds.Register(new RoomKind(NamespacedId.Of(BroodNest), s => new BroodNestScript(s)) { Mood = AmbientLight.Even(new(88, 78, 112), new(190, 188, 206)), Drips = 30 });
         kinds.Exclude(NamespacedId.Of(BroodNest));
     }

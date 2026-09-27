@@ -46,7 +46,8 @@ public readonly record struct PassagePlan(int From, int To, int FromDoor, int To
 /// The layout of one Floor, a pure function of its Rng and the Room kinds of a <see cref="Content"/>:
 /// Rooms grown one by one into free neighboring bays of a grid from a random start bay (so every Room
 /// is reachable from the start), a few extra links between neighbors to make loops, and each link a
-/// straight Passage between two Doors. The exit Room is the one most Doors away from the start; on a
+/// straight Passage between two Doors. A Room of a kind with a size of its own, such as a Room Map, is
+/// built to it in the middle of its bay. The exit Room is the one most Doors away from the start; on a
 /// Floor whose Boss names an arena, it is that arena, as large as fits the view, in the middle of its bay.
 /// </summary>
 public sealed class FloorPlan
@@ -132,6 +133,7 @@ public sealed class FloorPlan
         plan.Start = 0;
         plan.Exit = plan.Farthest(links);
         plan.PickKinds(rng, content);
+        plan.FitKinds(content);
         if (content.BossOf(depth) is { } boss && content.Enemies[boss].Arena is { } arena)
         {
             plan.BuildArena(plan.Exit, content.RoomKinds.HandleOf(arena));
@@ -278,13 +280,35 @@ public sealed class FloorPlan
     /// Makes Room <paramref name="room"/> an arena of <paramref name="kind"/>, as large as fits the view in the
     /// middle of its bay, before its Doors are laid. No Rng is drawn, so the other Rooms come out as they would.
     /// </summary>
-    private void BuildArena(int room, RoomKindId kind)
+    private void BuildArena(int room, RoomKindId kind) =>
+        _rooms[room] = Centered(_rooms[room], (2 * ArenaHalfWidth) + 1, (2 * ArenaHalfHeight) + 1) with { Kind = kind };
+
+    /// <summary>Builds each Room whose kind has a size of its own to that size, in the middle of its bay. No Rng is drawn.</summary>
+    private void FitKinds(Content content)
     {
-        var plan = _rooms[room];
+        for (var i = 0; i < _rooms.Count; i++)
+        {
+            if (content.RoomKinds[_rooms[i].Kind].Inside is var (width, height))
+            {
+                _rooms[i] = Centered(_rooms[i], width + (2 * Wall), height + NorthWall + Wall);
+            }
+        }
+    }
+
+    /// <summary>Room <paramref name="plan"/> resized to bounds of <paramref name="width"/> by <paramref name="height"/> Cells, walls included, in the middle of its bay.</summary>
+    private RoomPlan Centered(RoomPlan plan, int width, int height)
+    {
         var (cx, cy) = (Area.Left + (plan.Column * BayWidth) + (BayWidth / 2), Area.Top + (plan.Row * BayHeight) + (BayHeight / 2));
-        var bounds = new Box(cx - ArenaHalfWidth, cy - ArenaHalfHeight, cx + ArenaHalfWidth, cy + ArenaHalfHeight);
+        var bounds = new Box(cx - (width / 2), cy - (height / 2), cx - (width / 2) + width - 1, cy - (height / 2) + height - 1);
         var inside = new Box(bounds.Left + Wall, bounds.Top + NorthWall, bounds.Right - Wall, bounds.Bottom - Wall);
-        _rooms[room] = plan with { Bounds = bounds, Inside = inside, Kind = kind };
+
+        // Within the bay's padding, and reaching past its middle on every side, so the Doors of neighbors line up.
+        if (width > BayWidth - (2 * Pad) || height > BayHeight - (2 * Pad) || !inside.Contains(cx - Reach, cy - Reach) || !inside.Contains(cx + Reach, cy + Reach))
+        {
+            throw new InvalidOperationException($"A Room of {width} by {height} Cells does not fit a bay of the Floor.");
+        }
+
+        return plan with { Bounds = bounds, Inside = inside };
     }
 
     private void PickKinds(Rng rng, Content content)
