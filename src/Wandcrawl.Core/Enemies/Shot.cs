@@ -97,7 +97,7 @@ public sealed class ShotSystem(Entity wizard, MaterialLayer layer) : ISystem
         {
             at = new Position(start.X + (shot.Vx * s / steps), start.Y + (shot.Vy * s / steps));
             var (x, y) = (at.CellX, at.CellY);
-            if (FootingCatalog.At(layer, x, y).Impassable)
+            if (FootingCatalog.At(layer, x, y).StopsFlight)
             {
                 _ends.Add((ShotEnd.Wall, x, y));
                 return false;
