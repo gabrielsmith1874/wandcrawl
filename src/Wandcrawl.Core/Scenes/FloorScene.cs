@@ -165,7 +165,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
     /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
-    /// <param name="depth">The Floor the run starts on, for tests and tools; a run the shell plays starts on Floor 1.</param>
+    /// <param name="depth">The Floor the run starts on, for tests; a run the shell plays starts on Floor 1.</param>
     public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null, int depth = 1)
     {
         atlas ??= PlaceholderAtlas.Create();
