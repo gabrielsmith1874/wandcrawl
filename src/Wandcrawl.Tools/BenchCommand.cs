@@ -141,7 +141,7 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
             // Spark Bolt, highlighted as the Spell Choice opens.
             return play.Choice.IsOpen ? TickInput.Idle with { Actions = InputActions.Confirm } : pilot.Next(play.Floor, play.World, play.WizardPosition);
         });
-        log.WriteLine($"most at once: {enemies} enemies, {projectiles} Projectiles, {shots} Shots; reached Floor {play.Floor.Depth}, {play.Slain} slain{(play.Over ? ", Game Over" : "")}");
+        log.WriteLine($"most at once: {enemies} enemies, {projectiles} Projectiles, {shots} Shots; reached Floor {play.Floor.Depth}, {play.Slain} slain{(play.Won ? ", Victory" : play.Over ? ", Game Over" : "")}");
         return result;
     }
 

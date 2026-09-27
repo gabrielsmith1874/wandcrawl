@@ -51,10 +51,16 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             throw new UsageException("'--log' needs '--room': the Floor overview plays nothing to log.");
         }
 
+        var depth = cli.OptionalInt("depth", fallback: 1, min: 1);
+        if (depth > Content.Base.LastFloor)
+        {
+            throw new UsageException($"'--depth' is at most {Content.Base.LastFloor}, the last Floor of a run.");
+        }
+
         return new FloorCommand(
             cli.RequiredUInt64("seed"),
             cli.Required("out"),
-            cli.OptionalInt("depth", fallback: 1, min: 1),
+            depth,
             cli.OptionalInt("room", fallback: -1, min: 0),
             cli.OptionalInt("every", fallback: 0, min: 1),
             cli.OptionalInt("scale", fallback: 1, min: 1),
