@@ -205,7 +205,7 @@ internal sealed class WandView
         }
     }
 
-    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, else sparks and a flash, or the Spell's blast.</summary>
+    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, flames where fire lights one, else sparks and a flash, or the Spell's blast.</summary>
     internal void Hit(Impact impact)
     {
         var effect = _spells[impact.Spell].Effect;
@@ -219,6 +219,9 @@ internal sealed class WandView
                 break;
             case ImpactKind.Quench:
                 _effects.Spray(MoteKind.Smoke, EffectLook.Steam, x, y, Sub * 2, 4, 60, 0, Turns.Whole, 30, lift: 50, size: 2);
+                break;
+            case ImpactKind.Kindle:
+                _effects.Spray(MoteKind.Flame, EffectLook.Fire, x, y, Air, 5, 140, 0, Turns.Whole, 14, lift: 80);
                 break;
             default:
                 if (effect.Blast > 0)
