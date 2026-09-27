@@ -29,7 +29,9 @@ namespace Wandcrawl.Core.Scenes;
 /// at the top of the screen, the music is at full Intensity, and the stairs lead down only once it is slain. The
 /// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
-/// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
+/// runs out the run is over, and the Game Over screen waits for the player to go back to the Hub. Every
+/// Floor begins with the Wizard falling in from above onto the middle of its start Room, held until it has
+/// landed (<see cref="Descent"/>). The
 /// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
 /// corner shows the Rooms discovered so far.
 /// </summary>
@@ -141,6 +143,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private int _over;
     private int _slain;
     private int _hitstop;
+
+    // Ticks since the Floor began, while the Wizard falls in and lands.
+    private int _arrived;
 
     // A dodge pressed during a Hitstop, kept for the first tick that moves the world again, so no press is lost (ADR 0006).
     private InputActions _dodge;
@@ -263,7 +268,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Enemies slain this run.</summary>
     public int Slain => _slain;
 
-    public bool RestartRequested { get; private set; }
+    public string? NextScene { get; private set; }
+
+    /// <summary>Whether the Wizard is still falling into the Floor or landing, and is held.</summary>
+    public bool Arriving => _arrived < Descent.ArrivalTicks;
 
     /// <summary>The Floor's Encounters.</summary>
     public EncounterSystem Encounters => _encounters;
@@ -315,14 +323,16 @@ public sealed class FloorScene : IPlayScene, IDisposable
             _advanced = false;
             _over = Math.Min(_over + 1, GameOverTicks);
             // A confirm that comes with a dodge is Space, mashed to blink in the fight just lost: only Enter, pad A or a click restarts.
-            RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
+            var asked = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
+            NextScene = asked ? HubScene.Name : null;
             _ticks++;
             _feel.Step(_ticks, input, false);
             return;
         }
 
         var introducing = Introducing;
-        if (_cleared == 0 && !introducing && ((!_map.IsOpen && Edit(input)) || Travel(input)))
+        var arriving = Arriving;
+        if (_cleared == 0 && !introducing && !arriving && ((!_map.IsOpen && Edit(input)) || Travel(input)))
         {
             _advanced = false;
             _feel.Step(_ticks, input, false);
@@ -357,6 +367,12 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (introducing)
         {
             Skip(input);
+            stepped = new TickInput(0, 0, input.PointerX, input.PointerY, InputActions.None, input.Aim);
+        }
+
+        if (arriving)
+        {
+            Arrive();
             stepped = new TickInput(0, 0, input.PointerX, input.PointerY, InputActions.None, input.Aim);
         }
 
@@ -436,6 +452,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         hasher.Add(_hitstop);
         hasher.Add((int)_dodge);
         hasher.Add(_slow);
+        hasher.Add(_arrived);
         Floor.AddTo(hasher);
         _encounters.AddTo(hasher);
         _run.HashState(hasher);
@@ -450,7 +467,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         var p = WizardPosition;
         var plan = Floor.Plan;
         var inv = CultureInfo.InvariantCulture;
-        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} ticks={_ticks}"));
+        writer.WriteLine(string.Create(inv, $"floor: depth={Floor.Depth} seed={plan.Seed} rooms={plan.Rooms.Count} doors={plan.Doors.Count} start={plan.Start} exit={plan.Exit} current={Floor.Current} cleared={_cleared} over={_over} slain={_slain} hitstop={_hitstop} dodge={(int)_dodge} slow={_slow} arrived={_arrived} ticks={_ticks}"));
         foreach (var room in plan.Rooms)
         {
             var doors = string.Join(' ', room.Doors.Select(d => string.Create(inv, $"{d}:{Floor.DoorAt(d).ToString().ToLowerInvariant()}->{plan.Beyond(d)}")));
@@ -512,8 +529,19 @@ public sealed class FloorScene : IPlayScene, IDisposable
         (x, y) = Body.NearestFit(_layer, x, y, WizardSystem.Radius);
         _run.World.Get<Position>(_wizard) = Position.FromCells(x, y);
         _run.World.Get<Health>(_wizard) = new Health(WizardHealth, WizardHealth);
+        _arrived = 0;
         _encounters.Begin(Floor, _run.Content);
         Floor.Update(_layer, x, y);
+    }
+
+    /// <summary>Counts the fall into the Floor on, with a thud, a shake and dust as the Wizard lands.</summary>
+    private void Arrive()
+    {
+        if (_arrived++ == Descent.Fall)
+        {
+            Cues.Raise(SoundCue.BossLand);
+            _feel.Land(_effects, WizardPosition);
+        }
     }
 
     /// <summary>
@@ -760,8 +788,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _props.Queue(_renderer, camera, target.Width, target.Height, _floorProps, lit: true, _ticks, _layer);
         _doorView.Queue(_renderer, Floor, camera, target.Width, target.Height, _ticks);
         QueueFloorLights(_renderer.Lights);
-
-        if (!_run.World.Get<Wizard>(_wizard).Vanished)
+        var at = Math.Max(0L, ((_arrived - 1L) * Motion.Full) + blend);
+        if (Arriving)
+        {
+            // Falling in from above the view, stretched, onto its shadow, then squashed as it lands.
+            var (sx, sy) = Descent.Squash(at);
+            _renderer.Sprites.AddWithWizard(_wizardSprites[0], wizard.CellX, wizard.CellY, Descent.Lift(at), sx, sy);
+        }
+        else if (!_run.World.Get<Wizard>(_wizard).Vanished)
         {
             var (sprite, flip) = FeelView.Pose(_run.Input, _run.World.Get<Wizard>(_wizard), _ticks, still: _cleared > 0 || _over > 0);
             var grace = Health.Grace;
@@ -776,7 +810,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _wandView.Queue(_renderer, _run.World, _motion, blend);
         _looseView.Queue(_renderer, _run.World, _ticks);
         _enemyView.Queue(_renderer, _run.World, _motion, blend, _ticks, wizard, Settings.Flashes);
-        _feel.QueueLantern(_renderer.Lights, wizard, now, blend);
+        // The lantern rides with the falling body, so its pool follows it down rather than waiting on the floor.
+        var lantern = Arriving ? Position.FromCells(wizard.CellX, wizard.CellY - Descent.Lift(at)) : wizard;
+        _feel.QueueLantern(_renderer.Lights, lantern, Arriving ? lantern : now, blend);
         if (Settings.Flashes)
         {
             _effects.QueueLights(_renderer.Lights, blend);
@@ -826,12 +862,17 @@ public sealed class FloorScene : IPlayScene, IDisposable
         {
             _view.DrawGameOver(target, Floor.Depth, _slain, _over >= GameOverTicks);
         }
+
+        if (Arriving)
+        {
+            UiDraw.Fade(target, Descent.ArrivalDark(at));
+        }
     }
 
     /// <summary>The Wand's corner and the Reticle at the pointer over the drawn world and the Floor's interface, or the Wand Editing Screen, or its refusal.</summary>
     private void DrawOverlay(Framebuffer target, int pointerX, int pointerY)
     {
-        if (_cleared > 0 || _over > 0 || _intro is not null)
+        if (_cleared > 0 || _over > 0 || _intro is not null || Arriving)
         {
             return;
         }

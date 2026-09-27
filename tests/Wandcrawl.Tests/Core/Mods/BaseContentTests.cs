@@ -10,7 +10,7 @@ public class BaseContentTests
     [Fact]
     public void The_base_game_registers_its_scenes_in_a_fixed_order()
     {
-        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name, FloorScene.Name, EffectsScene.Name], Content.Base.SceneNames());
+        Assert.Equal([TestPatternScene.Name, MaterialScene.Name, RoomScene.Name, CryptScene.Name, FloorScene.Name, EffectsScene.Name, HubScene.Name, HubScene.PrologueName], Content.Base.SceneNames());
         Assert.All(Content.Base.Scenes.Ids, id => Assert.Equal(NamespacedId.Base, id.Mod));
     }
 
@@ -25,7 +25,7 @@ public class BaseContentTests
     [Fact]
     public void Every_play_scene_the_shell_can_start_is_registered()
     {
-        foreach (var scene in (string[])[RoomScene.Name, FloorScene.Name])
+        foreach (var scene in (string[])[RoomScene.Name, FloorScene.Name, HubScene.Name, HubScene.PrologueName])
         {
             using var host = new SimulationHost(Content.Base.CreateScene(scene, 1));
 

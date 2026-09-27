@@ -30,6 +30,7 @@ internal sealed class FeelView(WandView wand)
     private const float HitTrauma = 0.2f;
     private const float KillTrauma = 0.45f;
     private const float HurtTrauma = 0.7f;
+    private const float LandTrauma = 0.35f;
 
     // The view leans 1/LeanShare of the way from its center to the pointer, closing 1/LeanEase of the gap each tick.
     private const int LeanShare = 8;
@@ -166,6 +167,21 @@ internal sealed class FeelView(WandView wand)
 
     /// <summary>Shakes the view by <paramref name="percent"/> of the most trauma, as a Boss lands or roars.</summary>
     public void Shake(int percent) => _shake.Add(percent / 100f);
+
+    /// <summary>
+    /// The Wizard landing from a fall at <paramref name="at"/>: the view shakes, and dust and chips skid away to either side
+    /// along the ground from its feet, clear of the body.
+    /// </summary>
+    public void Land(Effects effects, Position at)
+    {
+        _shake.Add(LandTrauma);
+        foreach (var side in (int[])[Turns.Whole / 4, 3 * Turns.Whole / 4])
+        {
+            var foot = at.X + ((side < Turns.Whole / 2 ? 5 : -5) * Position.SubCells);
+            effects.Spray(MoteKind.Smoke, EffectLook.Dust, foot, at.Y, 0, 5, 220, side, 300, 22, lift: 2, size: 2);
+            effects.Spray(MoteKind.Debris, EffectLook.Dust, at.X, at.Y, 0, 3, 180, side, 500, 26, lift: 40);
+        }
+    }
 
     /// <summary>The Wizard hurt on this tick.</summary>
     public void Hurt()

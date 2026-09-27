@@ -64,8 +64,8 @@ Anything in the world that is not a Cell, such as the Wizard, enemies and Projec
 _Avoid_: Actor, object
 
 **Wizard**:
-The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
-_Avoid_: Hero, player (when meaning the Entity), avatar
+The character the player controls; there is one player. The dungeon's old master, the Dreadlord, beaten by the Hero. The player moves the Wizard, aims its Wand and casts.
+_Avoid_: player (when meaning the Entity), avatar
 
 **Blink**:
 The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it.
@@ -260,6 +260,22 @@ The small map in the corner of the screen showing the Rooms of the Floor discove
 The Floor's map drawn large, opened where the Wizard has Haste, on which picking a cleared Room takes the Wizard there at once.
 _Avoid_: Fast travel, teleport
 
+**Hub**:
+The Wizard's throne hall, where the Hero beat it. The game starts there, and a run over returns there. The Wizard sets off down after what it lost by the Trapdoor.
+_Avoid_: Lobby, town
+
+**Hero**:
+The knight who beat the Wizard in its throne hall, drained its power, took its hoard and went down into the dungeon through the Trapdoor. Seen in the Prologue.
+_Avoid_: Adventurer, knight (as a name)
+
+**Prologue**:
+The game's opening, played in the Hub before the player takes the Wizard: the Hero strikes it down, drains its power, plunders its hoards and leaves by the Trapdoor, and the Wizard rises alone.
+_Avoid_: Cutscene
+
+**Trapdoor**:
+The hatch in the floor of the Hub. The Wizard hops down through it to begin a run.
+_Avoid_: Hatch
+
 ### Combat
 
 **Enemy**:
@@ -315,7 +331,7 @@ A glob of a Material an enemy throws in an arc over everything, landing where it
 Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
 **Game Over**:
-The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
+The screen shown when the Wizard's Health runs out. The run is over; the Wizard returns to the Hub, on a new seed, when the player asks.
 
 ### Play
 

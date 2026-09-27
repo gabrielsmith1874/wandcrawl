@@ -106,7 +106,7 @@ public class EncounterTests
     }
 
     [Fact]
-    public void When_the_wizard_dies_the_world_holds_still_and_a_press_after_the_game_over_screen_asks_for_the_next_run()
+    public void When_the_wizard_dies_the_world_holds_still_and_a_press_after_the_game_over_screen_asks_for_the_hub()
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base));
         var scene = (FloorScene)host.Scene;
@@ -120,13 +120,13 @@ public class EncounterTests
         for (var i = 0; i < FloorScene.GameOverTicks - 2; i++)
         {
             host.Step(press);
-            Assert.False(scene.RestartRequested);
+            Assert.Null(scene.NextScene);
         }
 
         host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.Cast));
-        Assert.False(scene.RestartRequested);
+        Assert.Null(scene.NextScene);
         host.Step(press);
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
         Assert.Equal((at, hash), (scene.WizardPosition, scene.Layer.Hash()));
     }
 
@@ -142,13 +142,13 @@ public class EncounterTests
 
         // Space sends both a confirm and a dodge.
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm | InputActions.Dodge));
-        Assert.False(scene.RestartRequested);
+        Assert.Null(scene.NextScene);
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
     }
 
     [Fact]
-    public void The_session_starts_the_next_run_on_a_new_seed_when_the_scene_asks()
+    public void The_session_returns_to_the_hub_on_a_new_seed_when_the_run_is_over()
     {
         using var session = new PlaySession(new MemorySettingsStore(), new Settings(), FloorScene.Name, 7, Content.Base);
         session.AdvanceFrame(default);
@@ -162,9 +162,8 @@ public class EncounterTests
         Assert.Same(scene, session.Scene);
         session.AdvanceFrame(new TickInput(0, 0, 0, 0, InputActions.PointerPressed));
 
-        Assert.Equal(8UL, session.Seed);
-        Assert.NotSame(scene, session.Scene);
-        Assert.False(((FloorScene)session.Scene).Over);
+        Assert.Equal((HubScene.Name, 8UL), (session.SceneName, session.Seed));
+        Assert.IsType<HubScene>(session.Scene);
     }
 
     [Fact]

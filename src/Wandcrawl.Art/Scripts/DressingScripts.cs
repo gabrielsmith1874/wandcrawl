@@ -21,7 +21,7 @@ internal static class DressingScripts
         for (var f = 0; f < SpriteNames.FlameFrames; f++)
         {
             yield return new Sprite(SpriteNames.Torch(f), Torch(f), 3, 15);
-            yield return new Sprite(SpriteNames.Candles(f), Candles(f), 5, 10);
+            yield return new Sprite(SpriteNames.Candles(f), Candles(f), 6, 12);
         }
 
         yield return new Sprite(SpriteNames.Banner, Banner(), 5, 25);
@@ -179,33 +179,37 @@ internal static class DressingScripts
         return c;
     }
 
-    /// <summary>Three stubby candles in a pool of wax, their flames drawn over the outline so they glow against the dark.</summary>
-    /// <param name="frame">Which way the three flames lean.</param>
+    /// <summary>
+    /// Four tall candles of bone-white wax in a pool of melted wax, each stick two pixels wide and outlined on its own,
+    /// wax running down their sides; each flame a hot core under an orange tip, drawn over the outline so it glows.
+    /// </summary>
+    /// <param name="frame">Which way the flames lean.</param>
     private static Canvas Candles(int frame)
     {
-        var c = new Canvas(11, 11);
-        (int X, int Top)[] candles = [(1, 6), (4, 4), (7, 7)];
-        c.Ball(5.5, 9.4, 5, 1.3, Palette.Gold, ambient: 0.3, bias: 0.25);
+        var c = new Canvas(13, 14);
+        (int X, int Top)[] candles = [(1, 7), (4, 5), (7, 8), (10, 6)];
+        for (var x = 1; x <= 11; x++)
+        {
+            c.Put(x, 12, Palette.Bone, 0.25);
+        }
         foreach (var (x, top) in candles)
         {
-            for (var y = top; y <= 9; y++)
+            for (var y = top; y <= 11; y++)
             {
-                c.Put(x, y, Palette.Gold, 0.95);
-                c.Put(x + 1, y, Palette.Gold, 0.72);
-                c.Put(x + 2, y, Palette.Gold, 0.55);
+                c.Put(x, y, Palette.Bone, y == top ? 0.55 : 0.45);
+                c.Put(x + 1, y, Palette.Bone, y == top ? 0.35 : 0.25);
             }
 
-            c.Put(x + 1, top, Palette.Gold, 1);
+            c.Put(x + 1, top + 2 + (x % 3), Palette.Bone, 0.3);
         }
 
         c.Outline(Palette.Outline);
         foreach (var (x, top) in candles)
         {
             var lean = (frame + x) % 2;
-            c.Set(x + 1, top - 1, Palette.Outline);
-            c.Put(x + lean, top - 2, Palette.Fire, 1);
-            c.Put(x + 1, top - 2, Palette.Fire, 0.85);
-            c.Put(x + 1 - lean, top - 3, Palette.Fire, 0.7);
+            c.Set(x, top - 1, Palette.Fire[4]);
+            c.Set(x + lean, top - 2, Palette.Fire[5]);
+            c.Set(x + lean, top - 3, Palette.Fire[6]);
         }
 
         return c;
