@@ -11,16 +11,13 @@ public class BaseSpellsTests
     private static SpellDef Spell(string name) => Content.Base.Spells.Get(NamespacedId.Of(name));
 
     [Fact]
-    public void The_mvp_spells_are_registered_with_their_kinds_and_sprites()
+    public void The_base_spells_are_registered_with_their_kinds_and_sprites()
     {
         Assert.Equal(BaseSpells.Names, Content.Base.Spells.Ids.Select(id => id.Name));
-        Assert.Equal(SpellKind.Projectile, Spell(BaseSpells.SparkBolt).Kind);
-        Assert.Equal(SpellKind.Projectile, Spell(BaseSpells.BouncingBurst).Kind);
-        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.Trigger).Kind);
+        Assert.Equal(
+            [BaseSpells.SparkBolt, BaseSpells.BouncingBurst, BaseSpells.Lightning, BaseSpells.Fireball],
+            Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Projectile).Select(s => s.Id.Name));
         Assert.True(Spell(BaseSpells.Trigger).Trigger);
-        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.DamagePlus).Kind);
-        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.FireTrail).Kind);
-        Assert.Equal(SpellKind.Modifier, Spell(BaseSpells.DoubleSpell).Kind);
 
         foreach (var spell in Content.Base.Spells.All)
         {
@@ -37,15 +34,76 @@ public class BaseSpellsTests
     }
 
     [Fact]
-    public void The_modifiers_add_damage_a_fire_trail_and_a_copy_and_raise_the_cost()
+    public void Lightning_chains_and_a_fireball_explodes_and_ignites_by_default()
+    {
+        Assert.Equal(3, Spell(BaseSpells.Lightning).Projectile.Chains);
+        Assert.True(Spell(BaseSpells.Fireball).Projectile.Blast > 0);
+        Assert.True(Spell(BaseSpells.Fireball).Projectile.Ignites);
+        Assert.Equal(0, Spell(BaseSpells.SparkBolt).Projectile.Chains + Spell(BaseSpells.SparkBolt).Projectile.Blast);
+    }
+
+    [Fact]
+    public void Every_modifier_raises_the_cost_and_fire_trail_sets_a_fire_trail()
     {
         var bolt = Spell(BaseSpells.SparkBolt).Projectile;
 
-        Assert.Equal(bolt.Damage + 10, Spell(BaseSpells.DamagePlus).Modify!(bolt).Damage);
         Assert.Equal(MaterialId.Fire, Spell(BaseSpells.FireTrail).Modify!(bolt).Trail);
-        Assert.Equal(1, Spell(BaseSpells.DoubleSpell).ExtraProjectiles);
-        Assert.True(Spell(BaseSpells.BouncingBurst).Projectile.Bounces > 0);
         Assert.All(Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Modifier), s => Assert.True(s.ManaMultiplier > 100));
+    }
+
+    [Theory]
+    [InlineData(BaseSpells.ProjectilePlus, 1, 2)]
+    [InlineData(BaseSpells.DamagePlus, 10, 15)]
+    [InlineData(BaseSpells.AreaPlus, 50, 75)]
+    [InlineData(BaseSpells.ChainPlus, 1, 2)]
+    [InlineData(BaseSpells.RicochetPlus, 2, 3)]
+    [InlineData(BaseSpells.ForkPlus, 2, 3)]
+    [InlineData(BaseSpells.HomingPlus, 68, 136)]
+    [InlineData(BaseSpells.ExplodePlus, 10, 14)]
+    [InlineData(BaseSpells.PiercePlus, 1, 2)]
+    [InlineData(BaseSpells.SpeedPlus, 40, 60)]
+    [InlineData(BaseSpells.DurationPlus, 50, 75)]
+    public void Two_of_a_modifier_combine_into_its_stronger_form_of_the_same_family(string name, int one, int two)
+    {
+        var (modifier, stronger) = (Spell(name), Spell(BaseSpells.Stronger(name)));
+
+        Assert.Equal((one, two), (Gain(name, modifier), Gain(name, stronger)));
+        Assert.Equal(stronger.Id, modifier.CombinesInto);
+        Assert.Null(stronger.CombinesInto);
+        Assert.Equal(modifier.Id, stronger.FamilyId);
+        Assert.Equal(modifier.Id, modifier.FamilyId);
+        Assert.True(stronger.ManaMultiplier > modifier.ManaMultiplier);
+        Assert.Equal(modifier.CastDelay, stronger.CastDelay);
+    }
+
+    [Fact]
+    public void Only_the_first_form_of_a_combining_modifier_lies_on_pedestals()
+    {
+        var spells = Content.Base.Spells;
+        var excluded = spells.Handles.Where(spells.IsExcluded).Select(h => spells[h].Id.Name);
+
+        Assert.Equal(BaseSpells.Combining.Select(BaseSpells.Stronger), excluded);
+    }
+
+    /// <summary>What <paramref name="modifier"/> of the Family <paramref name="name"/> adds to a plain bolt, in that Family's own unit: percent for speed and lifetime.</summary>
+    private static int Gain(string name, SpellDef modifier)
+    {
+        var bolt = new ProjectileStats(Damage: 3, Speed: 1000, Lifetime: 100);
+        var p = modifier.Modify?.Invoke(bolt) ?? bolt;
+        return name switch
+        {
+            BaseSpells.ProjectilePlus => modifier.ExtraProjectiles,
+            BaseSpells.DamagePlus => p.Damage - bolt.Damage,
+            BaseSpells.AreaPlus => p.Area,
+            BaseSpells.ChainPlus => p.Chains,
+            BaseSpells.RicochetPlus => p.Bounces,
+            BaseSpells.ForkPlus => p.Forks,
+            BaseSpells.HomingPlus => p.Homing,
+            BaseSpells.ExplodePlus => p.Blast,
+            BaseSpells.PiercePlus => p.Pierces,
+            BaseSpells.SpeedPlus => (p.Speed * 100 / bolt.Speed) - 100,
+            _ => (p.Lifetime * 100 / bolt.Lifetime) - 100,
+        };
     }
 
     [Fact]
@@ -79,6 +137,9 @@ public class BaseSpellsTests
     [InlineData("spark-bolt+trigger/damage-plus")]
     [InlineData("spark-bolt+trigger/spark-bolt/spark-bolt")]
     [InlineData("spark-bolt+damage-plus+fire-trail+trigger")]
+    [InlineData("spark-bolt+damage-plus+damage-plus")]
+    [InlineData("spark-bolt+damage-plus-plus+damage-plus")]
+    [InlineData("spark-bolt+trigger+trigger")]
     public void A_deck_that_puts_a_spell_where_it_cannot_go_is_refused(string place)
     {
         Assert.ThrowsAny<ArgumentException>(() => BaseSpells.Make(Content.Base, BaseSpells.StartingStats, [place], new Rng(1)));
@@ -87,7 +148,7 @@ public class BaseSpellsTests
     [Fact]
     public void A_wand_spelled_out_is_made_again_alike()
     {
-        string[] deck = ["spark-bolt+damage-plus+trigger/bouncing-burst", "-+fire-trail", "bouncing-burst+double-spell"];
+        string[] deck = ["spark-bolt+damage-plus+trigger/bouncing-burst", "-+fire-trail", "bouncing-burst+projectile-plus"];
         var wand = BaseSpells.Make(Content.Base, BaseSpells.StartingStats, deck, new Rng(1));
 
         Assert.Equal(deck, BaseSpells.Spell(Content.Base.Spells, wand));

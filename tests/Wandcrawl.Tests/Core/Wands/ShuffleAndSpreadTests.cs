@@ -6,7 +6,7 @@ namespace Wandcrawl.Tests.Core.Wands;
 
 public class ShuffleAndSpreadTests
 {
-    private static readonly string[] Spells = ["spark-bolt+trigger/free-bolt", "bouncing-burst", "free-bolt+double-spell", "dear-bolt", "spark-bolt+damage-plus", "slow-bolt", "free-bolt"];
+    private static readonly string[] Spells = ["spark-bolt+trigger/free-bolt", "bouncing-burst", "free-bolt+projectile-plus", "dear-bolt", "spark-bolt+damage-plus", "slow-bolt", "free-bolt"];
 
     private static ulong Hash(Wand wand)
     {
@@ -83,7 +83,7 @@ public class ShuffleAndSpreadTests
         var stats = Stats with { Spread = 40, Mana = 1000 };
         for (ulong seed = 0; seed < 20; seed++)
         {
-            var cast = Seeded(stats, seed, "free-bolt+double-spell+trigger/free-bolt").Cast();
+            var cast = Seeded(stats, seed, "free-bolt+projectile-plus+trigger/free-bolt").Cast();
 
             Assert.Equal(2, cast.Projectiles.Count);
             var payload = Assert.Single(cast.Projectiles[0].Payload!);
@@ -96,7 +96,7 @@ public class ShuffleAndSpreadTests
     public void Each_copy_rolls_its_own_spread()
     {
         var stats = Stats with { Spread = 40, Mana = 1000 };
-        var casts = Enumerable.Range(0, 20).Select(seed => Seeded(stats, (ulong)seed, "free-bolt+double-spell").Cast()).ToList();
+        var casts = Enumerable.Range(0, 20).Select(seed => Seeded(stats, (ulong)seed, "free-bolt+projectile-plus").Cast()).ToList();
 
         Assert.Contains(casts, c => c.Projectiles[0].Offset != c.Projectiles[1].Offset);
     }

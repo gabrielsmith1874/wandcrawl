@@ -65,6 +65,9 @@ public sealed class Effects
     /// <summary>Most burst lights queued in one frame, the newest first.</summary>
     public const int MostLights = 6;
 
+    /// <summary>Most arcs alive at once; a new one past it replaces the oldest.</summary>
+    public const int ArcCapacity = 32;
+
     private const int Sub = Position.SubCells;
 
     // The widest a puff of smoke swells, and the most any shape reaches, in Cells.
@@ -77,6 +80,7 @@ public sealed class Effects
 
     private readonly MoteState[] _motes = new MoteState[Capacity];
     private readonly BurstState[] _bursts = new BurstState[BurstCapacity];
+    private readonly ArcState[] _arcs = new ArcState[ArcCapacity];
     private uint _random;
 
     /// <param name="seed">Seeds its own random source, which no simulation stream shares.</param>
@@ -87,6 +91,9 @@ public sealed class Effects
 
     /// <summary>Bursts alive.</summary>
     public int Bursts { get; private set; }
+
+    /// <summary>Arcs alive.</summary>
+    public int Arcs { get; private set; }
 
     /// <summary>Motes refused since the pool was made because it was full or thinning.</summary>
     public long Dropped { get; private set; }
@@ -192,9 +199,40 @@ public sealed class Effects
         Spray(MoteKind.Smoke, EffectLook.Smoke, sx, sy, rise, 2 + (radius / 6), radius * 6, 0, Turns.Whole, 46, lift: 50, size: 1 + (radius / 8));
     }
 
+    /// <summary>
+    /// A bolt of lightning leaping from world Cell (<paramref name="x0"/>, <paramref name="y0"/>) to (<paramref name="x1"/>,
+    /// <paramref name="y1"/>), <paramref name="height"/> Cells above the ground: a jagged white-hot line with a glow either
+    /// side, which flickers into a new shape every tick for <paramref name="life"/> ticks, flashing where it strikes.
+    /// </summary>
+    public void Arc(EffectLook look, int x0, int y0, int x1, int y1, int height, int life = 8)
+    {
+        if (Arcs == ArcCapacity)
+        {
+            Array.Copy(_arcs, 1, _arcs, 0, ArcCapacity - 1);
+            Arcs--;
+        }
+
+        _arcs[Arcs++] = new ArcState { X0 = x0, Y0 = y0, X1 = x1, Y1 = y1, Height = Math.Max(0, height), Life = (short)Math.Max(1, life), Seed = (uint)Next(int.MaxValue), Look = look };
+        var (sx, sy, rise) = ((x1 * Sub) + (Sub / 2), (y1 * Sub) + (Sub / 2), Math.Max(0, height) * Sub);
+        Burst(look, sx, sy, rise, 4, life, BurstParts.Core, 28, 360);
+        Spray(MoteKind.Spark, look, sx, sy, rise, 5, 280, 0, Turns.Whole, 10, lift: 90);
+    }
+
     /// <summary>Ages everything by one tick and moves the motes; the spent ones go, in a fixed order.</summary>
     public void Step()
     {
+        var arcs = 0;
+        for (var i = 0; i < Arcs; i++)
+        {
+            var a = _arcs[i];
+            if (++a.Age < a.Life)
+            {
+                _arcs[arcs++] = a;
+            }
+        }
+
+        Arcs = arcs;
+
         var kept = 0;
         for (var i = 0; i < Count; i++)
         {
@@ -224,8 +262,8 @@ public sealed class Effects
         Bursts = kept;
     }
 
-    /// <summary>Forgets every mote and burst, as when a Floor is left.</summary>
-    public void Clear() => (Count, Bursts) = (0, 0);
+    /// <summary>Forgets every mote, burst and arc, as when a Floor is left.</summary>
+    public void Clear() => (Count, Bursts, Arcs) = (0, 0, 0);
 
     /// <summary>Queues the Light Flashes of the newest bursts for a frame <paramref name="blend"/>/<see cref="Motion.Full"/> of the way to the latest tick.</summary>
     public void QueueLights(LightList lights, int blend = Motion.Full)
@@ -277,6 +315,11 @@ public sealed class Effects
         for (var i = 0; i < Bursts; i++)
         {
             DrawBurst(target, camera, in _bursts[i], blend);
+        }
+
+        for (var i = 0; i < Arcs; i++)
+        {
+            DrawArc(target, camera, in _arcs[i]);
         }
 
         for (var i = 0; i < Count; i++)
@@ -466,6 +509,42 @@ public sealed class Effects
         }
     }
 
+    /// <summary>
+    /// An arc as it flickers at its age: a line zigzagging from end to end, each joint thrown sideways by a hash of its seed
+    /// and age, its core the hottest color while it is young, a dimmer glow a pixel either side, and a spur off one joint.
+    /// </summary>
+    private static void DrawArc(Framebuffer target, Camera camera, in ArcState a)
+    {
+        var (x0, y0) = (camera.ScreenX(a.X0), camera.ScreenY(a.Y0 - a.Height));
+        var (x1, y1) = (camera.ScreenX(a.X1), camera.ScreenY(a.Y1 - a.Height));
+        var (dx, dy) = (x1 - x0, y1 - y0);
+        var length = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy)));
+        var joints = Math.Clamp(length / 6, 2, 16);
+        var t = a.Age * 256 / a.Life;
+        var colors = a.Look.Colors;
+        var (core, glow) = (t < 96 ? colors[colors.Count - 1] : colors.At(Ramp.Max - (t / 3), x0, y0), colors.At(Ramp.Max - 60 - (t / 2), x0, y0));
+        var (px, py) = (x0, y0);
+        for (var j = 1; j <= joints; j++)
+        {
+            // Sideways off the straight line, across it: (-dy, dx) scaled to at most 3 pixels.
+            var side = j == joints ? 0 : Jag(a.Seed, (a.Age * 31) + j);
+            var (nx, ny) = (x0 + (dx * j / joints) - (dy * side / length), y0 + (dy * j / joints) + (dx * side / length));
+            target.Line(px + 1, py, nx + 1, ny, glow);
+            target.Line(px, py + 1, nx, ny + 1, glow);
+            target.Line(px, py, nx, ny, core);
+            if (j == 1 + (int)(a.Seed % (uint)joints) && j < joints)
+            {
+                var spur = Jag(a.Seed, a.Age + 97);
+                target.Line(nx, ny, nx + (spur * 2) - (dy * 4 / length), ny + 3 + (dx * 4 / length), glow);
+            }
+
+            (px, py) = (nx, ny);
+        }
+    }
+
+    /// <summary>A throw of -3 to 3 pixels from a hash of <paramref name="seed"/> and <paramref name="i"/>.</summary>
+    private static int Jag(uint seed, int i) => (int)((((seed ^ ((uint)i * 0x9E3779B1u)) * 0x85EBCA6Bu) >> 16) % 7) - 3;
+
     /// <summary>Half the width of row <paramref name="dy"/> of a disc of <paramref name="radius"/>, as <see cref="Primitives.Disc"/> rounds it; -1 past it.</summary>
     private static int HalfWidth(int radius, int dy) => Math.Abs(dy) > radius ? -1 : DiscHalves[(Math.Min(radius, Reach) * (Reach + 1)) + Math.Abs(dy)];
 
@@ -560,6 +639,19 @@ public sealed class Effects
         public short Life;
         public MoteKind Kind;
         public byte Size;
+        public EffectLook Look;
+    }
+
+    private struct ArcState
+    {
+        public int X0;
+        public int Y0;
+        public int X1;
+        public int Y1;
+        public int Height;
+        public short Age;
+        public short Life;
+        public uint Seed;
         public EffectLook Look;
     }
 

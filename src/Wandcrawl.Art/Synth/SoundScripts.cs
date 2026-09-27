@@ -270,6 +270,26 @@ public static class SoundScripts
         {
             Reverb = new(0.35, 0.8, 0.4),
         },
+        // Lightning: a buzzing crack, a sizzle of static and a bright zing falling away.
+        SoundCue.Zap => new(
+            -28,
+            new Layer { Osc = Osc.White, Filter = FilterMode.HighPass, Cutoff = Near(r, 4000, 0.15), Decay = 0.02, Gain = 0.7 },
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 120, 0.1), Unison = 3, Detune = 40, Filter = FilterMode.BandPass, Cutoff = 2400, Resonance = 1.2, Attack = 0.002, Decay = 0.12, Tremolo = 0.7, TremoloRate = 60, Drive = 0.8, Gain = 0.6 },
+            new Layer { Osc = Osc.Crackle, Pitch = 1400, Filter = FilterMode.BandPass, Cutoff = Near(r, 6000, 0.1), Decay = 0.18, Gain = 0.45 },
+            new Layer { Osc = Osc.Triangle, Pitch = Near(r, 2600, 0.08), PitchEnd = 900, Glide = 0.08, Decay = 0.1, Gain = 0.2 })
+        {
+            Reverb = new(0.12, 0.35),
+        },
+        // A Blast: a deep boom, a roar of fire and debris rattling down after.
+        SoundCue.Explosion => new(
+            -27,
+            new Layer { Osc = Osc.White, Filter = FilterMode.LowPass, Cutoff = Near(r, 3000, 0.1), CutoffEnd = 300, Sweep = 0.3, Attack = 0.001, Decay = 0.35, Drive = 0.9, Gain = 0.8 },
+            new Layer { Pitch = Near(r, 75, 0.08), PitchEnd = 34, Glide = 0.3, Attack = 0.002, Decay = 0.55, Drive = 1, Gain = 0.9 },
+            new Layer { Osc = Osc.Pink, Filter = FilterMode.BandPass, Cutoff = Near(r, 500, 0.15), CutoffEnd = 1800, Sweep = 0.15, Resonance = 0.8, Attack = 0.01, Decay = 0.5, Drive = 0.7, Gain = 0.6 },
+            new Layer { Start = 0.05, Osc = Osc.Crackle, Pitch = 320, Filter = FilterMode.BandPass, Cutoff = 2400, Decay = 0.6, Gain = 0.4 })
+        {
+            Reverb = new(0.3, 0.7, 0.4),
+        },
         _ => throw new ArgumentOutOfRangeException(nameof(cue), cue, "No Sound Script for this cue."),
     };
 

@@ -22,7 +22,7 @@ public enum EditRefusal : byte
 /// The Wand editing screen's state, stepped by Tick Inputs: whether it is open, the slot highlighted
 /// (a place, a Socket, an open Payload Socket, or the drop well), the Spell picked up, and why it last
 /// refused to open. Keys or the stick move the highlight to the nearest slot that way, and Confirm picks
-/// a Spell up and puts it down, swapping it with what was there when each fits; the pointer drags a
+/// a Spell up and puts it down, combining it with the same Modifier there, else swapping it with what was there when each fits; the pointer drags a
 /// Spell, or clicks it up and clicks it down. A Spell put in the drop well leaves the Wand. One staff holds
 /// <see cref="PerRow"/> places; the screen has room for one staff, so a larger Capacity needs a new layout. Simulation
 /// state: its changes reach the Wand, so it is hashed, and its scene holds the world still while it is
@@ -285,22 +285,23 @@ public sealed class WandEditor : IStateHashed
     }
 
     /// <summary>
-    /// Puts the Spell held down at <paramref name="slot"/>, swapping it with what is there, or drops it in the drop well.
-    /// When either would not fit where it goes, nothing moves, the Spell stays held and the refusal sounds.
+    /// Puts the Spell held down at <paramref name="slot"/>: onto the same Modifier it combines them, else it swaps with what
+    /// is there, or it drops in the drop well. When either would not fit where it goes, nothing moves, the Spell stays held and the refusal sounds.
     /// </summary>
     private bool PutDown(Wand wand, int slot)
     {
+        var combined = false;
         if (slot >= wand.Slots.Count)
         {
             Dropped = wand.Take(Held);
         }
-        else if (slot != Held && !wand.Swap(Held, slot))
+        else if (slot != Held && !(combined = wand.Combine(Held, slot)) && !wand.Swap(Held, slot))
         {
             Sound = SoundCue.Refused;
             return false;
         }
 
-        (Held, Dragging, Highlight, Sound) = (-1, false, slot, SoundCue.Click);
+        (Held, Dragging, Highlight, Sound) = (-1, false, slot, combined ? SoundCue.SpellFound : SoundCue.Click);
         return true;
     }
 }

@@ -7,8 +7,8 @@ namespace Wandcrawl.Art.Scripts;
 /// <summary>
 /// What the Wand puts on screen: the Wand itself, floating by the Wizard pointing eight ways (a wooden rod with a gold
 /// collar under a burning orb, pivoted on the orb), the Projectiles facing eight ways (a violet Spark Bolt with its
-/// tail, the gold Bouncing Burst), each Spell's icon for the
-/// interface, the aim's reticle and the straw training dummy with its hit flash.
+/// tail, the gold Bouncing Burst, a zigzag of Lightning, a Fireball trailing flame), each Spell's icon for the
+/// interface (a combining Modifier's stronger form marked with a gold cross), the aim's reticle and the straw training dummy with its hit flash.
 /// </summary>
 internal static class WandScripts
 {
@@ -29,6 +29,8 @@ internal static class WandScripts
         {
             yield return new Sprite(SpriteNames.Projectile(SpriteNames.SparkLook, d), Streak(d, Palette.Arcane, 1.5), Mid, Mid);
             yield return new Sprite(SpriteNames.Projectile(SpriteNames.BurstLook, d), Burst(d), Mid, Mid);
+            yield return new Sprite(SpriteNames.Projectile(SpriteNames.LightningLook, d), Bolt(d), Mid, Mid);
+            yield return new Sprite(SpriteNames.Projectile(SpriteNames.FireballLook, d), Fireball(d), Mid, Mid);
         }
 
         foreach (var (name, icon) in Icons())
@@ -98,18 +100,79 @@ internal static class WandScripts
         return c;
     }
 
+    /// <summary>A bolt of lightning: a zigzag crackling back from a white-hot head.</summary>
+    private static Canvas Bolt(int d)
+    {
+        var c = new Canvas(9, 9);
+        var (hx, hy) = Heading(d);
+        var (px, py) = (Mid + 0.5, Mid + 0.5);
+        for (var i = 1; i <= 4; i++)
+        {
+            var side = i % 2 == 0 ? 0.0 : i % 4 == 1 ? 1.3 : -1.3;
+            var (x, y) = (Mid + 0.5 - (hx * i) - (hy * side), Mid + 0.5 - (hy * i) + (hx * side));
+            c.Line((int)Math.Floor(px), (int)Math.Floor(py), (int)Math.Floor(x), (int)Math.Floor(y), Palette.Frost[i < 3 ? ^2 : ^3]);
+            (px, py) = (x, y);
+        }
+
+        c.Ball(Mid + 0.5, Mid + 0.5, 1.2, 1.2, Palette.Frost, ambient: 0.8, bias: 0.3);
+        c.Set(Mid, Mid, Palette.Flash[^1]);
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
+    /// <summary>A ball of fire, white-hot at its heart, trailing tongues of flame.</summary>
+    private static Canvas Fireball(int d)
+    {
+        var c = new Canvas(9, 9);
+        var (hx, hy) = Heading(d);
+        for (var i = 3; i >= 1; i--)
+        {
+            var r = 1.7 - (i * 0.3);
+            c.Ball(Mid + 0.5 - (hx * i * 1.2), Mid + 0.5 - (hy * i * 1.2), r, r, Palette.Fire, ambient: 0.55 - (i * 0.12), bias: -i * 0.05);
+        }
+
+        c.Ball(Mid + 0.5, Mid + 0.5, 2.3, 2.3, Palette.Fire, ambient: 0.6, bias: 0.25);
+        c.Set(Mid, Mid, Palette.Fire[^1]);
+        c.Outline(Palette.Outline);
+        return c;
+    }
+
     private static IEnumerable<(string Name, Canvas Icon)> Icons()
     {
         yield return (BaseSpells.SparkBolt, Glyph(Palette.Arcane, ["....hh.", "...hL..", "..hL...", ".LM....", "LM.....", "M......"]));
         yield return (BaseSpells.BouncingBurst, Glyph(Palette.Gold, [".......", "..hh...", ".hLLM..", ".LLMM..", "..MM...", "M.....M", ".M.M.M."]));
+        yield return (BaseSpells.Lightning, Glyph(Palette.Frost, ["....hhL", "...hL..", "..hL...", ".hLLLh.", "...LM..", "..LM...", ".M....."]));
+        yield return (BaseSpells.Fireball, Glyph(Palette.Fire, ["...h.h.", "..hL.L.", ".hLLLh.", ".LLMMM.", ".LMMMM.", "..MMM.."]));
         yield return (BaseSpells.Trigger, Glyph(Palette.Frost, ["L..h..L", ".L.h.L.", "..hLh..", "hhLMLhh", "..hLh..", ".M.M.M.", "MMMMMMM"]));
-        yield return (BaseSpells.DamagePlus, Glyph(Palette.Blood, ["..hL...", "..LM...", "hhLMMM.", "LLMMMM.", "..MM...", "..MM..."]));
         yield return (BaseSpells.FireTrail, Glyph(Palette.Fire, ["...h...", "..hL...", "..LL.h.", ".hLMML.", ".LMMMM.", "MMMMMMM"]));
-        yield return (BaseSpells.DoubleSpell, Glyph(Palette.Arcane, [".h...h.", "hLM.hLM", "LMM.LMM", ".M...M.", ".......", "hhhhhhh"]));
+        foreach (var (name, ramp, rows) in Combining())
+        {
+            yield return (name, Glyph(ramp, rows));
+            yield return (BaseSpells.Stronger(name), Glyph(ramp, rows, stronger: true));
+        }
     }
 
-    /// <summary>A 9x9 icon from a 7-wide glyph: h the highlight, L light, M the middle of <paramref name="ramp"/>, outlined.</summary>
-    private static Canvas Glyph(Ramp ramp, string[] rows)
+    /// <summary>The glyph of each combining Modifier, which its stronger form shares.</summary>
+    private static IEnumerable<(string Name, Ramp Ramp, string[] Rows)> Combining()
+    {
+        yield return (BaseSpells.ProjectilePlus, Palette.Arcane, [".h...h.", "hLM.hLM", "LMM.LMM", ".M...M.", ".......", "hhhhhhh"]);
+        yield return (BaseSpells.DamagePlus, Palette.Blood, ["..hL...", "..LM...", "hhLMMM.", "LLMMMM.", "..MM...", "..MM..."]);
+        yield return (BaseSpells.AreaPlus, Palette.Frost, ["..hhh..", ".h...h.", "h..L..h", "h.LML.h", "L..M..M", ".M...M.", "..MMM.."]);
+        yield return (BaseSpells.ChainPlus, Palette.Frost, ["hhL....", "h.L....", "LLMMM..", "..M.M..", "..MMhhL", "....h.L", "....LLM"]);
+        yield return (BaseSpells.RicochetPlus, Palette.Gold, ["h.....h", ".L...L.", "..L.L..", "...M...", ".......", "MMMMMMM"]);
+        yield return (BaseSpells.ForkPlus, Palette.Arcane, ["h.....h", ".L...L.", "..L.L..", "...M...", "...M...", "...M...", "...M..."]);
+        yield return (BaseSpells.HomingPlus, Palette.Blood, ["....hL.", "...h..M", "M.h...M", ".L....M", ".L...MM", "..LLMM."]);
+        yield return (BaseSpells.ExplodePlus, Palette.Fire, ["h..h..h", ".L.L.L.", "..LML..", "hLMMMLh", "..LML..", ".M.M.M.", "M..M..M"]);
+        yield return (BaseSpells.PiercePlus, Palette.Bone, ["...h...", "..hLh..", "...L...", "MMMLMMM", "...M...", "...M...", "..M.M.."]);
+        yield return (BaseSpells.SpeedPlus, Palette.Gold, ["h..h...", ".L..L..", "..L..L.", "...M..M", "..L..L.", ".L..L..", "M..M..."]);
+        yield return (BaseSpells.DurationPlus, Palette.Bone, ["hhhhhhh", ".L...L.", "..LML..", "...M...", "..L.L..", ".LMMML.", "MMMMMMM"]);
+    }
+
+    /// <summary>
+    /// A 9x9 icon from a 7-wide glyph: h the highlight, L light, M the middle of <paramref name="ramp"/>, outlined;
+    /// a stronger form wears a gold cross in its top right corner.
+    /// </summary>
+    private static Canvas Glyph(Ramp ramp, string[] rows, bool stronger = false)
     {
         var c = new Canvas(9, 9);
         c.Stamp(1, 1, rows, ch => ch switch
@@ -118,6 +181,16 @@ internal static class WandScripts
             'L' => ramp[^2],
             _ => ramp[^3],
         });
+        if (stronger)
+        {
+            foreach (var (x, y) in ((int, int)[])[(7, 0), (6, 1), (8, 1), (7, 2)])
+            {
+                c.Set(x, y, Palette.Gold[^2]);
+            }
+
+            c.Set(7, 1, Palette.Gold[^1]);
+        }
+
         c.Outline(Palette.Outline);
         return c;
     }

@@ -116,9 +116,11 @@ public sealed class Wand : IStateHashed
     /// <summary>Whether a slot can hold a Spell now: a Payload Socket only while its Socket holds a Trigger.</summary>
     public bool IsOpen(int slot) => KindOf(slot) != SlotKind.Payload || (_slots[OwnerOf(slot)] is { } owner && _spells[owner].Trigger);
 
-    /// <summary>Whether <paramref name="slot"/> can hold <paramref name="spell"/>: a Projectile in a place or an open Payload Socket, a Modifier in a Socket.</summary>
-    public bool Fits(int slot, SpellId spell) =>
-        IsOpen(slot) && (_spells[spell].Kind == SpellKind.Modifier) == (KindOf(slot) == SlotKind.Socket);
+    /// <summary>
+    /// Whether <paramref name="slot"/> can hold <paramref name="spell"/> in place of what it holds: a Projectile in a place or an
+    /// open Payload Socket, a Modifier in a Socket whose place holds no other Modifier of its Family.
+    /// </summary>
+    public bool Fits(int slot, SpellId spell) => Fits(slot, spell, slot);
 
     /// <summary>
     /// What casting place <paramref name="place"/> costs, in 1/<see cref="ManaUnit"/> Mana: its Projectile's Mana
@@ -212,7 +214,7 @@ public sealed class Wand : IStateHashed
     /// </summary>
     public bool Swap(int a, int b)
     {
-        if (a == b || (_slots[a] is { } x && !Fits(b, x)) || (_slots[b] is { } y && !Fits(a, y)))
+        if (a == b || (_slots[a] is { } x && !Fits(b, x, a)) || (_slots[b] is { } y && !Fits(a, y, b)))
         {
             return false;
         }
@@ -236,6 +238,23 @@ public sealed class Wand : IStateHashed
             Refill();
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// Combines the Modifier in Socket <paramref name="from"/> with the same Modifier in Socket <paramref name="to"/>: <paramref name="to"/>
+    /// then holds the Modifier two of them combine into and <paramref name="from"/> is empty. Returns whether they combined.
+    /// </summary>
+    public bool Combine(int from, int to)
+    {
+        if (from == to || KindOf(from) != SlotKind.Socket || _slots[from] is not { } spell || _slots[to] != spell
+            || _spells[spell].CombinesInto is not { } into || !_spells.TryGet(into, out var combined))
+        {
+            return false;
+        }
+
+        (_slots[to], _slots[from]) = (combined, null);
+        Refill();
         return true;
     }
 
@@ -286,6 +305,33 @@ public sealed class Wand : IStateHashed
 
     private int SocketOf(int slot) => (KindOf(slot) == SlotKind.Payload ? OwnerOf(slot) : slot) - Stats.Capacity;
 
+    /// <summary>Whether <paramref name="slot"/> could hold <paramref name="spell"/> once <paramref name="leaving"/> (and the slot itself) is emptied.</summary>
+    private bool Fits(int slot, SpellId spell, int leaving)
+    {
+        var def = _spells[spell];
+        if (!IsOpen(slot) || (def.Kind == SpellKind.Modifier) != (KindOf(slot) == SlotKind.Socket))
+        {
+            return false;
+        }
+
+        if (def.Kind == SpellKind.Projectile)
+        {
+            return true;
+        }
+
+        var place = PlaceOf(slot);
+        for (var s = 0; s < Stats.Sockets; s++)
+        {
+            var other = SocketSlot(place, s);
+            if (other != slot && other != leaving && _slots[other] is { } held && _spells[held].FamilyId == def.FamilyId)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private int RoomFor(SpellId spell)
     {
         if (_spells[spell].Kind == SpellKind.Projectile)
@@ -299,7 +345,7 @@ public sealed class Wand : IStateHashed
             for (var s = 0; s < Stats.Sockets; s++)
             {
                 var slot = SocketSlot(place, s);
-                if (_slots[slot] is null)
+                if (_slots[slot] is null && Fits(slot, spell))
                 {
                     if (_slots[place] is not null)
                     {

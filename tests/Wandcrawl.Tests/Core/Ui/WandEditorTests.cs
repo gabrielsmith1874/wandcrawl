@@ -24,7 +24,7 @@ public class WandEditorTests
     private static Wand Filled() => BaseSpells.Make(
         Content.Base,
         Stats,
-        ["spark-bolt+damage-plus", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst", "spark-bolt+double-spell"],
+        ["spark-bolt+damage-plus", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst", "spark-bolt+projectile-plus"],
         new Rng(1));
 
     private static IReadOnlyList<string> Spelled(Wand wand) => BaseSpells.Spell(Content.Base.Spells, wand);
@@ -106,7 +106,20 @@ public class WandEditorTests
 
         Assert.Equal(-1, editor.Held);
         Assert.Equal(2, editor.Highlight);
-        Assert.Equal(["spark-bolt+fire-trail", "bouncing-burst+trigger/spark-bolt", "spark-bolt+damage-plus", "bouncing-burst", "spark-bolt+double-spell"], Spelled(wand));
+        Assert.Equal(["spark-bolt+fire-trail", "bouncing-burst+trigger/spark-bolt", "spark-bolt+damage-plus", "bouncing-burst", "spark-bolt+projectile-plus"], Spelled(wand));
+    }
+
+    [Fact]
+    public void A_modifier_put_down_on_the_same_modifier_combines_them_with_a_chime()
+    {
+        var wand = BaseSpells.Make(Content.Base, Stats, ["spark-bolt+projectile-plus", "bouncing-burst+projectile-plus"], new Rng(1));
+        var editor = Opened(wand);
+
+        Click(editor, wand, wand.SocketSlot(0, 0));
+        editor.Step(Pointer(wand, wand.SocketSlot(1, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
+
+        Assert.Equal((-1, SoundCue.SpellFound), (editor.Held, editor.Sound));
+        Assert.Equal(["spark-bolt", "bouncing-burst+projectile-plus-plus"], Spelled(wand));
     }
 
     [Fact]
@@ -216,7 +229,7 @@ public class WandEditorTests
         editor.Step(Pointer(wand, 3, InputActions.PointerHeld), wand, EditRefusal.None);
         editor.Step(Pointer(wand, 3, InputActions.PointerReleased), wand, EditRefusal.None);
 
-        Assert.Equal(["bouncing-burst", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "spark-bolt+damage-plus", "spark-bolt+double-spell"], Spelled(wand));
+        Assert.Equal(["bouncing-burst", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "spark-bolt+damage-plus", "spark-bolt+projectile-plus"], Spelled(wand));
         Assert.Equal(-1, editor.Held);
     }
 
@@ -229,7 +242,7 @@ public class WandEditorTests
         editor.Step(Pointer(wand, wand.SocketSlot(0, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
         editor.Step(Pointer(wand, wand.SocketSlot(3, 0), InputActions.PointerReleased), wand, EditRefusal.None);
 
-        Assert.Equal(["spark-bolt", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst+damage-plus", "spark-bolt+double-spell"], Spelled(wand));
+        Assert.Equal(["spark-bolt", "bouncing-burst+trigger/spark-bolt", "spark-bolt+fire-trail", "bouncing-burst+damage-plus", "spark-bolt+projectile-plus"], Spelled(wand));
     }
 
     [Fact]
@@ -372,7 +385,7 @@ public class WandEditorTests
         Assert.Contains(("DAMAGE", "13"), bolt.Values);
         Assert.Contains(("MANA", "7"), bolt.Values);
         Assert.Contains(("MANA", "10.5"), burst.Values);
-        Assert.Equal(("DAMAGE PLUS", "MODIFIER"), (modifier.Title, modifier.Kind));
+        Assert.Equal(("DAMAGE+", "MODIFIER"), (modifier.Title, modifier.Kind));
         Assert.Contains(("SUPPORTS", "SPARK BOLT"), modifier.Values);
         Assert.Equal("EMPTY SOCKET", empty.Title);
         Assert.All(Content.Base.Spells.All, s => Assert.All(UiDraw.Wrap(s.Description, 200), line => Assert.True(TinyFont.Width(line) <= 200)));
@@ -388,7 +401,9 @@ public class WandEditorTests
         {
             foreach (var modifier in modifiers)
             {
-                var wand = BaseSpells.Make(Content.Base, Stats, [$"{projectile}+{modifier}+{BaseSpells.Trigger}/{projectile}"], new Rng(1));
+                // A Projectile holds one Trigger: the Trigger's own place carries its Payload.
+                var place = modifier == BaseSpells.Trigger ? $"{projectile}+{modifier}/{projectile}" : $"{projectile}+{modifier}+{BaseSpells.Trigger}/{projectile}";
+                var wand = BaseSpells.Make(Content.Base, Stats, [place], new Rng(1));
                 foreach (var slot in Enumerable.Range(0, WandEditor.Well(wand) + 1))
                 {
                     Assert.InRange(WandEditorView.Height(view.Describe(wand, slot)), 0, WandEditor.TooltipBand);

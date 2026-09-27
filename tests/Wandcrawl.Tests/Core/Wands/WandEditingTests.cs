@@ -4,7 +4,7 @@ using static Wandcrawl.Tests.Core.Wands.ExampleSpells;
 
 namespace Wandcrawl.Tests.Core.Wands;
 
-/// <summary>Changing a Wand's Spells: a Spell found goes where it fits, places and Sockets swap, a Spell is dropped.</summary>
+/// <summary>Changing a Wand's Spells: a Spell found goes where it fits, places and Sockets swap, two of a Modifier combine, a Spell is dropped.</summary>
 public class WandEditingTests
 {
     private static string[] Spelled(Wand wand) => [.. BaseSpells.Spell(Loaded.Spells, wand).Select(p => p.Replace(Id + ":", "", StringComparison.Ordinal))];
@@ -175,5 +175,81 @@ public class WandEditingTests
         }
 
         Assert.Equal(Edited(), Edited());
+    }
+
+    [Theory]
+    [InlineData("spark-bolt+projectile-plus+projectile-plus")]
+    [InlineData("spark-bolt+projectile-plus-plus+projectile-plus")]
+    [InlineData("spark-bolt+trigger+trigger")]
+    public void A_projectile_holds_no_two_modifiers_of_one_family(string place)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Wand(Stats, place));
+    }
+
+    [Fact]
+    public void A_modifier_found_passes_over_a_projectile_that_holds_its_family()
+    {
+        var wand = Wand(Stats with { Capacity = 3 }, "spark-bolt+projectile-plus-plus", "free-bolt");
+
+        Assert.Equal(wand.SocketSlot(1, 0), wand.Put(Spell("projectile-plus")));
+        Assert.Equal(wand.SocketSlot(2, 0), wand.Put(Spell("projectile-plus")));
+        Assert.False(wand.HasRoomFor(Spell("projectile-plus")));
+        Assert.True(wand.HasRoomFor(Spell("damage-plus")));
+    }
+
+    [Fact]
+    public void A_modifier_moves_between_the_sockets_of_its_own_projectile()
+    {
+        var wand = Wand(Stats, "spark-bolt+damage-plus");
+
+        Assert.True(wand.Swap(wand.SocketSlot(0, 0), wand.SocketSlot(0, 1)));
+
+        Assert.Null(wand.Slots[wand.SocketSlot(0, 0)]);
+        Assert.Equal(Spell("damage-plus"), wand.Slots[wand.SocketSlot(0, 1)]);
+    }
+
+    [Fact]
+    public void A_swap_that_would_put_two_of_a_family_under_one_projectile_changes_nothing()
+    {
+        var wand = Wand(Stats, "spark-bolt+damage-plus+scatter", "free-bolt+damage-plus");
+        var before = Hash(wand);
+
+        Assert.False(wand.Swap(wand.SocketSlot(0, 1), wand.SocketSlot(1, 0)));
+        Assert.Equal(before, Hash(wand));
+    }
+
+    [Fact]
+    public void Two_of_a_modifier_combine_into_its_stronger_form_freeing_a_socket()
+    {
+        var wand = Wand(Stats, "spark-bolt+projectile-plus", "free-bolt+projectile-plus");
+
+        Assert.True(wand.Combine(wand.SocketSlot(0, 0), wand.SocketSlot(1, 0)));
+
+        Assert.Equal(["spark-bolt", "free-bolt+projectile-plus-plus"], Spelled(wand));
+        AssertWhole(wand);
+        wand.Cast();
+        Assert.Equal(["free-bolt 3", "free-bolt 3", "free-bolt 3"], wand.Cast().Projectiles.Select(Describe));
+    }
+
+    [Theory]
+    [InlineData("different")]
+    [InlineData("stronger")]
+    [InlineData("itself")]
+    [InlineData("places")]
+    public void Spells_that_do_not_combine_are_left_as_they_were(string pair)
+    {
+        var wand = Wand(Stats, "spark-bolt+projectile-plus+damage-plus", "free-bolt+projectile-plus-plus", "spark-bolt+projectile-plus-plus");
+        var before = Hash(wand);
+
+        var (from, to) = pair switch
+        {
+            "different" => (wand.SocketSlot(0, 0), wand.SocketSlot(0, 1)),
+            "stronger" => (wand.SocketSlot(1, 0), wand.SocketSlot(2, 0)),
+            "itself" => (wand.SocketSlot(0, 0), wand.SocketSlot(0, 0)),
+            _ => (0, 2),
+        };
+
+        Assert.False(wand.Combine(from, to));
+        Assert.Equal(before, Hash(wand));
     }
 }

@@ -12,9 +12,9 @@ public class FloorCommandTests
     [Fact]
     public void Parse_reads_the_deck_keys_in_order_and_the_place_to_edit()
     {
-        var command = FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--room", "0", "--deck", "spark-bolt, double-spell,spark-bolt", "--edit", "2"]);
+        var command = FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--room", "0", "--deck", "spark-bolt, projectile-plus,spark-bolt", "--edit", "2"]);
 
-        Assert.Equal(["spark-bolt", "double-spell", "spark-bolt"], command.Deck);
+        Assert.Equal(["spark-bolt", "projectile-plus", "spark-bolt"], command.Deck);
         Assert.Equal(2, command.Edit);
     }
 
