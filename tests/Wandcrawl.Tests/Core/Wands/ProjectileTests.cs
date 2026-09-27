@@ -1,5 +1,4 @@
 using Arch.Core;
-using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
@@ -268,14 +267,14 @@ public class ProjectileTests
         range.Step(6);
 
         Assert.Equal(MaterialId.Fire, Assert.Single(range.Flying()).Projectile.Stats.Trail);
-        Assert.Equal(new Impact(ImpactKind.Kindle, Range.Spell(BaseSpells.SparkBolt), -20 - HealthSystem.FlameReach, 0), Assert.Single(range.Impacts));
+        Assert.Equal(new Impact(ImpactKind.Kindle, Range.Spell(BaseSpells.SparkBolt), -20 - ProjectileSystem.FlameReach, 0), Assert.Single(range.Impacts));
         Assert.Contains(range.Layer.Cells(), c => c.Cell.Material == MaterialId.Fire && c.X > -10);
     }
 
     [Fact]
     public void A_projectile_passing_clear_of_a_brazier_is_not_lit()
     {
-        using var range = new Range(braziers: [(-20, HealthSystem.FlameReach + 1)]);
+        using var range = new Range(braziers: [(-20, ProjectileSystem.FlameReach + 1)]);
         range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -30);
 
         range.Step(6);

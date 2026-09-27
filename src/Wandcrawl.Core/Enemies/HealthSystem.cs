@@ -24,9 +24,6 @@ public enum BodyEvent : byte
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
 {
-    /// <summary>How near a lit brazier's foot a Projectile's ground point passes through its flame, in Cells across and down alike.</summary>
-    public const int FlameReach = 3;
-
     /// <summary>Ticks the Wizard burns, and the steps standing in fire keeps it alight by; a whole number of the one in the other.</summary>
     public const int WizardBurnTicks = 70;
 
