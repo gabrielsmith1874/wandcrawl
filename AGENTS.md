@@ -27,11 +27,11 @@ The repo holds the engine and the playable `floor` scene: the Wizard crossing a 
 
 ## Dev loop
 
-Run from the repo root. Warnings are errors. Tests run on Microsoft.Testing.Platform (set in `global.json`).
+Run from the repo root. Warnings are errors. Tests run on Microsoft.Testing.Platform (set in `global.json`). Build and test in Release, as CI and the hooks do, so nothing is compiled twice. While iterating, run only the tests you touched (`dotnet test -c Release --filter-class <full name>` or `--filter-method "*<name>*"`); the Stop hook runs the whole suite.
 
 ```sh
-dotnet build                                   # must be green
-dotnet test                                    # unit, snapshot, determinism, architecture
+dotnet build -c Release                        # must be green
+dotnet test -c Release                         # unit, snapshot, determinism, architecture
 dotnet format --verify-no-changes              # format check (CI blocking); `dotnet format` fixes
 dotnet run -c Release --project src/Wandcrawl.Game -- --mute   # play (always Release; agents always add --mute)
 dotnet run -c Release --project src/Wandcrawl.Game -- --mute --smoke-ticks 300 --screenshot artifacts/render/shell.png   # launch check, exits 0
@@ -110,6 +110,6 @@ Tests passing is not enough for anything that changes pixels.
 
 Project config lives in `.claude/` (hooks in `settings.json`, scripts in `.claude/hooks/`, which need bash and git; on Windows, Git Bash). Personal overrides go in `.claude/settings.local.json`, which is gitignored.
 
-- Hooks: before an edit, writes to baked or build output (`artifacts/`, `bin/`, `obj/`, `TestResults/`, `out/`, `Baked/`) and to Golden Snapshots are blocked. After an edit to a `.cs` or `.csproj` file, its project is built and errors come back at once. On stop, the full Release build and test run (as CI) must be green or the agent is sent back to fix it; a green tree is remembered, so an unchanged tree is not re-run.
+- Hooks: before an edit, writes to baked or build output (`artifacts/`, `bin/`, `obj/`, `TestResults/`, `out/`, `Baked/`) and to Golden Snapshots are blocked. After an edit to a `.cs` or `.csproj` file, its project is built in Release and errors come back at once. The edit guard uses Bash built-ins only, as it runs before every edit and starting a process is slow on Windows. On stop, the full Release build and test run (as CI) must be green or the agent is sent back to fix it; a green tree is remembered, so an unchanged tree is not re-run.
 - Agents (`.claude/agents`), review only: `architecture-reviewer` (a diff against AGENTS.md, the ADRs, CONTEXT.md and the READMEs), `art-reviewer` (renders and the Contact Sheet against the art direction in vision.md, crop by crop), `feel-reviewer` (the `room` scene, replays and State Dumps for game feel and clarity), `perf-reviewer` (the bench and the hot paths).
 - Skills (`.claude/skills`): `render` (headless render and look), `bake` (atlas, sounds, Contact Sheet), `polish` (render, art and feel review in parallel, fix, re-render), `new-material` (catalog row, test and snapshot, the same way every time), `new-structure` (Structure Script, props, test and snapshot), `audit-drift` (manual drift audit, report and issues list).
