@@ -13,9 +13,9 @@ public class ViewEffectsTests
     private static readonly Content Loaded = new ContentBuilder().Add(Blasting.Id, new Blasting()).Build();
 
     [Fact]
-    public void A_hit_by_a_spell_that_explodes_blasts_with_a_light_and_a_plain_hit_flashes_smaller()
+    public void A_blast_explodes_with_a_light_and_a_plain_hit_flashes_smaller()
     {
-        var (boom, plain) = (Blast(Spell("boom")), Blast(Spell("plain")));
+        var (boom, plain) = (Hit(new Impact(ImpactKind.Blast, Spell("boom"), 40, 40, Radius: 12)), Hit(new Impact(ImpactKind.Enemy, Spell("plain"), 40, 40)));
 
         Assert.Equal((1, 1), (boom.Effects.Bursts, plain.Effects.Bursts));
         Assert.True(boom.Effects.Count > 2 * plain.Effects.Count, $"the blast threw {boom.Effects.Count} motes, a plain hit {plain.Effects.Count}");
@@ -89,10 +89,10 @@ public class ViewEffectsTests
 
     private static SpellId Spell(string name) => Loaded.Spells.HandleOf(new NamespacedId(Blasting.Id, name));
 
-    private static (Effects Effects, int Lights) Blast(SpellId spell)
+    private static (Effects Effects, int Lights) Hit(Impact impact)
     {
         var effects = new Effects(1);
-        new WandView(PlaceholderAtlas.Create(), Loaded.Spells, effects).Hit(new Impact(ImpactKind.Enemy, spell, 40, 40));
+        new WandView(PlaceholderAtlas.Create(), Loaded.Spells, effects).Hit(impact);
         return (effects, QueuedLights(effects));
     }
 
@@ -111,7 +111,7 @@ public class ViewEffectsTests
         public void Register(ModBuilder builder)
         {
             var bolt = new ProjectileStats(3, 256, 60);
-            builder.Content.Spells.Register(new SpellDef(builder.Id("boom"), SpellKind.Projectile) { Projectile = bolt, Effect = new(EffectLook.Fire) { Blast = 12 } });
+            builder.Content.Spells.Register(new SpellDef(builder.Id("boom"), SpellKind.Projectile) { Projectile = bolt with { Blast = 12 }, Effect = new(EffectLook.Fire) });
             builder.Content.Spells.Register(new SpellDef(builder.Id("plain"), SpellKind.Projectile) { Projectile = bolt });
         }
     }

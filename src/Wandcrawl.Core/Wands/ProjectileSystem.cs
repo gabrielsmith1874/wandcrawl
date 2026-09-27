@@ -4,11 +4,12 @@ using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
+using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Wands;
 
-/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, water putting its trail out, an enemy, or fire lighting it.</summary>
+/// <summary>What a Projectile met on a tick: a wall, a bounce, a Training Dummy, water putting its trail out, an enemy, fire lighting it, an arc on to another body, or its Blast.</summary>
 public enum ImpactKind : byte
 {
     Wall,
@@ -17,21 +18,27 @@ public enum ImpactKind : byte
     Quench,
     Enemy,
     Kindle,
+    Arc,
+    Blast,
 }
 
 /// <summary>
 /// Where a Projectile of <paramref name="Spell"/> met something on the last tick, on the ground, in Cells, the damage it
-/// dealt there and whether it released a Payload. Output for sound and sight, never read back.
+/// dealt there and whether it released a Payload; a Blast's <paramref name="Radius"/> in Cells, and the Cell an arc leapt
+/// from (<paramref name="FromX"/>, <paramref name="FromY"/>). Output for sound and sight, never read back.
 /// </summary>
-public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y, int Damage = 0, bool Released = false);
+public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int Y, int Damage = 0, bool Released = false, int Radius = 0, int FromX = 0, int FromY = 0);
 
 /// <summary>
 /// Moves every Projectile in Entity order, a Cell at a time so none passes through a wall: it bounces
-/// off walls while it has Bounces left, else a wall stops it; it hits the first Training Dummy it comes
-/// within <see cref="Dummy.Radius"/> of, or the first enemy past its spawn Telegraph it comes within
-/// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
-/// sets it Burning); one carrying a Payload releases it where it hits, around the way it
-/// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
+/// off walls while it has Bounces left, else a wall stops it; it hits the first body it comes near, a Training Dummy
+/// within <see cref="Dummy.Radius"/> or an enemy past its spawn Telegraph within <see cref="EnemyReach"/> Cells of its
+/// body (both grown by its Area), which it hurts and knocks along its way (a burning trail, or one that ignites, sets it
+/// Burning); one carrying a Payload releases it where it hits, around the way it was flying; one with a Blast explodes
+/// where it hits, hurting every other body within its radius and, when it ignites, setting the Cells there alight; its
+/// first hit arcs on to its Chains more bodies, each the nearest one not yet struck within <see cref="ChainReach"/> Cells in sight of the last; it passes
+/// through its Pierces bodies, and a body that stops it splits it into its Forks; one that homes turns toward the nearest
+/// body within <see cref="HomingReach"/> Cells; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
 /// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
@@ -52,12 +59,21 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     /// <summary>How hard a Projectile knocks an enemy, in sub-Cells per tick at first.</summary>
     public const int EnemyKnock = Position.SubCells * 2;
 
+    /// <summary>How far an arc leaps from one body to the next, in Cells.</summary>
+    public const int ChainReach = 64;
+
+    /// <summary>How near a body must be for a homing Projectile to turn toward it, in Cells.</summary>
+    public const int HomingReach = 96;
+
+    /// <summary>How far either way of its heading the outermost of the Projectiles a Fork splits into flies, in 1/<see cref="Turns.Whole"/> of a turn.</summary>
+    public const int ForkSpread = Turns.Whole / 12;
+
     private readonly List<Entity> _gone = [];
-    private readonly List<(Position At, int Angle, CastProjectile Projectile)> _released = [];
+    private readonly List<(Position At, int Angle, CastProjectile Projectile, int Spared)> _released = [];
     // Projectiles cast since the last tick and the orb each leaves from; empty between ticks.
     private readonly List<(Entity Entity, Position Orb)> _leaving = [];
-    private readonly List<(Entity Entity, Position At)> _dummies = [];
-    private readonly List<(Entity Entity, Position At, int Reach, int Knock)> _enemies = [];
+    private readonly List<Target> _targets = [];
+    private readonly List<int> _chained = [];
     private readonly List<Impact> _impacts = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
@@ -72,12 +88,12 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     /// <summary>What the Projectiles met on the last tick, in the order they met it.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
 
-    /// <summary>Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>.</summary>
-    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile)
+    /// <summary>Puts <paramref name="projectile"/> into the world at ground point <paramref name="at"/>, flying at <paramref name="angle"/>, sparing Entity <paramref name="spared"/>.</summary>
+    public static Entity Launch(World world, Position at, int angle, CastProjectile projectile, int spared = -1)
     {
         var (sin, cos) = IntMath.SinCos(angle);
         var speed = projectile.Stats.Speed;
-        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload);
+        var p = new Projectile(projectile.Spell, projectile.Stats, (int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos), 0, projectile.Payload) { Spared = spared };
         return world.Create(at, p);
     }
 
@@ -97,8 +113,18 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
     {
         var world = run.World;
         _impacts.Clear();
-        _dummies.Clear();
-        _enemies.Clear();
+        _targets.Clear();
+        foreach (ref var chunk in world.Query(Dummies))
+        {
+            var dummies = chunk.GetSpan<Dummy>();
+            var at = chunk.GetSpan<Position>();
+            for (var i = 0; i < chunk.Count; i++)
+            {
+                dummies[i].ShownTicks = Math.Max(0, dummies[i].ShownTicks - 1);
+                _targets.Add(new(chunk.Entities[i], at[i], Dummy.Radius, 0, IsDummy: true));
+            }
+        }
+
         foreach (ref var chunk in world.Query(Enemies))
         {
             var enemies = chunk.GetSpan<Enemy>();
@@ -108,19 +134,8 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
                 if (enemies[i].Active)
                 {
                     var kind = run.Content.Enemies[enemies[i].Kind];
-                    _enemies.Add((chunk.Entities[i], at[i], kind.Radius + EnemyReach, EnemyKnock * kind.KnockPercent / 100));
+                    _targets.Add(new(chunk.Entities[i], at[i], kind.Radius + EnemyReach, EnemyKnock * kind.KnockPercent / 100, IsDummy: false));
                 }
-            }
-        }
-
-        foreach (ref var chunk in world.Query(Dummies))
-        {
-            var dummies = chunk.GetSpan<Dummy>();
-            var at = chunk.GetSpan<Position>();
-            for (var i = 0; i < chunk.Count; i++)
-            {
-                dummies[i].ShownTicks = Math.Max(0, dummies[i].ShownTicks - 1);
-                _dummies.Add((chunk.Entities[i], at[i]));
             }
         }
 
@@ -142,9 +157,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             world.Destroy(entity);
         }
 
-        foreach (var (at, angle, projectile) in _released)
+        foreach (var (at, angle, projectile, spared) in _released)
         {
-            Launch(world, at, angle, projectile);
+            Launch(world, at, angle, projectile, spared);
         }
 
         _gone.Clear();
@@ -177,7 +192,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         // Launched from inside a wall: it hits the wall at once.
         if (Walled(at.CellX, at.CellY))
         {
-            Hit(ImpactKind.Wall, p, at);
+            Hit(world, ImpactKind.Wall, p, at);
             return false;
         }
 
@@ -188,6 +203,11 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             {
                 return crossed == Flight.Bounced;
             }
+        }
+
+        if (p.Stats.Homing > 0)
+        {
+            Home(world, ref p, at);
         }
 
         return Move(world, ref p, ref at, p.Vx, p.Vy, trail: true) != Flight.Gone;
@@ -213,7 +233,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
                         return Flight.Bounced;
                     }
 
-                    Hit(ImpactKind.Wall, p, at);
+                    Hit(world, ImpactKind.Wall, p, at);
                     return Flight.Gone;
                 }
 
@@ -224,35 +244,214 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             }
 
             at = next;
-            foreach (var (entity, foot) in _dummies)
+            var struck = Reached(world, p, at);
+            if (struck < 0)
             {
-                if (Steering.Within(at, foot, Dummy.Radius))
-                {
-                    world.Get<Dummy>(entity).Hit(p.Stats.Damage);
-                    Hit(ImpactKind.Dummy, p, at);
-                    return Flight.Gone;
-                }
+                continue;
             }
 
-            foreach (var (entity, foot, reach, knock) in _enemies)
+            var target = _targets[struck];
+            Hurt(world, p.Stats, target, p.Vx, p.Vy);
+            Hit(world, target.IsDummy ? ImpactKind.Dummy : ImpactKind.Enemy, p, at, target.Entity.Id);
+            Chain(world, ref p, struck);
+            if (p.Stats.Pierces > 0)
             {
-                ref var health = ref world.Get<Health>(entity);
-                if (!health.Dead && Steering.Within(at, foot, reach))
-                {
-                    var (kx, ky) = Steering.Toward((long)p.Vx * 64, (long)p.Vy * 64, knock);
-                    health.Hurt(p.Stats.Damage, 0, kx, ky);
-                    if (p.Stats.Trail == MaterialId.Fire)
-                    {
-                        health.Burning = Math.Max(health.Burning, HealthSystem.EnemyBurnTicks);
-                    }
-
-                    Hit(ImpactKind.Enemy, p, at);
-                    return Flight.Gone;
-                }
+                p.Stats = p.Stats with { Pierces = p.Stats.Pierces - 1 };
+                p.Spared = target.Entity.Id;
+                continue;
             }
+
+            Fork(p, at, target.Entity.Id);
+            return Flight.Gone;
         }
 
         return Flight.On;
+    }
+
+    /// <summary>The first body, in the order gathered, that a Projectile at <paramref name="at"/> is near enough to hit, or -1.</summary>
+    private int Reached(World world, in Projectile p, Position at)
+    {
+        for (var i = 0; i < _targets.Count; i++)
+        {
+            var t = _targets[i];
+            if (t.Entity.Id != p.Spared && Alive(world, t) && Steering.Within(at, t.At, p.Stats.Grown(t.Reach)))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool Alive(World world, in Target t) => t.IsDummy || !world.Get<Health>(t.Entity).Dead;
+
+    /// <summary>Hurts <paramref name="target"/> as <paramref name="stats"/> say, knocking it along (<paramref name="dx"/>, <paramref name="dy"/>).</summary>
+    private static void Hurt(World world, in ProjectileStats stats, in Target target, int dx, int dy)
+    {
+        if (target.IsDummy)
+        {
+            world.Get<Dummy>(target.Entity).Hit(stats.Damage);
+            return;
+        }
+
+        ref var health = ref world.Get<Health>(target.Entity);
+        var (kx, ky) = Steering.Toward((long)dx * 64, (long)dy * 64, target.Knock);
+        health.Hurt(stats.Damage, 0, kx, ky);
+        if (stats.Ignites || stats.Trail == MaterialId.Fire)
+        {
+            health.Burning = Math.Max(health.Burning, HealthSystem.EnemyBurnTicks);
+        }
+    }
+
+    /// <summary>Hurts a body a Projectile did not fly into, an arc's or a Blast's, and records the hit at its foot.</summary>
+    private void Strike(World world, SpellId spell, in ProjectileStats stats, in Target target, int dx, int dy)
+    {
+        Hurt(world, stats, target, dx, dy);
+        _impacts.Add(new(target.IsDummy ? ImpactKind.Dummy : ImpactKind.Enemy, spell, target.At.CellX, target.At.CellY, stats.Damage));
+    }
+
+    /// <summary>
+    /// Arcs on from the body at <paramref name="struck"/> to <see cref="ProjectileStats.Chains"/> more, each the nearest
+    /// living one not yet struck within <see cref="ChainReach"/> Cells in sight of the last; each explodes when it carries a Blast. Spends every Chain.
+    /// </summary>
+    private void Chain(World world, ref Projectile p, int struck)
+    {
+        if (p.Stats.Chains <= 0)
+        {
+            return;
+        }
+
+        _chained.Clear();
+        _chained.Add(struck);
+        var from = _targets[struck].At;
+        for (var c = 0; c < p.Stats.Chains; c++)
+        {
+            var (next, best) = (-1, long.MaxValue);
+            for (var i = 0; i < _targets.Count; i++)
+            {
+                var t = _targets[i];
+                var (dx, dy) = ((long)t.At.X - from.X, (long)t.At.Y - from.Y);
+                var d = (dx * dx) + (dy * dy);
+                if (d < best && !_chained.Contains(i) && Alive(world, t) && Steering.Within(from, t.At, ChainReach) && InSight(from, t.At))
+                {
+                    (next, best) = (i, d);
+                }
+            }
+
+            if (next < 0)
+            {
+                break;
+            }
+
+            var to = _targets[next];
+            Strike(world, p.Spell, p.Stats, to, to.At.X - from.X, to.At.Y - from.Y);
+            _impacts.Add(new(ImpactKind.Arc, p.Spell, to.At.CellX, to.At.CellY, FromX: from.CellX, FromY: from.CellY));
+            if (p.Stats.Blast > 0)
+            {
+                Explode(world, p.Spell, p.Stats, to.At, to.Entity.Id);
+            }
+
+            _chained.Add(next);
+            from = to.At;
+        }
+
+        p.Stats = p.Stats with { Chains = 0 };
+    }
+
+    /// <summary>Whether no wall stands on the straight line between <paramref name="a"/> and <paramref name="b"/>.</summary>
+    private bool InSight(Position a, Position b)
+    {
+        var (dx, dy) = (b.X - a.X, b.Y - a.Y);
+        var steps = (Math.Max(Math.Abs(dx), Math.Abs(dy)) / Position.SubCells) + 1;
+        for (var s = 1; s < steps; s++)
+        {
+            var at = new Position(a.X + (dx * s / steps), a.Y + (dy * s / steps));
+            if (Walled(at.CellX, at.CellY))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// A Blast of <paramref name="stats"/> at <paramref name="at"/>: every living body within its radius but Entity
+    /// <paramref name="spared"/> is hurt and knocked outward, and, when it ignites, every Cell within it that is not a wall or water is set alight.
+    /// </summary>
+    private void Explode(World world, SpellId spell, in ProjectileStats stats, Position at, int spared = -1)
+    {
+        var radius = stats.Grown(stats.Blast);
+        _impacts.Add(new(ImpactKind.Blast, spell, at.CellX, at.CellY, Radius: radius));
+        foreach (var t in _targets)
+        {
+            if (t.Entity.Id != spared && Alive(world, t) && Steering.Within(at, t.At, radius))
+            {
+                Strike(world, spell, stats, t, t.At.X - at.X, t.At.Y - at.Y);
+            }
+        }
+
+        if (!stats.Ignites)
+        {
+            return;
+        }
+
+        for (var y = -radius; y <= radius; y++)
+        {
+            for (var x = -radius; x <= radius; x++)
+            {
+                var (cx, cy) = (at.CellX + x, at.CellY + y);
+                if ((x * x) + (y * y) <= radius * radius && !Walled(cx, cy) && layer.TryGetCell(cx, cy, out var cell)
+                    && cell.Material is not (MaterialId.Water or MaterialId.ChargedWater or MaterialId.Ice or MaterialId.Fire))
+                {
+                    layer.Place(cx, cy, MaterialId.Fire);
+                }
+            }
+        }
+    }
+
+    /// <summary>Splits a Projectile stopped at <paramref name="at"/> into its Forks, fanned about its heading; they carry no Payload, spare what stopped it and split no more.</summary>
+    private void Fork(in Projectile p, Position at, int spared)
+    {
+        var count = p.Stats.Forks;
+        if (count < 2)
+        {
+            return;
+        }
+
+        var heading = IntMath.Angle(p.Vx, p.Vy);
+        var stats = p.Stats with { Forks = 0, Lifetime = Math.Max(1, p.Stats.Lifetime - p.Age) };
+        for (var i = 0; i < count; i++)
+        {
+            _released.Add((at, heading - ForkSpread + (i * 2 * ForkSpread / (count - 1)), new CastProjectile(p.Spell, stats, 0, null), spared));
+        }
+    }
+
+    /// <summary>Turns a homing Projectile at <paramref name="at"/> by at most its Homing toward the nearest living body within <see cref="HomingReach"/> Cells.</summary>
+    private void Home(World world, ref Projectile p, Position at)
+    {
+        var (target, best) = (-1, long.MaxValue);
+        for (var i = 0; i < _targets.Count; i++)
+        {
+            var t = _targets[i];
+            var (dx, dy) = ((long)t.At.X - at.X, (long)t.At.Y - at.Y);
+            var d = (dx * dx) + (dy * dy);
+            if (d < best && t.Entity.Id != p.Spared && Alive(world, t) && Steering.Within(at, t.At, HomingReach))
+            {
+                (target, best) = (i, d);
+            }
+        }
+
+        if (target < 0)
+        {
+            return;
+        }
+
+        var heading = IntMath.Angle(p.Vx, p.Vy);
+        var want = IntMath.Angle(_targets[target].At.X - at.X, _targets[target].At.Y - at.Y);
+        var turn = ((((want - heading) % Turns.Whole) + Turns.Whole + (Turns.Whole / 2)) % Turns.Whole) - (Turns.Whole / 2);
+        var (sin, cos) = IntMath.SinCos(heading + Math.Clamp(turn, -p.Stats.Homing, p.Stats.Homing));
+        (p.Vx, p.Vy) = ((int)IntMath.Scale(p.Stats.Speed, sin), -(int)IntMath.Scale(p.Stats.Speed, cos));
     }
 
     private bool Walled(int x, int y) => FootingCatalog.At(layer, x, y).Impassable;
@@ -275,14 +474,19 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         p.Stats = p.Stats with { Bounces = p.Stats.Bounces - 1 };
     }
 
-    /// <summary>Records the hit and the Payload to release where it hit, around the way it was flying.</summary>
-    private void Hit(ImpactKind kind, in Projectile p, Position at)
+    /// <summary>Records the hit, the Payload to release where it hit, around the way it was flying, and the Blast there, which spares Entity <paramref name="spared"/>.</summary>
+    private void Hit(World world, ImpactKind kind, in Projectile p, Position at, int spared = -1)
     {
         _impacts.Add(new(kind, p.Spell, at.CellX, at.CellY, kind is ImpactKind.Enemy or ImpactKind.Dummy ? p.Stats.Damage : 0, p.Payload is { Count: > 0 }));
         var heading = IntMath.Angle(p.Vx, p.Vy);
         foreach (var released in p.Payload ?? [])
         {
-            _released.Add((at, heading + released.Offset, released));
+            _released.Add((at, heading + released.Offset, released, -1));
+        }
+
+        if (p.Stats.Blast > 0)
+        {
+            Explode(world, p.Spell, p.Stats, at, spared);
         }
     }
 
@@ -312,4 +516,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
             layer.Place(x, y, trail);
         }
     }
+
+    /// <summary>A body a Projectile can hit: a Training Dummy or an enemy past its spawn Telegraph, where it stands, how near it must be passed, and how hard it is knocked.</summary>
+    private readonly record struct Target(Entity Entity, Position At, int Reach, int Knock, bool IsDummy);
 }

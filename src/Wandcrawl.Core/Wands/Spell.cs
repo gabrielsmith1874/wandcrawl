@@ -28,6 +28,30 @@ public readonly record struct SpellId(int Index) : IHandle<SpellId>
 /// </summary>
 public readonly record struct ProjectileStats(int Damage, int Speed, int Lifetime, int Bounces = 0, MaterialId Trail = MaterialId.None) : IStateHashed
 {
+    /// <summary>How many more bodies its first hit arcs on to, each the nearest one not yet struck in sight of the last.</summary>
+    public int Chains { get; init; }
+
+    /// <summary>How many bodies it passes through, hurting each, before one stops it.</summary>
+    public int Pierces { get; init; }
+
+    /// <summary>How many Projectiles it splits into where a body stops it, 0 for none. They split no more.</summary>
+    public int Forks { get; init; }
+
+    /// <summary>How far it turns toward the nearest body each tick, in 1/<see cref="Raster.Turns.Whole"/> of a turn.</summary>
+    public int Homing { get; init; }
+
+    /// <summary>The radius of its Blast where it hits, in Cells; 0 for none.</summary>
+    public int Blast { get; init; }
+
+    /// <summary>Whether it sets what it hits Burning and its Blast sets the Cells it reaches alight.</summary>
+    public bool Ignites { get; init; }
+
+    /// <summary>The percent added to how near it must pass a body to hit it and to the radius of its Blast.</summary>
+    public int Area { get; init; }
+
+    /// <summary><paramref name="cells"/> grown by <see cref="Area"/>.</summary>
+    public int Grown(int cells) => cells * (100 + Area) / 100;
+
     public void AddTo(StateHasher hasher)
     {
         hasher.Add(Damage);
@@ -35,6 +59,13 @@ public readonly record struct ProjectileStats(int Damage, int Speed, int Lifetim
         hasher.Add(Lifetime);
         hasher.Add(Bounces);
         hasher.Add((int)Trail);
+        hasher.Add(Chains);
+        hasher.Add(Pierces);
+        hasher.Add(Forks);
+        hasher.Add(Homing);
+        hasher.Add(Blast);
+        hasher.Add(Ignites ? 1 : 0);
+        hasher.Add(Area);
     }
 }
 
@@ -74,6 +105,15 @@ public sealed record SpellDef(NamespacedId Id, SpellKind Kind) : IDefinition
 
     /// <summary>Whether a Modifier is a Trigger: its Payload Socket holds a Projectile that its Projectile releases where it hits. Only a Modifier reads it.</summary>
     public bool Trigger { get; init; }
+
+    /// <summary>The Family of a Modifier that is the stronger form of another; null for its own. A Projectile holds one Modifier of each Family.</summary>
+    public NamespacedId? Family { get; init; }
+
+    /// <summary>The Modifier two of this one combine into, or null when it does not combine.</summary>
+    public NamespacedId? CombinesInto { get; init; }
+
+    /// <summary>The Family it belongs to: <see cref="Family"/>, or its own id.</summary>
+    public NamespacedId FamilyId => Family ?? Id;
 
     /// <summary>The Sprite name its Projectile is drawn with, one per <see cref="Rendering.SpriteNames.ProjectileDirections"/>.</summary>
     public string Look { get; init; } = "";

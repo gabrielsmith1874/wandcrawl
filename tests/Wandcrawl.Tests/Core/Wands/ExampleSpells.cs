@@ -22,7 +22,7 @@ public sealed partial class ExampleSpells : IMod
         spells.Register(new SpellDef(builder.Id("spark-bolt"), SpellKind.Projectile) { Mana = 5, CastDelay = 3, Spread = WandStats.Degrees(-1), Projectile = bolt });
         spells.Register(new SpellDef(builder.Id("trigger"), SpellKind.Modifier) { ManaMultiplier = 120, Trigger = true });
         spells.Register(new SpellDef(builder.Id("bouncing-burst"), SpellKind.Projectile) { Mana = 5, CastDelay = -2, Projectile = bolt with { Bounces = 10 } });
-        spells.Register(new SpellDef(builder.Id("double-spell"), SpellKind.Modifier) { ManaMultiplier = 200, ExtraProjectiles = 1 });
+        spells.Register(new SpellDef(builder.Id("projectile-plus"), SpellKind.Modifier) { ManaMultiplier = 200, ExtraProjectiles = 1, CombinesInto = builder.Id("projectile-plus-plus") });
         spells.Register(new SpellDef(builder.Id("damage-plus"), SpellKind.Modifier) { ManaMultiplier = 150, CastDelay = 5, Modify = p => p with { Damage = p.Damage + 10 } });
 
         // Beyond the examples.
@@ -33,6 +33,9 @@ public sealed partial class ExampleSpells : IMod
         spells.Register(new SpellDef(builder.Id("scatter"), SpellKind.Modifier) { Spread = WandStats.Degrees(30) });
         spells.Register(new SpellDef(builder.Id("dear-bolt"), SpellKind.Projectile) { Mana = 50, Projectile = bolt });
         spells.Register(new SpellDef(builder.Id("slow-bolt"), SpellKind.Projectile) { Mana = 5, RechargeTime = 7, Projectile = bolt });
+        spells.Register(new SpellDef(builder.Id("projectile-plus-plus"), SpellKind.Modifier) { ManaMultiplier = 250, ExtraProjectiles = 2, Family = builder.Id("projectile-plus") });
+        spells.Register(new SpellDef(builder.Id("heavy"), SpellKind.Modifier) { ManaMultiplier = 150, Modify = p => p with { Damage = p.Damage + 10 } });
+        spells.Register(new SpellDef(builder.Id("costly"), SpellKind.Modifier) { ManaMultiplier = 150 });
     }
 
     /// <summary>The example Wand: Spells per Cast 1, no Shuffle, Mana 100 charging 1 a tick, Cast Delay 10, Recharge Time 30, Spread 0, 2 Sockets a place.</summary>

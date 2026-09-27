@@ -69,7 +69,11 @@ public static class SpriteNames
 
     public const string BurstLook = "bouncing-burst";
 
-    public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook];
+    public const string LightningLook = "lightning";
+
+    public const string FireballLook = "fireball";
+
+    public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
     public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother"];

@@ -32,7 +32,7 @@ public class DrawRuleTests
     [Fact]
     public void Example_1_sockets_and_a_trigger()
     {
-        var wand = Wand(Stats with { Capacity = 3 }, "spark-bolt+damage-plus+trigger/bouncing-burst", "spark-bolt+double-spell", "bouncing-burst");
+        var wand = Wand(Stats with { Capacity = 3 }, "spark-bolt+damage-plus+trigger/bouncing-burst", "spark-bolt+projectile-plus", "bouncing-burst");
 
         var casts = Hold(wand, 62);
 
@@ -138,20 +138,20 @@ public class DrawRuleTests
     [Fact]
     public void Mana_multipliers_compound_in_socket_order_rounding_toward_zero()
     {
-        var wand = Wand(Stats with { Sockets = 3 }, "spark-bolt+damage-plus+damage-plus+damage-plus", "spark-bolt+trigger");
+        var wand = Wand(Stats with { Sockets = 3 }, "spark-bolt+damage-plus+heavy+costly", "spark-bolt+trigger");
 
         // 300 x 150% = 450, x 150% = 675, x 150% = 1012.5, kept as 1012.
         Assert.Equal(1012, wand.Cost(0));
         Assert.Equal(360, wand.Cost(1));
         var cast = wand.Cast();
-        Assert.Equal(["spark-bolt 33"], cast.Projectiles.Select(Describe));
+        Assert.Equal(["spark-bolt 23"], cast.Projectiles.Select(Describe));
         Assert.Equal((100 * Unit) - 1012, wand.Mana);
     }
 
     [Fact]
-    public void Double_spell_fires_another_copy_of_its_projectile_with_its_other_modifiers()
+    public void Projectile_plus_fires_another_copy_of_its_projectile_with_its_other_modifiers()
     {
-        var wand = Wand(Stats, "bouncing-burst+double-spell+damage-plus");
+        var wand = Wand(Stats, "bouncing-burst+projectile-plus+damage-plus");
 
         var cast = wand.Cast();
 
@@ -162,7 +162,7 @@ public class DrawRuleTests
     [Fact]
     public void Every_copy_carries_the_one_payload_its_trigger_holds()
     {
-        var wand = Wand(Stats, "spark-bolt+double-spell+trigger/bouncing-burst");
+        var wand = Wand(Stats, "spark-bolt+projectile-plus+trigger/bouncing-burst");
 
         var cast = wand.Cast();
 
@@ -171,12 +171,10 @@ public class DrawRuleTests
     }
 
     [Fact]
-    public void Two_triggers_on_a_projectile_carry_both_payloads_and_an_empty_one_carries_nothing()
+    public void A_trigger_with_an_empty_payload_socket_carries_nothing()
     {
-        var both = Wand(Stats, "spark-bolt+trigger/bouncing-burst+trigger/spark-bolt").Cast();
         var empty = Wand(Stats, "spark-bolt+trigger").Cast();
 
-        Assert.Equal(["spark-bolt 3 [bouncing-burst 3, spark-bolt 3]"], both.Projectiles.Select(Describe));
         Assert.Equal(["spark-bolt 3 []"], empty.Projectiles.Select(Describe));
     }
 
@@ -197,7 +195,7 @@ public class DrawRuleTests
     [Fact]
     public void Modifiers_in_a_place_with_no_projectile_do_nothing_and_cost_nothing()
     {
-        var wand = Wand(Stats, "-+damage-plus+double-spell", "spark-bolt");
+        var wand = Wand(Stats, "-+damage-plus+projectile-plus", "spark-bolt");
 
         Assert.Equal([1], wand.Deck);
         var cast = wand.Cast();

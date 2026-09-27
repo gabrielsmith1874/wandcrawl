@@ -41,6 +41,8 @@ public readonly record struct CueMix(Bus Bus, int Priority, int Voices, int Cool
         SoundCue.Cast => new(Bus.Sfx, 2, 2, 90) { PitchCents = 60, MergeDb = 0 },
         SoundCue.Impact or SoundCue.Release => new(Bus.Sfx, 1, 3, 60) { Positional = true, PitchCents = 80 },
         SoundCue.Bounce => new(Bus.Sfx, 0, 3, 80) { Positional = true, PitchCents = 120, MergeDb = 0.5f },
+        SoundCue.Zap => new(Bus.Sfx, 1, 3, 50) { Positional = true, PitchCents = 150, MergeDb = 0.5f },
+        SoundCue.Explosion => new(Bus.Sfx, 2, 3, 90) { Positional = true, PitchCents = 80, DuckDb = 2, DuckMs = 200 },
         SoundCue.Hit => new(Bus.Sfx, 2, 4, 50) { Positional = true, PitchCents = 70 },
         SoundCue.Splat => new(Bus.Sfx, 1, 2, 80) { Positional = true, PitchCents = 90 },
         SoundCue.DoorOpen or SoundCue.DoorShut => new(Bus.Sfx, 2, 2, 150) { Positional = true, PitchCents = 40 },

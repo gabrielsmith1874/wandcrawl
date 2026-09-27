@@ -14,8 +14,8 @@ namespace Wandcrawl.Core.Scenes;
 
 /// <summary>
 /// The VFX side by side, as the materials scene shows the Materials: a pen for every Projectile Spell,
-/// cast from the left and flying across to hit the right, one for every Modifier on the first of
-/// them, one for the death of every Enemy Kind, a Shot flying across to splash on the right, a Lob
+/// cast from the left and flying across to hit the right, exploding or arcing on there if it does, one for every Modifier
+/// that changes a Projectile, but no stronger form of one, on the first of them, one for the death of every Enemy Kind, a Shot flying across to splash on the right, a Lob
 /// arcing over to where it lands, and one each for a body catching fire and one put out. Each pen plays again every <see cref="Period"/> ticks, through the same views the
 /// game draws with, over flagstone in the dungeon's dark. Tick Input is ignored; its seed and tick are its state.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class EffectsScene : IScene, IDisposable
     /// <summary>Ticks between two plays of a pen.</summary>
     public const int Period = 60;
 
-    private const int Columns = 4;
+    private const int Columns = 6;
     private const int Rows = 4;
     private const int Inset = 14;
     private const int Sub = Position.SubCells;
@@ -64,7 +64,7 @@ public sealed class EffectsScene : IScene, IDisposable
         if (flying.Count > 0)
         {
             var first = flying[0];
-            foreach (var modifier in spells.All.Where(s => s.Kind == SpellKind.Modifier && (s.Modify is not null || s.Trigger)))
+            foreach (var modifier in spells.All.Where(s => s.Kind == SpellKind.Modifier && s.Family is null && (s.Modify is not null || s.Trigger)))
             {
                 var stats = spells[first].Projectile;
                 AddFlight(modifier.Name, first, modifier.Modify?.Invoke(stats) ?? stats, modifier.Trigger);
@@ -163,7 +163,11 @@ public sealed class EffectsScene : IScene, IDisposable
 
     public void Dispose() => _layer.Dispose();
 
-    /// <summary>A pen where a Projectile of <paramref name="spell"/> with <paramref name="stats"/> is cast from the left, flies across trailing its motes, skips off the air halfway if it bounces, and hits the right, releasing a Payload there when <paramref name="released"/>.</summary>
+    /// <summary>
+    /// A pen where a Projectile of <paramref name="spell"/> with <paramref name="stats"/> is cast from the left, flies across trailing its motes,
+    /// skips off the air halfway if it bounces, and hits the right, releasing a Payload there when <paramref name="released"/>, exploding when it
+    /// carries a Blast and arcing back up the pen when it chains.
+    /// </summary>
     private void AddFlight(string label, SpellId spell, ProjectileStats stats, bool released = false)
     {
         var index = _pens.Count;
@@ -195,6 +199,15 @@ public sealed class EffectsScene : IScene, IDisposable
             if (t == ticks)
             {
                 _wand.Hit(new Impact(ImpactKind.Wall, spell, to, ground, Released: released));
+                if (stats.Blast > 0)
+                {
+                    _wand.Hit(new Impact(ImpactKind.Blast, spell, to, ground, Radius: stats.Grown(stats.Blast)));
+                }
+
+                if (stats.Chains > 0)
+                {
+                    _wand.Hit(new Impact(ImpactKind.Arc, spell, to - 30, ground - 20, FromX: to, FromY: ground));
+                }
             }
 
             _pens[index] = pen with { Flight = null };

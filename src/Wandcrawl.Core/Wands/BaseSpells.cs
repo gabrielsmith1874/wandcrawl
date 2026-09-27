@@ -3,6 +3,7 @@ using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
+using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Rendering;
 
 namespace Wandcrawl.Core.Wands;
@@ -12,13 +13,31 @@ public static class BaseSpells
 {
     public const string SparkBolt = "spark-bolt";
     public const string BouncingBurst = "bouncing-burst";
+    public const string Lightning = "lightning";
+    public const string Fireball = "fireball";
     public const string Trigger = "trigger";
-    public const string DamagePlus = "damage-plus";
     public const string FireTrail = "fire-trail";
-    public const string DoubleSpell = "double-spell";
+    public const string ProjectilePlus = "projectile-plus";
+    public const string DamagePlus = "damage-plus";
+    public const string AreaPlus = "area-plus";
+    public const string ChainPlus = "chain-plus";
+    public const string RicochetPlus = "ricochet-plus";
+    public const string ForkPlus = "fork-plus";
+    public const string HomingPlus = "homing-plus";
+    public const string ExplodePlus = "explode-plus";
+    public const string PiercePlus = "pierce-plus";
+    public const string SpeedPlus = "speed-plus";
+    public const string DurationPlus = "duration-plus";
+
+    /// <summary>The Modifiers that combine, each into its stronger form (<see cref="Stronger"/>), in registration order.</summary>
+    public static IReadOnlyList<string> Combining { get; } = [ProjectilePlus, DamagePlus, AreaPlus, ChainPlus, RicochetPlus, ForkPlus, HomingPlus, ExplodePlus, PiercePlus, SpeedPlus, DurationPlus];
 
     /// <summary>The base Spells' names, in registration order.</summary>
-    public static IReadOnlyList<string> Names { get; } = [SparkBolt, BouncingBurst, Trigger, DamagePlus, FireTrail, DoubleSpell];
+    public static IReadOnlyList<string> Names { get; } =
+        [SparkBolt, BouncingBurst, Lightning, Fireball, Trigger, FireTrail, .. Combining.SelectMany(name => (string[])[name, Stronger(name)])];
+
+    /// <summary>The name of the Modifier two of <paramref name="name"/> combine into: "projectile-plus-plus" for "projectile-plus".</summary>
+    public static string Stronger(string name) => name + "-plus";
 
     private const int Sub = Position.SubCells;
 
@@ -137,20 +156,34 @@ public static class BaseSpells
             Impact = SoundCue.Bounce,
             Effect = new(EffectLook.Gold) { Trail = MoteKind.Ember, TrailEvery = 1, Sparks = 8 },
         });
+        Add(new(builder.Id(Lightning), SpellKind.Projectile)
+        {
+            Name = "LIGHTNING",
+            Description = "A FAST BOLT THAT ARCS ON FROM WHAT IT HITS TO 3 MORE ENEMIES.",
+            Mana = 10,
+            CastDelay = 6,
+            Projectile = new(Damage: 4, Speed: Sub * 6, Lifetime: 24) { Chains = 3 },
+            Look = SpriteNames.LightningLook,
+            Impact = SoundCue.Zap,
+            Effect = new(EffectLook.Storm) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 8 },
+        });
+        Add(new(builder.Id(Fireball), SpellKind.Projectile)
+        {
+            Name = "FIREBALL",
+            Description = "A SLOW BALL OF FIRE THAT EXPLODES WHERE IT HITS, SETTING ALL NEAR IT ALIGHT.",
+            Mana = 15,
+            CastDelay = 12,
+            Projectile = new(Damage: 5, Speed: Sub * 2, Lifetime: 100) { Blast = 12, Ignites = true },
+            Look = SpriteNames.FireballLook,
+            Impact = SoundCue.Explosion,
+            Effect = new(EffectLook.Fire) { Trail = MoteKind.Flame, TrailEvery = 1, Sparks = 10 },
+        });
         Add(new(builder.Id(Trigger), SpellKind.Modifier)
         {
             Name = "TRIGGER",
             Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD.",
             ManaMultiplier = 110,
             Trigger = true,
-        });
-        Add(new(builder.Id(DamagePlus), SpellKind.Modifier)
-        {
-            Name = "DAMAGE PLUS",
-            Description = "THE PROJECTILE DEALS 10 MORE DAMAGE.",
-            ManaMultiplier = 140,
-            CastDelay = 5,
-            Modify = p => p with { Damage = p.Damage + 10 },
         });
         Add(new(builder.Id(FireTrail), SpellKind.Modifier)
         {
@@ -159,12 +192,27 @@ public static class BaseSpells
             ManaMultiplier = 130,
             Modify = p => p with { Trail = MaterialId.Fire },
         });
-        Add(new(builder.Id(DoubleSpell), SpellKind.Modifier)
+
+        // Each combining Modifier (tier 1) and its stronger form (tier 2); only tier 1 lies on Pedestals.
+        void Pair(string key, string name, (int One, int Two) mana, (string One, string Two) description, Func<int, ProjectileStats, ProjectileStats>? modify, int castDelay = 0, int copies = 0)
         {
-            Name = "DOUBLE SPELL",
-            Description = "THE PROJECTILE FIRES ONE MORE COPY OF ITSELF.",
-            ManaMultiplier = 170,
-            ExtraProjectiles = 1,
-        });
+            var (id, into) = (builder.Id(key), builder.Id(Stronger(key)));
+            var modifier = new SpellDef(id, SpellKind.Modifier) { CastDelay = castDelay };
+            Add(modifier with { Name = name + "+", Description = description.One, ManaMultiplier = mana.One, CombinesInto = into, ExtraProjectiles = copies, Modify = modify is null ? null : p => modify(1, p) });
+            Add(modifier with { Id = into, Name = name + "++", Description = description.Two, ManaMultiplier = mana.Two, Family = id, ExtraProjectiles = copies * 2, Modify = modify is null ? null : p => modify(2, p) });
+            spells.Exclude(into);
+        }
+
+        Pair(ProjectilePlus, "PROJECTILE", (170, 200), ("THE PROJECTILE FIRES ONE MORE COPY OF ITSELF.", "THE PROJECTILE FIRES TWO MORE COPIES OF ITSELF."), null, copies: 1);
+        Pair(DamagePlus, "DAMAGE", (140, 160), ("THE PROJECTILE DEALS 10 MORE DAMAGE.", "THE PROJECTILE DEALS 15 MORE DAMAGE."), (tier, p) => p with { Damage = p.Damage + 5 + (5 * tier) }, castDelay: 5);
+        Pair(AreaPlus, "AREA", (130, 145), ("THE PROJECTILE HITS FROM 50% FARTHER AND ITS BLAST REACHES 50% WIDER.", "THE PROJECTILE HITS FROM 75% FARTHER AND ITS BLAST REACHES 75% WIDER."), (tier, p) => p with { Area = p.Area + 25 + (25 * tier) });
+        Pair(ChainPlus, "CHAIN", (140, 160), ("WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 1 MORE ENEMY.", "WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 2 MORE ENEMIES."), (tier, p) => p with { Chains = p.Chains + tier });
+        Pair(RicochetPlus, "RICOCHET", (115, 125), ("THE PROJECTILE BOUNCES OFF 2 MORE WALLS.", "THE PROJECTILE BOUNCES OFF 3 MORE WALLS."), (tier, p) => p with { Bounces = p.Bounces + 1 + tier });
+        Pair(ForkPlus, "FORK", (150, 170), ("WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 2.", "WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 3."), (tier, p) => p with { Forks = Math.Max(p.Forks, 1 + tier) });
+        Pair(HomingPlus, "HOMING", (130, 145), ("THE PROJECTILE TURNS TOWARD THE NEAREST ENEMY.", "THE PROJECTILE TURNS HARD TOWARD THE NEAREST ENEMY."), (tier, p) => p with { Homing = p.Homing + (Turns.Whole * tier / 60) });
+        Pair(ExplodePlus, "EXPLODE", (150, 170), ("THE PROJECTILE EXPLODES WHERE IT HITS, HURTING ALL NEAR IT.", "THE PROJECTILE EXPLODES WIDER WHERE IT HITS, HURTING ALL NEAR IT."), (tier, p) => p with { Blast = p.Blast + 6 + (4 * tier) });
+        Pair(PiercePlus, "PIERCE", (120, 135), ("THE PROJECTILE PASSES THROUGH 1 ENEMY.", "THE PROJECTILE PASSES THROUGH 2 ENEMIES."), (tier, p) => p with { Pierces = p.Pierces + tier });
+        Pair(SpeedPlus, "SPEED", (110, 115), ("THE PROJECTILE FLIES 40% FASTER.", "THE PROJECTILE FLIES 60% FASTER."), (tier, p) => p with { Speed = p.Speed * (120 + (20 * tier)) / 100 });
+        Pair(DurationPlus, "DURATION", (110, 115), ("THE PROJECTILE FLIES 50% LONGER.", "THE PROJECTILE FLIES 75% LONGER."), (tier, p) => p with { Lifetime = p.Lifetime * (125 + (25 * tier)) / 100 });
     }
 }

@@ -14,7 +14,7 @@ namespace Wandcrawl.Core.Scenes;
 /// flies and lit by its own glow, the Training Dummies flashing as they are hit with the damage rising
 /// over them, and the Reticle; and the VFX of each Spell, by its <see cref="SpellEffect"/>: a flash at
 /// the Wand's orb on a cast, the trail of every Projectile (flames on a burning one, sparks on one a
-/// Modifier made stronger) and the sparks and flash, or the blast of a Spell that explodes, where one hits. Presentation only.
+/// Modifier made stronger), the sparks and flash where one hits, a bolt of lightning along every arc and the blast of every Blast. Presentation only.
 /// </summary>
 internal sealed class WandView
 {
@@ -205,7 +205,7 @@ internal sealed class WandView
         }
     }
 
-    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, flames where fire lights one, else sparks and a flash, or the Spell's blast, and a crystal flash where a Payload is released.</summary>
+    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, flames where fire lights one, a bolt of lightning along an arc, the Blast of an explosion, else sparks and a flash, and a crystal flash where a Payload is released.</summary>
     internal void Hit(Impact impact)
     {
         var effect = _spells[impact.Spell].Effect;
@@ -223,13 +223,13 @@ internal sealed class WandView
             case ImpactKind.Kindle:
                 _effects.Spray(MoteKind.Flame, EffectLook.Fire, x, y, Air, 5, 140, 0, Turns.Whole, 14, lift: 80);
                 break;
+            case ImpactKind.Arc:
+                _effects.Arc(look, impact.FromX, impact.FromY, impact.X, impact.Y, Projectile.Height);
+                break;
+            case ImpactKind.Blast:
+                _effects.Blast(look, impact.X, impact.Y, Projectile.Height, impact.Radius);
+                break;
             default:
-                if (effect.Blast > 0)
-                {
-                    _effects.Blast(look, impact.X, impact.Y, Projectile.Height, effect.Blast);
-                    break;
-                }
-
                 _effects.Burst(look, x, y, Air, effect.HitRadius, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
                 _effects.Spray(MoteKind.Spark, look, x, y, Air, effect.Sparks, 300, 0, Turns.Whole, 12, lift: 120);
                 if (impact.Released)

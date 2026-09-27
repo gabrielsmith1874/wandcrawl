@@ -77,6 +77,12 @@ public enum SoundCue : byte
 
     /// <summary>A Boss lands in its Room at the end of its Boss Intro.</summary>
     BossLand,
+
+    /// <summary>Lightning meets something, or a Projectile arcs on to another enemy.</summary>
+    Zap,
+
+    /// <summary>A Projectile explodes in a Blast.</summary>
+    Explosion,
 }
 
 /// <summary>
@@ -139,20 +145,23 @@ public sealed class SoundCues
     /// <summary>
     /// Raises the sound of <paramref name="impact"/>, a Projectile of <paramref name="spell"/> meeting
     /// something, for the Wizard at (<paramref name="wizardX"/>, <paramref name="wizardY"/>): the Spell's
-    /// own impact, or the release of its Payload, and a hit when it met a body; water putting its trail out hisses instead, and fire lighting it catches.
+    /// own impact, or the release of its Payload, and a hit when it met a body; water putting its trail out hisses instead,
+    /// fire lighting it catches, an arc zaps and a Blast explodes.
     /// </summary>
     public void Raise(in Impact impact, SpellDef spell, int wizardX, int wizardY)
     {
         var (x, y) = (impact.X - wizardX, impact.Y - wizardY);
-        if (impact.Kind == ImpactKind.Quench)
+        SoundCue? only = impact.Kind switch
         {
-            Raise(SoundCue.Steam, x, y);
-            return;
-        }
-
-        if (impact.Kind == ImpactKind.Kindle)
+            ImpactKind.Quench => SoundCue.Steam,
+            ImpactKind.Kindle => SoundCue.Ignite,
+            ImpactKind.Arc => SoundCue.Zap,
+            ImpactKind.Blast => SoundCue.Explosion,
+            _ => null,
+        };
+        if (only is { } cue)
         {
-            Raise(SoundCue.Ignite, x, y);
+            Raise(cue, x, y);
             return;
         }
 

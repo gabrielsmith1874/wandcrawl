@@ -20,6 +20,9 @@ public sealed record EffectLook(Ramp Colors, Rgba32 Light)
     /// <summary>The icy cyan of a crystal, for a Payload released.</summary>
     public static EffectLook Crystal { get; } = new(Ramp.Of(0x16203e, 0x223e72, 0x2e6aa4, 0x4c9cc8, 0x94d4ec, 0xe6fbff), LightColors.Crystal);
 
+    /// <summary>The electric blue of lightning, crackling to white.</summary>
+    public static EffectLook Storm { get; } = new(Ramp.Of(0x10183a, 0x1e3070, 0x3656b8, 0x6a8cf0, 0xa8c4ff, 0xe0ecff, 0xffffff), new(150, 180, 255));
+
     /// <summary>The spitter's bile.</summary>
     public static EffectLook Bile { get; } = new(Ramp.Of(0x16200e, 0x2a3a14, 0x46601c, 0x6c8a26, 0x9cb838, 0xd2e070), new(160, 210, 80));
 

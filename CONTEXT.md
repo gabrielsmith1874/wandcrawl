@@ -109,7 +109,7 @@ One firing of a Wand: its draws, and the Projectiles that leave the Wand togethe
 _Avoid_: Volley
 
 **Spells per Cast**:
-The Wand Stat for how many draws a cast makes. With no Double Spell, it is how many Projectiles each cast fires.
+The Wand Stat for how many draws a cast makes. With no Projectile+, it is how many Projectiles each cast fires.
 
 **Mana**:
 What a Wand spends to cast Spells: both the Wand Stat for how much it holds when full and what it holds now. A Spell that costs more than the Wand holds is skipped.
@@ -158,8 +158,33 @@ The percent a Modifier multiplies the Mana cost of its Projectile by.
 **Trigger**:
 A Modifier with a Payload Socket of its own. Its Projectile, every copy of it, carries the Payload and releases it when it hits something.
 
+**Family**:
+The Modifiers that count as one under a Projectile: a Modifier and its stronger form, such as Damage+ and Damage++. A Projectile holds at most one Modifier of each Family.
+
+**Combine**:
+To put a Modifier down on the same Modifier in the Wand, which turns the two into its stronger form, written with a second "+", and frees a Socket. A stronger form combines no further.
+_Avoid_: Fuse, upgrade
+
+**Chain**:
+A leap from a body a Projectile has hit to the nearest body in sight not yet struck, which it hurts in turn. A Projectile's Chains are spent at its first hit.
+
+**Pierce**:
+A Projectile passing through a body it hits, hurting it, and flying on.
+
+**Fork**:
+A Projectile splitting, where a body stops it, into several that fly on fanned about its way and split no more.
+
+**Homing**:
+A Projectile turning, as it flies, toward the nearest body.
+
+**Blast**:
+An explosion where a Projectile hits, hurting every other body within its radius. A Blast that ignites also sets the Cells it reaches alight.
+
+**Area**:
+How much larger a Projectile reaches: how near it must pass a body to hit it, and the radius of its Blast.
+
 **Loose Spell**:
-A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand where it fits: a Projectile into the first empty place, a Modifier into the first empty Socket; a Wand with no room leaves it lying.
+A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walking up to it puts it into the Wand where it fits: a Projectile into the first empty place, a Modifier into the first empty Socket whose Projectile holds none of its Family; a Wand with no room leaves it lying.
 _Avoid_: Pickup
 
 **Training Dummy**:
