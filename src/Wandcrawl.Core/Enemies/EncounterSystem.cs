@@ -22,7 +22,8 @@ namespace Wandcrawl.Core.Enemies;
 /// holds fewer than the Boss allows; when the Boss is slain its adds die with it, and the Room stays shut
 /// <see cref="BossFallTicks"/> while it falls. When the last enemy is slain the Room is cleared, gives the Wizard back <see cref="ClearHeal"/> Health, and stays cleared.
 /// With a <paramref name="calamities"/> stream, every guarded Room but the Boss Room may be struck by a
-/// <see cref="Calamity"/>, rolled in <see cref="Begin"/>: it shapes the Room's enemies, spawns its further
+/// <see cref="Calamity"/>, rolled in <see cref="Begin"/> on that stream alone, so the Encounters rolled on
+/// <paramref name="rng"/> never shift with it: it shapes the Room's enemies, spawns its further
 /// waves as each is slain, and throws its Barrage at the Wizard while the fight lasts.
 /// Simulation state, covered by the State Hash.
 /// </summary>

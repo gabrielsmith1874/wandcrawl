@@ -59,6 +59,7 @@ public sealed record Calamity(NamespacedId Id) : IDefinition
     /// <summary>The Lobs thrown at the Wizard, the first at its feet, while the fight lasts; null for none.</summary>
     public Lobbing? Barrage { get; init; }
 
+    /// <summary>Ticks between Barrages.</summary>
     public int BarrageEvery { get; init; } = 60;
 
     /// <summary>Whether it may strike a Room of Floor <paramref name="depth"/>: from its first Floor on, where the Floor it draws enemies from has some.</summary>

@@ -88,6 +88,12 @@ public class CalamityTests
 
         var (_, last) = Begin(1, content, content.LastFloor);
         Assert.All(plan.Rooms, r => Assert.Null(last.StruckBy(r.Index)));
+
+        // With the Health of the Floor they come from: a quarter more.
+        using var host = new SimulationHost(new FloorScene(1, content, deck: BaseSpells.StartingDeck));
+        var scene = (FloorScene)host.Scene;
+        WalkIntoFirstGuardedRoom(host, scene);
+        Assert.All(Bodies(scene.World), b => Assert.Equal(content.Enemies[b.Enemy.Kind].Health * 125 / 100, b.Health.Max));
     }
 
     [Fact]
