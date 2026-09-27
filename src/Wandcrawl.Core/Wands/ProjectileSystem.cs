@@ -32,7 +32,7 @@ public readonly record struct Impact(ImpactKind Kind, SpellId Spell, int X, int 
 /// <see cref="EnemyReach"/> Cells of its body, which it hurts and knocks along its way (a burning trail
 /// sets it Burning); one carrying a Payload releases it where it hits, around the way it
 /// was flying; a trail sets the Cells it passes to its Material (passing over ice), until water puts it out; fire it
-/// flies through, or the flame of a lit brazier within <see cref="HealthSystem.FlameReach"/> Cells, gives it a fire trail; and a
+/// flies through, or the flame of a lit brazier within <see cref="FlameReach"/> Cells across and down alike, gives it a fire trail; and a
 /// Projectile past its lifetime is gone without a hit. A Projectile cast from the Wand first crosses from the
 /// Wizard to the Wand's orb, meeting walls and bodies but leaving no trail and catching no fire, so it never skips what stands between.
 /// </summary>
@@ -45,6 +45,9 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
 
     /// <summary>How far past an enemy's body a Projectile's ground point may pass and still hit it, in Cells.</summary>
     public const int EnemyReach = 2;
+
+    /// <summary>How near a lit brazier's foot a Projectile's ground point passes through its flame, in Cells across and down alike.</summary>
+    public const int FlameReach = 3;
 
     /// <summary>How hard a Projectile knocks an enemy, in sub-Cells per tick at first.</summary>
     public const int EnemyKnock = Position.SubCells * 2;
@@ -293,7 +296,7 @@ public sealed class ProjectileSystem(MaterialLayer layer, IReadOnlyList<(int X, 
         var trail = p.Stats.Trail;
         if (trail == MaterialId.None)
         {
-            if (cell.Material == MaterialId.Fire || HealthSystem.NearFlame(_braziers, x, y, HealthSystem.FlameReach))
+            if (cell.Material == MaterialId.Fire || HealthSystem.NearFlame(_braziers, x, y, FlameReach))
             {
                 p.Stats = p.Stats with { Trail = MaterialId.Fire };
                 _impacts.Add(new(ImpactKind.Kindle, p.Spell, x, y));
