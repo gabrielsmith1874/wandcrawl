@@ -238,7 +238,16 @@ One level of the dungeon: a set of Rooms joined by Passages, laid out from a see
 _Avoid_: Chamber
 
 **Exit Stairs**:
-The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Floor Cleared screen shows, then the next Floor begins. In a Boss Room they lead nowhere until the Boss has fallen.
+The stairs down in the exit Room of a Floor. Going down them clears the Floor: the Descent plays, the Floor Cleared screen shows, then the next Floor begins with the Arrival. In a Boss Room they lead nowhere until the Boss has fallen.
+
+**Stairwell**:
+How the Exit Stairs look: a well of steps going down into the dark inside a rim of stone cut with sigils, a stone post at each top corner. Its sigils pulse and its posts' crystals burn while the stairs lead down; before that a red ward bars it, and shatters when the Boss falls.
+
+**Descent**:
+The Wizard going down the Exit Stairs: it walks down the steps and out of sight under the Stairwell's front rim as the view closes on the well, before the Floor Cleared screen.
+
+**Arrival**:
+The Wizard coming onto a Floor: the view opens on it dropping into the start Room, landing in a burst of frost.
 
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
