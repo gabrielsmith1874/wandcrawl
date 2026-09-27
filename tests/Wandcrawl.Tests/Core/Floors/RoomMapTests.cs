@@ -28,8 +28,8 @@ public class RoomMapTests
 
         Assert.Equal(RoomMaps.All().Select(m => m.Name), kinds.Handles.Where(h => !kinds.IsExcluded(h)).Select(h => kinds[h].Id.Key));
         Assert.Equal([RoomKind.BroodNest], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
-        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), 10, 16);
-        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), 6, 16);
+        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), FloorPlan.RoomCount, 20);
+        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), FloorPlan.RoomCount, 20);
         Assert.All(RoomMaps.All(), m => Assert.Equal(m.Floor, kinds.Get(NamespacedId.Of(m.Name)).Floor));
     }
 
@@ -119,7 +119,7 @@ public class RoomMapTests
     {
         var quiet = RoomMaps.All().Where(m => m.Quiet).ToList();
 
-        Assert.Equal(["colonnade", "chasm", "ossuary", "cinder-vault", "sinkholes", "cooled-flows"], quiet.Select(m => m.Name));
+        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt"], quiet.Select(m => m.Name));
         Assert.All(quiet, m => Assert.DoesNotContain(m.Vents, v => v.Material is MaterialId.Fire or MaterialId.Spark or MaterialId.Gas));
         Assert.All(quiet, m => Assert.DoesNotContain('O', m.Map));
         for (var seed = 1UL; seed <= 24; seed++)

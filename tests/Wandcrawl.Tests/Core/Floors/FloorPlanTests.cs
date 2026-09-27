@@ -142,6 +142,29 @@ public class FloorPlanTests
         Assert.All(Enumerable.Range(1, 12), s => Assert.DoesNotContain(bog, FloorPlan.Generate((ulong)s, content, depth: 1).Rooms.Select(r => r.Kind)));
     }
 
+    [Fact]
+    public void No_floor_builds_two_rooms_of_one_kind()
+    {
+        foreach (var depth in (int[])[1, 2])
+        {
+            for (var seed = 1UL; seed <= 24; seed++)
+            {
+                var kinds = FloorPlan.Generate(seed, Content.Base, depth).Rooms.Select(r => r.Kind).ToList();
+
+                Assert.Equal(kinds.Count, kinds.Distinct().Count());
+            }
+        }
+    }
+
+    [Fact]
+    public void A_floor_is_refused_with_fewer_room_kinds_than_rooms()
+    {
+        var content = new ContentBuilder().Add("few-kinds", new FewKinds()).Build();
+
+        Assert.Equal(FloorPlan.RoomCount - 1, content.RoomKinds.Handles.Count(h => !content.RoomKinds.IsExcluded(h) && content.RoomKinds[h].Floor == 1));
+        Assert.Throws<InvalidOperationException>(() => FloorPlan.Generate(1, content, depth: 1));
+    }
+
     [Theory]
     [MemberData(nameof(Seeds))]
     public void Every_room_is_walled_in_but_for_its_doorways_and_its_middle_and_lanes_to_them_are_dry_open_floor(ulong seed)
@@ -223,6 +246,21 @@ public class FloorPlanTests
     {
         public void Register(ModBuilder builder) =>
             builder.Content.Enemies.Replace(builder.Content.Enemies.Get(NamespacedId.Of(EnemyKind.BroodMother)) with { Arena = null });
+    }
+
+    // Leaves Floor 1 one rolled Room kind fewer than it has Rooms, the quiet ones kept.
+    private sealed class FewKinds : IMod
+    {
+        public void Register(ModBuilder builder)
+        {
+            var kinds = builder.Content.RoomKinds;
+            var loud = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].Quiet && kinds[h].Floor == 1).ToList();
+            var rolled = kinds.Handles.Count(h => !kinds.IsExcluded(h) && kinds[h].Floor == 1);
+            foreach (var h in loud.Take(rolled - FloorPlan.RoomCount + 1))
+            {
+                kinds.Exclude(kinds[h].Id);
+            }
+        }
     }
 
     private sealed class NoBogs : IMod
