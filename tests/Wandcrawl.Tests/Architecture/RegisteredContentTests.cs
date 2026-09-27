@@ -1,3 +1,4 @@
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Rendering;
 using Wandcrawl.Core.Wands;
@@ -34,12 +35,13 @@ public class RegisteredContentTests
     }
 
     [Fact]
-    public void Every_floor_of_a_run_has_a_quiet_room_kind_and_enemies_of_its_own_and_no_enemy_waits_past_the_last()
+    public void Every_floor_of_a_run_has_room_kinds_enough_for_its_rooms_two_quiet_and_enemies_of_its_own_and_no_enemy_waits_past_the_last()
     {
         var content = Content.Base;
         for (var depth = 1; depth <= content.LastFloor; depth++)
         {
-            Assert.Contains(content.RoomKinds.Included, k => k.Floor == depth && k.Quiet);
+            Assert.True(content.RoomKinds.Included.Count(k => k.Floor == depth) >= FloorPlan.RoomCount);
+            Assert.True(content.RoomKinds.Included.Count(k => k.Floor == depth && k.Quiet) >= 2);
             Assert.Contains(content.Enemies.Included, k => k.Floor == depth && !k.IsBoss);
         }
 
