@@ -411,7 +411,7 @@ internal static class RoomMaps
             Drips = 60,
         };
 
-        // An island shrine ringed by a moat of oil, lit from the east now and then; once the ring of fire burns out, the moat fills again from the shrine for the next.
+        // An island shrine ringed by a moat of oil, braziers round its rim, lit from the east now and then; once the ring of fire burns out, the moat fills again from the shrine for the next.
         yield return new RoomMap(
             "burning-moat",
             """
@@ -424,16 +424,16 @@ internal static class RoomMaps
             ;;;;;;;;;;;;;;;;;;;OOOOOOO++++OOOOOOO;;;;;;;;;;;;;;;;;;;
             ;;;;;;;;;;;;;;;;;OOOOOOOOOOOOOOOOOOOOOO;;;;;;;;;;;;;;;;;
             ;;;;;;;;;;;;;;;OOOOOOOO++++++++++OOOOOOOO;;;;;;;;;;;;;;;
-            ;;;;;;;;;;;;;;OOOOO++++++++++++++++++OOOOO;;;;;;;;;;;;;;
+            ;;;;;;;;;;;;;;OOOOO+B++++++++++++++B+OOOOO;;;;;;;;;;;;;;
             ;;;;;;;;;;;;;OOOO++++++++++2+++++++++++OOOO;;;;;;;;;;;;;
             ;;;;;;;;;;;;OOOO++++++++++++++++++++++++OOOO;;;;;;;;;;;;
             ;;;;;;;;;;;OOOO++++++S++++++++++++S++++++OOOO;;;;;;;;;;;
             ;;;;;;;;;;;OOO++++++++++++++++++++++++++++OOO;;;;;;;;;;;
             ;;;;;;;;;;;OOO++++++++++++++++++++++++++++OO1;;;;;;;;;;;
             ;;;;;;;;;;;OOO++++++++++++++++++++++++++++OOO;;;;;;;;;;;
-            ;;;;;;;;;;;OOOO++++++++B++++++++B++++++++OOOO;;;;;;;;;;;
+            ;;;;;;;;;;;OOOO++++++++++++++++++++++++++OOOO;;;;;;;;;;;
             ;;;;;;;;;;;;OOOO++++++++++++++++++++++++OOOO;;;;;;;;;;;;
-            ;;;;;;;;;;;;;OOOO++++++++++++++++++++++OOOO;;;;;;;;;;;;;
+            ;;;;;;;;;;;;;OOOO+B++++++++++++++++++B+OOOO;;;;;;;;;;;;;
             ;;;;;;;;;;;;;;OOOOO++++++++++++++++++OOOOO;;;;;;;;;;;;;;
             ;;;;;;;;;;;;;;;OOOOOOOO++++++++++OOOOOOOO;;;;;;;;;;;;;;;
             ;;;;;;;;;;;;;;;;;OOOOOOOOOOOOOOOOOOOOOO;;;;;;;;;;;;;;;;;
