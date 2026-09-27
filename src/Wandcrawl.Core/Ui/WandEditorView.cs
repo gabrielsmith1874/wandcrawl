@@ -8,9 +8,9 @@ namespace Wandcrawl.Core.Ui;
 
 /// <summary>
 /// Draws the Wand editing screen over the held world: the Wand Stats, the Wand as a carved staff with each
-/// place's Projectile set in it as a cut gem, its Sockets hanging below on gold chains (a Trigger's Payload
-/// Socket beside it), the drop well, and a tooltip explaining whatever is under the pointer (a Wand Stat, the
-/// Mana, a slot) or highlighted, or the Spell picked up, carried at the pointer while dragged. A refusal
+/// place's Projectile set in it as a cut gem, its Sockets hanging below on gold chains (those it grew by
+/// in a column beside them, a Trigger's Payload Socket just below it), the drop well, and a tooltip
+/// explaining whatever is under the pointer (a Wand Stat, the Mana, a slot) or highlighted, or the Spell picked up, carried at the pointer while dragged. A refusal
 /// shows alone, fading, over the world. Presentation only: drawn from state.
 /// </summary>
 public sealed class WandEditorView
@@ -30,7 +30,7 @@ public sealed class WandEditorView
         ("RECHARGE TIME", w => Seconds(w.Stats.RechargeTime), "THE WAIT ONCE THE LAST PROJECTILE IS CAST, WHILE EVERY SPELL RETURNS TO THE WAND."),
         ("SPREAD", w => Degrees(w.Stats.Spread), "HOW FAR EACH PROJECTILE MAY STRAY FROM THE AIM, EITHER WAY."),
         ("CAPACITY", w => Invariant($"{w.Places.Count(p => p is not null)} / {w.Stats.Capacity}"), "HOW MANY PROJECTILES THE WAND HOLDS, ONE IN EACH GEM SETTING."),
-        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. A MODIFIER CHANGES ONLY ITS OWN PROJECTILE AND ITS PAYLOADS."),
+        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. PUT A PROJECTILE ON THE SAME ONE TO ADD A SOCKET THERE, TWICE AT MOST."),
         ("SHUFFLE", w => w.Stats.Shuffle ? "YES" : "NO", "WHETHER THE WAND DRAWS ITS PROJECTILES IN A RANDOM ORDER INSTEAD OF LEFT TO RIGHT."),
     ];
 
@@ -190,8 +190,8 @@ public sealed class WandEditorView
                 values.Add(("BOUNCES", Invariant($"{supported.Stats.Bounces}")));
             }
 
-            var modifiers = Enumerable.Range(0, wand.Stats.Sockets).Count(s => wand.Slots[wand.SocketSlot(place, s)] is not null);
-            values.Add(("MODIFIERS", Invariant($"{modifiers} / {wand.Stats.Sockets}")));
+            var modifiers = Enumerable.Range(0, wand.SocketsOf(place)).Count(s => wand.Slots[wand.SocketSlot(place, s)] is not null);
+            values.Add(("MODIFIERS", Invariant($"{modifiers} / {wand.SocketsOf(place)}")));
             return new(spell.Name, "PROJECTILE", WandHud.KindColor(SpellKind.Projectile), spell.Description, values);
         }
 
@@ -279,9 +279,18 @@ public sealed class WandEditorView
 
         for (var place = 0; place < places; place++)
         {
-            for (var s = 0; s < wand.Stats.Sockets; s++)
+            if (wand.SocketsOf(place) > wand.Stats.Sockets)
             {
-                DrawSocket(target, wand, editor, wand.SocketSlot(place, s));
+                DrawYoke(target, wand, place);
+            }
+
+            for (var s = 0; s < wand.SocketsOf(place); s++)
+            {
+                DrawHung(target, wand, editor, wand.SocketSlot(place, s), _modifierGem);
+                if (wand.IsOpen(wand.PayloadSlot(place, s)))
+                {
+                    DrawHung(target, wand, editor, wand.PayloadSlot(place, s), _payloadGem);
+                }
             }
 
             var (x, y, _) = WandEditor.SlotBox(place, wand);
@@ -300,13 +309,32 @@ public sealed class WandEditorView
         }
     }
 
-    /// <summary>A Socket hung on its chain (gold while it holds a Modifier), and a Trigger's Payload Socket beside it.</summary>
-    private void DrawSocket(Framebuffer target, Wand wand, WandEditor editor, int slot)
+    /// <summary>
+    /// The yoke under a grown place's gem that both its columns of Sockets hang from, so the added column reads as this
+    /// place's; gold while the first added Socket holds a Modifier.
+    /// </summary>
+    private void DrawYoke(Framebuffer target, Wand wand, int place)
+    {
+        var (x, y, _) = WandEditor.SlotBox(place, wand);
+        var (from, top) = (x + (WandEditor.Gem / 2), y + WandEditor.Gem + 3);
+        if (wand.Slots[wand.SocketSlot(place, wand.Stats.Sockets)] is not null)
+        {
+            _art.Frame(target, _chainAcross, 0, from, top, WandEditor.ColumnStep, 3);
+            return;
+        }
+
+        for (var dx = from; dx < from + WandEditor.ColumnStep; dx += 2)
+        {
+            target.FillRect(dx, top + 1, 1, 1, UiDraw.Faint);
+        }
+    }
+
+    /// <summary>A Socket or Payload Socket hung on its chain down from what hangs above it, gold while it holds a Spell.</summary>
+    private void DrawHung(Framebuffer target, Wand wand, WandEditor editor, int slot, int gem)
     {
         var (x, y, size) = WandEditor.SlotBox(slot, wand);
-        var modifier = wand.Slots[slot];
         var mid = x + (size / 2) - 1;
-        if (modifier is not null)
+        if (wand.Slots[slot] is not null)
         {
             _art.Frame(target, _chain, 0, mid, y - WandEditor.SocketPitch + size + 2, 3, WandEditor.SocketPitch - size - 3);
         }
@@ -314,17 +342,11 @@ public sealed class WandEditorView
         {
             for (var dy = y - WandEditor.SocketPitch + size + 2; dy < y - 2; dy += 2)
             {
-                target.FillRect(mid + 1, dy, 1, 1, UiDraw.Edge);
+                target.FillRect(mid + 1, dy, 1, 1, UiDraw.Faint);
             }
         }
 
-        DrawRound(target, wand, editor, slot, _modifierGem);
-        var payload = slot + (wand.Places.Count * wand.Stats.Sockets);
-        if (wand.IsOpen(payload))
-        {
-            _art.Frame(target, _chainAcross, 0, x + size + 2, y + (size / 2) - 1, WandEditor.SocketPitch - size - 4, 3);
-            DrawRound(target, wand, editor, payload, _payloadGem);
-        }
+        DrawRound(target, wand, editor, slot, gem);
     }
 
     private void DrawRound(Framebuffer target, Wand wand, WandEditor editor, int slot, int gem)

@@ -9,15 +9,18 @@ namespace Wandcrawl.Art.Scripts;
 /// frames and a pale hit flash: the chaser, a drowned wraith drifting in a black shroud, a grey face
 /// half hidden behind long wet hair and bone-thin arms hanging to its knees; the runner, a corpse
 /// crawling on all fours, its limbs bent up above its back like a spider's, head hung low; the spitter,
-/// a swollen bile-green toad with a gaping mouth and blistered hide; and the Brood Mother, a Boss, a
-/// bloated violet brood-spider dragging a sac of glowing eggs, drawn also rearing for an attack and fallen.
+/// a swollen bile-green toad with a gaping mouth and blistered hide; the Brood Mother, a Boss, a
+/// bloated violet brood-spider dragging a sac of glowing eggs, drawn also rearing for an attack and fallen;
+/// and the Ember Depths' own: the cinderling, a scuttling imp of charcoal split by glowing cracks under a
+/// crest of flame; the slag brute, a hunched hulk of cooled slag, molten through its seams, a glob of it
+/// hefted in one fist; and the ash wraith, a drifting shroud of pale ash round a smouldering heart.
 /// </summary>
 internal static class EnemyScripts
 {
     public static IEnumerable<Sprite> Draw(ulong seed)
     {
         var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11)];
+        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
@@ -240,6 +243,99 @@ internal static class EnemyScripts
         c.Put(15, 9, Palette.Bone, 0.4);
         c.Put(15, 10, Palette.Bone, 0.3);
         c.Set(15, 9, Palette.Frost[5]);
+
+        return c;
+    }
+
+    private static Canvas Cinderling(int frame)
+    {
+        var c = new Canvas(13, 12);
+        var step = frame == 0 ? 1 : -1;
+
+        // Four spindly legs skittering in pairs, the far ones darker.
+        Limb(c, (4, 8), (2 + step, 7), (1 + step, 11), Palette.Cinder[1]);
+        Limb(c, (7, 8), (9 - step, 7), (10 - step, 11), Palette.Cinder[1]);
+
+        // A hunched charcoal body, split by cracks that glow from inside.
+        c.Ball(5.8, 7, 3.8, 2.8, Palette.Cinder, ambient: 0.12, bias: -0.08);
+        foreach (var (x, y) in (ReadOnlySpan<(int, int)>)[(4, 6), (5, 7), (6, 7), (7, 8), (3, 8)])
+        {
+            c.Set(x, y, Palette.Fire[x == 5 || x == 6 ? 5 : 3]);
+        }
+
+        Limb(c, (5, 9), (3 - step, 8), (2 - step, 11), Palette.Cinder[2]);
+        Limb(c, (8, 9), (10 + step, 8), (11 + step, 11), Palette.Cinder[2]);
+
+        // The head thrust forward, two white-hot eyes, and a crest of flame licking back off it.
+        c.Ball(9.5, 5.6, 2.2, 2, Palette.Cinder, ambient: 0.14, bias: -0.02);
+        c.Set(10, 5, Palette.Fire[6]);
+        c.Set(11, 5, Palette.Fire[5]);
+        foreach (var (x, top, tone) in (ReadOnlySpan<(int, int, int)>)[(8, 1 + frame, 3), (9, 2 - frame, 4), (7, 3, 3), (6, 4 - frame, 2)])
+        {
+            c.Line(x, top, x, 4, Palette.Fire[tone]);
+            c.Set(x, top, Palette.Fire[tone + 2]);
+        }
+
+        return c;
+    }
+
+    private static Canvas SlagBrute(int frame)
+    {
+        var c = new Canvas(21, 20);
+        var bob = frame == 1 ? 1 : 0;
+
+        // Stumpy legs planted wide, stepping in turn.
+        c.Rect(5, 15, 3, 4 + bob, Palette.Cinder[1]);
+        c.Rect(11, 15 + bob, 3, 4 - bob, Palette.Cinder[2]);
+
+        // A hunched hulk of cooled slag, its seams still molten, a furnace glowing in its belly.
+        c.Ball(9.5, 10 + bob, 7, 6.4, Palette.Cinder, ambient: 0.12, bias: -0.04);
+        c.Ball(10.5, 12 + bob, 2.6, 2.2, Palette.Fire, ambient: 0.5, bias: 0.25);
+        foreach (var (x0, y0, x1, y1) in (ReadOnlySpan<(int, int, int, int)>)[(5, 7, 8, 11), (13, 6, 15, 9), (7, 14, 9, 15), (4, 11, 5, 13)])
+        {
+            c.Line(x0, y0 + bob, x1, y1 + bob, Palette.Fire[3]);
+        }
+
+        // A small head sunk between the shoulders, two ember eyes.
+        c.Ball(13, 4.6 + bob, 2.8, 2.4, Palette.Cinder, ambient: 0.14, bias: 0.04);
+        c.Set(14, 4 + bob, Palette.Fire[6]);
+        c.Set(15, 4 + bob, Palette.Fire[4]);
+
+        // The far arm hanging, the near one raised, a glob of molten slag hefted in its fist.
+        c.Line(4, 9 + bob, 2, 15 + bob, Palette.Cinder[2]);
+        c.Ball(2, 15.5 + bob, 1.6, 1.4, Palette.Cinder, ambient: 0.2);
+        c.Line(15, 9 + bob, 17, 5 - bob, Palette.Cinder[3]);
+        c.Ball(17.5, 3.4 - bob, 2.2, 2.2, Palette.Fire, ambient: 0.55, bias: 0.2);
+
+        return c;
+    }
+
+    private static Canvas AshWraith(int frame)
+    {
+        var c = new Canvas(15, 21);
+        var bob = frame == 1 ? -1 : 0;
+
+        // A shroud of pale ash with no feet beneath it, crumbling at the hem into drifting flakes.
+        c.Cone(7, 6 + bob, 16 + bob, 2.6, 5.2, Palette.Cinder, ambient: 0.3, bias: 0.1);
+        for (var x = 2; x <= 12; x += 2)
+        {
+            var length = 1 + ((x + frame) % 3);
+            c.Line(x, 17 + bob, x + ((x / 2) % 2 == frame ? 1 : 0), 17 + length + bob, Palette.Cinder[x < 7 ? 4 : 3]);
+        }
+
+        c.Set(3 + frame, 20, Palette.Cinder[5]);
+        c.Set(11 - frame, 19, Palette.Cinder[4]);
+
+        // A cowl over a hollow face, two ember eyes in the dark.
+        c.Ball(7.5, 4.6 + bob, 3.4, 3.4, Palette.Cinder, ambient: 0.3, bias: 0.12);
+        c.Ball(8.5, 5.2 + bob, 1.8, 1.8, Palette.Cinder, ambient: 0, bias: -0.6);
+        c.Set(8, 5 + bob, Palette.Fire[5]);
+        c.Set(10, 5 + bob, Palette.Fire[4]);
+
+        // The smouldering heart showing through the shroud, and the arms held out from it.
+        c.Ball(7.5, 11 + bob, 1.8, 2.2, Palette.Fire, ambient: 0.5, bias: 0.2 + (frame * 0.1));
+        c.Line(3, 10 + bob, 1, 13 + bob, Palette.Cinder[4]);
+        c.Line(11, 10 + bob, 13, 12 + bob - frame, Palette.Cinder[5]);
 
         return c;
     }
