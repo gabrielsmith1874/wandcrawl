@@ -25,6 +25,9 @@ public static class Palette
     public static readonly Ramp Moss = Ramp.Of(0x142018, 0x1e3624, 0x2e5030, 0x46703a, 0x6a944a);
     public static readonly Ramp Blood = Ramp.Of(0x1c0a14, 0x3a0f20, 0x62182c, 0x8e2636, 0xbe4444, 0xe07a5e);
     public static readonly Ramp Rust = Ramp.Of(0x24120e, 0x4a2216, 0x76381e, 0xa6582a, 0xd08a44, 0xf0c078);
+
+    /// <summary>Sodden grave cloth and rotted hide: a cold, sickly grey-green for the crypt's dead.</summary>
+    public static readonly Ramp Grave = Ramp.Of(0x14121c, 0x20222c, 0x2e3638, 0x44504a, 0x62705e, 0x8a9882);
     public static readonly Ramp Panel = Ramp.Of(0x0c0a14, 0x14101e, 0x1c1628, 0x282036, 0x3a3048, 0x564866);
 
     /// <summary>The two colors of a hit flash, shade then light: tinted near-whites, so pure white stays for tiny sparks.</summary>
@@ -34,7 +37,7 @@ public static class Palette
     public static IReadOnlyList<Rgba32> Colors { get; } =
     [
         Outline,
-        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Panel, Flash }
+        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Grave, Panel, Flash }
             .SelectMany(r => Enumerable.Range(0, r.Count).Select(i => r[i])),
     ];
 }

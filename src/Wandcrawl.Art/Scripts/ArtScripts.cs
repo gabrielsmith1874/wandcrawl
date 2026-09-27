@@ -12,7 +12,7 @@ public static class ArtScripts
     public static IReadOnlyList<Sprite> All(ulong seed = DefaultSeed)
     {
         var sprites = WizardScript.Draw()
-            .Concat(EnemyScripts.Draw(seed))
+            .Concat(EnemyScripts.Draw())
             .Concat(PropScripts.Draw(seed))
             .Concat(UiScripts.Draw())
             .ToList();
