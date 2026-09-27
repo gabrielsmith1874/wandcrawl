@@ -46,9 +46,10 @@ public readonly record struct PassagePlan(int From, int To, int FromDoor, int To
 /// The layout of one Floor, a pure function of its Rng and the Room kinds of a <see cref="Content"/>:
 /// Rooms grown one by one into free neighboring bays of a grid from a random start bay (so every Room
 /// is reachable from the start), a few extra links between neighbors to make loops, and each link a
-/// straight Passage between two Doors. A Room of a kind with a size of its own, such as a Room Map, is
-/// built to it in the middle of its bay. The exit Room is the one most Doors away from the start; on a
-/// Floor whose Boss names an arena, it is that arena, as large as fits the view, in the middle of its bay.
+/// straight Passage between two Doors. No two Rooms of a Floor are of one kind. A Room of a kind with a
+/// size of its own, such as a Room Map, is built to it in the middle of its bay. The exit Room is the one
+/// most Doors away from the start; on a Floor whose Boss names an arena, it is that arena, as large as
+/// fits the view, in the middle of its bay.
 /// </summary>
 public sealed class FloorPlan
 {
@@ -311,19 +312,34 @@ public sealed class FloorPlan
         return plan with { Bounds = bounds, Inside = inside };
     }
 
+    /// <summary>
+    /// Gives every Room a kind no other Room of the Floor has: the start and exit first, from the quiet kinds,
+    /// so the Rooms before them cannot use the quiet kinds up; the exit's even when an arena replaces it.
+    /// </summary>
     private void PickKinds(Rng rng, Content content)
     {
-        var all = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h)).ToArray();
-        var quiet = all.Where(h => content.RoomKinds[h].Quiet).ToArray();
-        if (all.Length == 0 || quiet.Length == 0)
+        var left = content.RoomKinds.Handles.Where(h => !content.RoomKinds.IsExcluded(h)).ToList();
+        if (left.Count < _rooms.Count || left.Count(h => content.RoomKinds[h].Quiet) < 2)
         {
-            throw new InvalidOperationException("A Floor needs at least one Room kind, and one of them quiet.");
+            throw new InvalidOperationException($"A Floor needs at least {_rooms.Count} Room kinds, two of them quiet, as no two of its Rooms share one.");
         }
 
+        RoomKindId Take(bool quiet)
+        {
+            var pool = left.Where(h => !quiet || content.RoomKinds[h].Quiet).ToList();
+            var kind = pool[rng.NextInt(pool.Count)];
+            left.Remove(kind);
+            return kind;
+        }
+
+        _rooms[Start] = _rooms[Start] with { Kind = Take(quiet: true) };
+        _rooms[Exit] = _rooms[Exit] with { Kind = Take(quiet: true) };
         for (var i = 0; i < _rooms.Count; i++)
         {
-            var pool = i == Start || i == Exit ? quiet : all;
-            _rooms[i] = _rooms[i] with { Kind = pool[rng.NextInt(pool.Length)] };
+            if (i != Start && i != Exit)
+            {
+                _rooms[i] = _rooms[i] with { Kind = Take(quiet: false) };
+            }
         }
     }
 
