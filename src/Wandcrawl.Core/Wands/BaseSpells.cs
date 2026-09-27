@@ -12,13 +12,13 @@ public static class BaseSpells
 {
     public const string SparkBolt = "spark-bolt";
     public const string BouncingBurst = "bouncing-burst";
-    public const string SparkBoltWithTrigger = "spark-bolt-trigger";
+    public const string Trigger = "trigger";
     public const string DamagePlus = "damage-plus";
     public const string FireTrail = "fire-trail";
     public const string DoubleSpell = "double-spell";
 
     /// <summary>The base Spells' names, in registration order.</summary>
-    public static IReadOnlyList<string> Names { get; } = [SparkBolt, BouncingBurst, SparkBoltWithTrigger, DamagePlus, FireTrail, DoubleSpell];
+    public static IReadOnlyList<string> Names { get; } = [SparkBolt, BouncingBurst, Trigger, DamagePlus, FireTrail, DoubleSpell];
 
     private const int Sub = Position.SubCells;
 
@@ -61,16 +61,11 @@ public static class BaseSpells
             Impact = SoundCue.Bounce,
             Effect = new(EffectLook.Gold) { Trail = MoteKind.Ember, TrailEvery = 1, Sparks = 8 },
         });
-        Add(new(builder.Id(SparkBoltWithTrigger), SpellKind.Trigger)
+        Add(new(builder.Id(Trigger), SpellKind.Modifier)
         {
-            Name = "SPARK BOLT WITH TRIGGER",
+            Name = "TRIGGER",
             Mana = 10,
-            CastDelay = 3,
-            Spread = WandStats.Degrees(-1),
-            Projectile = spark,
-            Look = SpriteNames.TriggerLook,
-            Impact = SoundCue.Release,
-            Effect = new(EffectLook.Crystal) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 12, HitRadius = 8 },
+            Trigger = true,
         });
         Add(new(builder.Id(DamagePlus), SpellKind.Modifier)
         {

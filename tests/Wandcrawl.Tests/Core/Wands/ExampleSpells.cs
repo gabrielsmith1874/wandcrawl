@@ -19,7 +19,7 @@ public sealed class ExampleSpells : IMod
         var spells = builder.Content.Spells;
         var bolt = new ProjectileStats(3, 256, 60);
         spells.Register(new SpellDef(builder.Id("spark-bolt"), SpellKind.Projectile) { Mana = 5, CastDelay = 3, Spread = WandStats.Degrees(-1), Projectile = bolt });
-        spells.Register(new SpellDef(builder.Id("trigger"), SpellKind.Trigger) { Mana = 10, CastDelay = 3, Spread = WandStats.Degrees(-1), Projectile = bolt });
+        spells.Register(new SpellDef(builder.Id("trigger"), SpellKind.Modifier) { Mana = 10, Trigger = true });
         spells.Register(new SpellDef(builder.Id("bouncing-burst"), SpellKind.Projectile) { Mana = 5, CastDelay = -2, Projectile = bolt with { Bounces = 10 } });
         spells.Register(new SpellDef(builder.Id("double-spell"), SpellKind.Multicast) { Draws = 2 });
         spells.Register(new SpellDef(builder.Id("damage-plus"), SpellKind.Modifier) { Mana = 5, CastDelay = 5, Modify = p => p with { Damage = p.Damage + 10 } });
@@ -43,7 +43,7 @@ public sealed class ExampleSpells : IMod
 
     public static string Name(SpellId id) => Loaded.Spells[id].Id.Name;
 
-    /// <summary>A Projectile as the tests read it: "spark-bolt 13", a Trigger with its Payload "trigger 13 [bouncing-burst 3]".</summary>
+    /// <summary>A Projectile as the tests read it: "spark-bolt 13", one carrying a Payload "spark-bolt 13 [bouncing-burst 3]".</summary>
     public static string Describe(CastProjectile p) =>
         $"{Name(p.Spell)} {p.Stats.Damage}" + (p.Payload is { } payload ? $" [{string.Join(", ", payload.Select(Describe))}]" : "");
 }

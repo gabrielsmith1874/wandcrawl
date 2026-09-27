@@ -205,7 +205,7 @@ internal sealed class WandView
         }
     }
 
-    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, else sparks and a flash, or the Spell's blast.</summary>
+    /// <summary>What a hit throws: a skip of sparks off a bounce, steam where water puts a trail out, else sparks and a flash, or the Spell's blast, and a crystal flash where a Payload is released.</summary>
     internal void Hit(Impact impact)
     {
         var effect = _spells[impact.Spell].Effect;
@@ -229,6 +229,12 @@ internal sealed class WandView
 
                 _effects.Burst(look, x, y, Air, effect.HitRadius, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
                 _effects.Spray(MoteKind.Spark, look, x, y, Air, effect.Sparks, 300, 0, Turns.Whole, 12, lift: 120);
+                if (impact.Released)
+                {
+                    _effects.Burst(EffectLook.Crystal, x, y, Air, 8, 9, BurstParts.Core | BurstParts.Ring, 24, 260);
+                    _effects.Spray(MoteKind.Glint, EffectLook.Crystal, x, y, Air, 6, 300, 0, Turns.Whole, 12, lift: 120);
+                }
+
                 if (impact.Kind == ImpactKind.Wall)
                 {
                     _effects.Spray(MoteKind.Debris, EffectLook.Dust, x, y, Air, 2, 120, 0, Turns.Whole, 30, lift: 40, size: 2);

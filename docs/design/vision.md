@@ -55,7 +55,7 @@ Spells have their own values that add to the Wand's during a cast: a Mana cost (
 
 ### The draw rule
 
-The core rule: a cast draws Spells until it has drawn Spells per Cast Projectiles. Modifiers drawn attach to the Projectiles of that cast. Multicast Spells draw extra. A Trigger carries the next draw as its Payload. When the Deck is exhausted, the Wand recharges.
+The core rule: a cast draws Spells until it has drawn Spells per Cast Projectiles. Modifiers drawn attach to the Projectiles of that cast. Multicast Spells draw extra. A Trigger draws a Payload that the Projectiles of its group release where they hit. When the Deck is exhausted, the Wand recharges.
 
 Mechanically, as Noita does it:
 
@@ -68,12 +68,12 @@ Mechanically, as Noita does it:
 4. **What a drawn Spell does**, in the group it was drawn into:
    - A **Projectile** is added to the group. It draws nothing.
    - A **Modifier** adds its effect to the group, then makes 1 more draw into the same group.
+   - A **Trigger** (Wandcrawl's own, [ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md), proposed) is a Modifier whose effect is a **Payload**: after its draw into the group, it makes 1 more draw into the group's Payload, a group of its own that the first Trigger of the group opens. Everything that draw sets off (Modifiers, Multicasts, further Triggers) lands in the Payload, not in the outer group.
    - A **Multicast** makes its count of draws into the same group (Double Spell 2, Triple Spell 3).
-   - A **Trigger** is a Projectile added to the group that opens a new group of its own, its **Payload**, and makes 1 draw into it. Everything that draw sets off (Modifiers, Multicasts, further Triggers) lands in the Payload, not in the outer group.
 5. **Order.** Draws run depth first: every draw a Spell sets off finishes before the next draw of the group above it. A Trigger inside a Payload opens a Payload inside that Payload, to any depth.
 6. **What the count means.** Each Modifier replaces itself with the Spell it draws, and a Trigger's Payload draws apart from its group, so with no Multicast a cast's main group holds exactly Spells per Cast Projectiles. A Multicast adds more. Skipped Spells and an empty Wand can leave fewer.
 7. **Release.** When every draw is done, the main group's Projectiles leave the Wand together. Every Modifier of a group applies to every Projectile of that group, whether it was drawn before or after them. Modifiers never cross groups: the main group's Modifiers do not reach a Payload, and a Payload's Modifiers apply only to its own Projectiles.
-8. **Payload release.** A Trigger releases its Payload's Projectiles when it hits something. The Payload's Spells were drawn and paid for during the cast, not at the hit.
+8. **Payload release.** Every Projectile of a group with a Payload carries it and releases the Payload's Projectiles when it hits something. The Payload's Spells were drawn and paid for once, during the cast, not at the hit.
 9. **End the cast.** The Hand moves to the Discard.
 10. **Wait.** The Cast Delay of this cast is the Wand's Cast Delay plus the Cast Delay modifiers of every Spell in the main group. Spells inside Payloads do not add to it.
 11. **Recharge.** If the Deck is empty at the end of the cast, or the cast wrapped, the Wand recharges: every Spell returns to the Deck in Wand order (shuffled on a Shuffle Wand), and the next cast starts from the top. Recharge Time and Cast Delay run at the same time from the end of the cast; the Wand waits for the longer of the two.
@@ -88,7 +88,9 @@ Decided for Wandcrawl: a draw made for a Payload wraps and skips exactly like an
 
 Decided for Wandcrawl: a cast that fires nothing (every draw skipped or failed) still counts as a cast: its Spells move to the Discard, the Wand's Cast Delay applies, and it recharges if its Deck is empty.
 
-Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. Noita's timer and expiry variants may come later as their own Spells.
+Decided for Wandcrawl: in the MVP a Payload is released only on a hit. Noita's timer and expiry variants may come later as their own Spells.
+
+Wandcrawl's own ([ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md), proposed): the Trigger is a Modifier like any other, so it reaches every Projectile of its group, drawn before or after it. Noita's Add Trigger turns only the next Projectile into a trigger, and Noita's "with trigger" Projectiles (Spark Bolt With Trigger) are not in Wandcrawl. A second Trigger in a group draws into the same Payload. A Trigger whose group fires no Projectile is still paid for and its Payload goes nowhere.
 
 ### Mana
 
@@ -116,8 +118,8 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 
 - A Projectile's Spread is the Wand's Spread plus the Spread modifiers of every Spell in its group. Negative Spread only cancels positive Spread; it never adds accuracy past zero.
 - Decided for Wandcrawl: each Projectile leaves at the aim plus a uniform random integer angle between minus and plus its Spread, one roll per Projectile from the Wand's Rng stream.
-- Decided for Wandcrawl: a Payload's Projectiles take Spread from the Wand and their own group's Spells, around the direction the Trigger was flying when it hit.
-- Decided for Wandcrawl: every Spread roll of a cast is made during the cast, group by group, depth first, Payloads included, and kept with its Projectile; a Payload's roll is applied around the Trigger's direction when it hits. A Projectile whose Spread is zero takes no roll.
+- Decided for Wandcrawl: a Payload's Projectiles take Spread from the Wand and their own group's Spells, around the direction the Projectile carrying them was flying when it hit.
+- Decided for Wandcrawl: every Spread roll of a cast is made during the cast, group by group, a group's Payload before its own Projectiles, and kept with its Projectile; every Projectile carrying a Payload releases it with the same rolls, each around its own direction when it hits. A Projectile whose Spread is zero takes no roll.
 
 ### Capacity
 
@@ -129,9 +131,9 @@ Decided for Wandcrawl: in the MVP a Trigger releases its Payload only on a hit. 
 ### Projectiles in the world
 
 - Decided for Wandcrawl: a Projectile flies at the height of the Wand's orb, 10 Cells over its point on the ground, and meets walls, Training Dummies and Materials at that ground point. It moves a Cell at a time, so it never passes through a wall. A cast leaves from the orb, 15 Cells from the Wizard along the Aim, but on its first tick crosses from the Wizard to the orb, meeting walls and bodies there without leaving a trail, so it never skips a wall or an enemy pressed against the Wizard.
-- Decided for Wandcrawl: a wall stops a Projectile unless it has bounces left (Bouncing Burst), when it turns back off the side it met. A wall is a hit, so a Trigger releases its Payload there, from the last open Cell, along the way the Trigger was flying.
-- Decided for Wandcrawl: a Projectile past its lifetime is gone without a hit, so a Trigger releases nothing then. One launched inside a wall hits that wall at once, and a cast aimed into a wall the Wizard stands against hits it on its first tick.
-- Decided for Wandcrawl: a Payload released where a Trigger hit a Training Dummy or an enemy can hit it again at once, as in Noita.
+- Decided for Wandcrawl: a wall stops a Projectile unless it has bounces left (Bouncing Burst), when it turns back off the side it met. A wall is a hit, so a Projectile carrying a Payload releases it there, from the last open Cell, along the way it was flying. A bounce is not a hit: a Bouncing Burst carrying a Payload releases it only where it is stopped or hits a body.
+- Decided for Wandcrawl: a Projectile past its lifetime is gone without a hit, so it releases no Payload then. One launched inside a wall hits that wall at once, and a cast aimed into a wall the Wizard stands against hits it on its first tick.
+- Decided for Wandcrawl: a Payload released where its Projectile hit a Training Dummy or an enemy can hit it again at once, as in Noita.
 - Decided for Wandcrawl: the fire-trail Modifier is Fire Trail (10 Mana, no Cast Delay). Its Projectile sets fire to each Cell it passes that is not water or ice, so it lights oil and grass and glazes sand, and leaves ice to melt by the Reactions; crossing water puts its trail out for good, with a hiss of steam.
 - Decided for Wandcrawl: in the test Room Projectiles hit Training Dummies, which count the damage and show it rising over them; on a Floor they hit enemies (see Combat).
 - Decided for Wandcrawl: while the cast input is held the Wizard faces the Aim.
@@ -145,35 +147,36 @@ Spell values below are close to the Noita wiki's and are for the examples only; 
 | Spell | Kind | Mana | Cast Delay | Other |
 |---|---|---|---|---|
 | Spark Bolt | Projectile | 5 | +3 ticks | 3 damage, Spread -1 degree |
-| Spark Bolt With Trigger | Trigger | 10 | +3 ticks | 3 damage, Spread -1 degree, Payload of 1 draw, released on hit |
 | Bouncing Burst | Projectile | 5 | -2 ticks | 3 damage, bounces up to 10 times |
 | Double Spell | Multicast | 0 | 0 | 2 draws |
 | Damage Plus | Modifier | 5 | +5 ticks | +10 damage |
+| Trigger | Modifier | 10 | 0 | Payload of 1 draw, released where each Projectile of its group hits |
 
 #### Example 1: a Multicast, a Modifier and a Trigger
 
-Wand: Spells per Cast 1, Shuffle No, Capacity 6, Mana 100, Mana Charge Speed 60 (1 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks, Spread 0.
+Wand: Spells per Cast 1, Shuffle No, Capacity 7, Mana 100, Mana Charge Speed 60 (1 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks, Spread 0.
 
-Deck, in Wand order: 1 Double Spell, 2 Damage Plus, 3 Spark Bolt (a), 4 Spark Bolt With Trigger, 5 Bouncing Burst, 6 Spark Bolt (b).
+Deck, in Wand order: 1 Double Spell, 2 Damage Plus, 3 Spark Bolt (a), 4 Trigger, 5 Spark Bolt (b), 6 Bouncing Burst, 7 Spark Bolt (c).
 
 Cast 1, tick 0, Mana 100:
 
 - Draw 1 of 1: Double Spell (0 Mana, 100 left). It makes 2 draws into the main group:
   - Damage Plus (5, 95 left). A Modifier: it makes 1 draw:
     - Spark Bolt a (5, 90 left).
-  - Spark Bolt With Trigger (10, 80 left). It opens its Payload and makes 1 draw into it:
-    - Bouncing Burst (5, 75 left), in the Payload.
-- Fires: Spark Bolt a and Spark Bolt With Trigger, each with Damage Plus (13 damage). When the Trigger hits, it releases Bouncing Burst at 3 damage: Damage Plus is in the main group and does not reach the Payload.
+  - Trigger (10, 80 left). A Modifier: it makes 1 draw, then opens the main group's Payload and makes 1 draw into it:
+    - Spark Bolt b (5, 75 left).
+    - Bouncing Burst (5, 70 left), in the Payload.
+- Fires: Spark Bolts a and b, each with Damage Plus (13 damage) and each carrying the Payload. Where either hits, it releases a Bouncing Burst at 3 damage: Damage Plus is in the main group and does not reach the Payload.
 - Spread: 0 - 1 - 1 is below zero, so 0.
-- Cast Delay: 10 + 0 (Double Spell) + 5 (Damage Plus) + 3 + 3 (the two bolts) = 21 ticks. Bouncing Burst's -2 does not count: it is in a Payload.
-- Deck left: Spark Bolt b. Not empty and no wrap, so no recharge.
+- Cast Delay: 10 + 0 (Double Spell) + 5 (Damage Plus) + 0 (Trigger) + 3 + 3 (the two bolts) = 21 ticks. Bouncing Burst's -2 does not count: it is in a Payload.
+- Deck left: Spark Bolt c. Not empty and no wrap, so no recharge.
 
-Cast 2, tick 21, Mana 75 + 21 = 96:
+Cast 2, tick 21, Mana 70 + 21 = 91:
 
-- Draw 1 of 1: Spark Bolt b (5, 91 left). Fires one plain Spark Bolt (3 damage).
-- The Deck is empty, so the Wand recharges. Cast Delay 10 + 3 = 13, Recharge Time 30: the Wand waits 30 ticks. All six Spells return to the Deck in Wand order.
+- Draw 1 of 1: Spark Bolt c (5, 86 left). Fires one plain Spark Bolt (3 damage).
+- The Deck is empty, so the Wand recharges. Cast Delay 10 + 3 = 13, Recharge Time 30: the Wand waits 30 ticks. All seven Spells return to the Deck in Wand order.
 
-Cast 3, tick 51, Mana 91 + 30 = 121, held at 100: exactly as cast 1. Holding the cast input, this Wand casts twice every 51 ticks.
+Cast 3, tick 51, Mana 86 + 30 = 116, held at 100: exactly as cast 1. Holding the cast input, this Wand casts twice every 51 ticks.
 
 #### Example 2: a wrap
 
@@ -186,11 +189,11 @@ Wand as in example 1. Deck: 1 Spark Bolt (a), 2 Spark Bolt (b), 3 Double Spell.
 
 #### Example 3: not enough Mana
 
-Wand: Spells per Cast 1, Mana 12, Mana Charge Speed 6 (0.1 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks. Deck: 1 Spark Bolt With Trigger, 2 Bouncing Burst, 3 Spark Bolt.
+Wand: Spells per Cast 1, Mana 15, Mana Charge Speed 12 (0.2 per tick), Cast Delay 10 ticks, Recharge Time 30 ticks. Deck: 1 Trigger, 2 Spark Bolt, 3 Bouncing Burst.
 
-- Cast 1, tick 0, Mana 12: Spark Bolt With Trigger (10, 2 left). Its Payload draw finds Bouncing Burst (5, more than 2): skipped to the Discard, the draw goes on. Spark Bolt (5) is also too dear, and it is the last Spell in the Deck, so the draw is used up. The Trigger fires with an empty Payload. The Deck is empty, so the Wand recharges and waits 30 ticks (Cast Delay 13).
-- Cast 2, tick 30, Mana 2 + 3 = 5: Spark Bolt With Trigger (10) is skipped; the draw goes on to Bouncing Burst (5, 0 left), which fires. Cast Delay 10 - 2 = 8 ticks. Deck left: Spark Bolt.
-- Cast 3, tick 38, Mana 0.8: Spark Bolt is too dear and is the last Spell in the Deck, so the draw is used up. Nothing fires. The Deck is empty: the Wand recharges and waits 30 ticks.
+- Cast 1, tick 0, Mana 15: Trigger (10, 5 left). Its draw finds Spark Bolt (5, 0 left). Its Payload draw finds Bouncing Burst (5, more than 0): skipped to the Discard, and it is the last Spell in the Deck, so the draw is used up. The Spark Bolt fires with an empty Payload. The Deck is empty, so the Wand recharges and waits 30 ticks (Cast Delay 13).
+- Cast 2, tick 30, Mana 0 + 6 = 6: Trigger (10) is skipped; the draw goes on to Spark Bolt (5, 1 left), which fires with no Payload. Cast Delay 10 + 3 = 13 ticks. Deck left: Bouncing Burst.
+- Cast 3, tick 43, Mana 3.6: Bouncing Burst is too dear and is the last Spell in the Deck, so the draw is used up. Nothing fires. The Deck is empty: the Wand recharges and waits 30 ticks.
 
 ## Rooms and Floors
 
@@ -258,10 +261,10 @@ In progress on `feat/mvp`. The game plays generated Floors of Rooms, Doors and e
 | Characters | 1: the Wizard, in the Emberwright look |
 | Enemy Kinds | 3: the chaser, the runner and the spitter, and one Boss, the Brood Mother |
 | Wands | 1 starting Wand |
-| Spells | A couple of Projectiles, Modifiers, one Multicast and one Trigger |
+| Spells | A couple of Projectiles, Modifiers (one a Trigger) and one Multicast |
 | Materials | Fire, water, oil and steam, with their Reactions |
 
-- Decided for Wandcrawl: the MVP Spells are Spark Bolt, Bouncing Burst and Spark Bolt With Trigger (Projectiles), Damage Plus and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
+- Decided for Wandcrawl: the MVP Spells are Spark Bolt and Bouncing Burst (Projectiles), Damage Plus, Trigger and a fire-trail Modifier that sets the Cells a Projectile passes alight (Modifiers), and Double Spell (Multicast). These are working names.
 - Decided for Wandcrawl: the MVP has three Enemy Kinds (see Combat).
 - Decided for Wandcrawl: Spells found in the MVP go into the Wand's free Capacity, and the Deck can be reordered only in a Room without enemies.
 - Decided for Wandcrawl: each Floor holds 3 Pedestals, in Rooms other than the start and the exit, drawn from the Floor's seed on a stream of their own (so the layout never depends on them). A Pedestal stands 24 Cells north of its Room's middle, inside the clear middle, and holds a Spell drawn evenly from the Spells not excluded from random pools. Walking within 10 Cells of it puts its Spell into the Wand's first empty place; a full Wand leaves it there, and its name shows "WAND FULL" while the Wizard stands by it.
@@ -288,7 +291,7 @@ Unchanged from the engine's source game.
 - Decided for Wandcrawl: whose fire is whose reads at a glance. Everything an enemy fires, Shots and Lobs, carries a hot pink rim outside its dark outline and casts hot pink light, and the ring where a Lob will land is the same pink; no Spell's Projectile, trail or glow uses that hue. The Wizard's Projectiles keep their Spell's own color and their white-hot trail of light, which no Shot has.
 - Decided for Wandcrawl: what no walker can cross reads at a glance, lit or dark. Walkable ground touching a wall, rock or high ground draws a dark outline, and so does the row under a wall's face; a wall's top is flat stone with only faint courses, so it never reads as the floor beside it. Rubble, which walkers cross, lies low as loose stones with no rim or foot.
 - Decided for Wandcrawl: VFX are drawn over the lit world from palette Ramps, dithered, never blended: motes (sparks, embers, glints, smoke, chips, flames) and bursts (a white-hot core, a ring racing out, a Light Flash). They are presentation only, stepped on the ticks the world advances, from a pool of 2048 motes and 96 bursts that thins what it emits past three quarters full; only the 6 newest bursts give light in a frame. A cast flare and a bounce give no light of their own (a cast lights only the Light Flash of the Wand's orb, see Game feel), so a barrage stays cheap: only hits, kills and flames light the Room.
-- Decided for Wandcrawl: each Spell names its look (its Spell Effect): the colors of its glow and flashes, the mote it trails, the sparks a hit throws and a blast where it hits. A cast flares at the Wand's orb with sparks along the Aim. Spark Bolt trails violet glints, Bouncing Burst gold embers and skips sparks off every bounce, Spark Bolt With Trigger trails crystal glints and flashes wider, with more sparks, where it hits and releases its Payload; it does not blast, since it hurts nothing round it. A Projectile Fire Trail made burn trails flames and smoke; one a Modifier made stronger trails red sparks. Water putting a trail out steams.
+- Decided for Wandcrawl: each Spell names its look (its Spell Effect): the colors of its glow and flashes, the mote it trails, the sparks a hit throws and a blast where it hits. A cast flares at the Wand's orb with sparks along the Aim. Spark Bolt trails violet glints, Bouncing Burst gold embers and skips sparks off every bounce. A Projectile releasing a Payload where it hits adds a wider crystal flash and crystal glints; it does not blast, since the release hurts nothing round it. A Projectile Fire Trail made burn trails flames and smoke; one a Modifier made stronger trails red sparks. Water putting a trail out steams.
 - Decided for Wandcrawl: a blast (an explosion) is a white-hot core, a ring racing out over the ground, sparks, embers, stone chips and a cloud of smoke, with a Light Flash casting shadows. Blasts go off where an enemy is slain, in its Telegraph's color, with a dim short Light Flash so the Shots and enemies round it stay readable; no MVP Spell explodes, so none blasts where it hits. Burning bodies shed embers and smoke, a rushing runner kicks up dust, Shots drip bile and splash where they end. A Boss's blast and spawn sigils are twice an enemy's; a Lob arcs through the air over a dotted ring the size of its splash, closing in as it falls, and bursts in oil.
 - Decided for Wandcrawl: the Brood Mother is a 46 by 32 brood-spider facing right: eight jointed violet legs arching over its carapace, a sac of bile-lit eggs behind, ember eyes and bone fangs; its frames are two of a swelling pulse, the hit flash, rearing with its fangs wide and front legs raised, and fallen with its legs curled up.
 
@@ -297,7 +300,7 @@ Unchanged from the engine's source game.
 Every sound is a Sound Script played through the Mixer (ADR 0001). Loudness keeps a hierarchy among the sound effects: footsteps lowest, then the cast, under every Spell's impact, under a hit on a body, under a slaying, and the biggest moments (the Wizard hurt, a Room locking or cleared, Game Over) as loud as a slaying or louder; the Ambience sits under the music. The interface sits apart on its own bus, under the biggest moments.
 
 - Decided for Wandcrawl: a cast sounds once, only when it launches Projectiles. A cast within 90 ms of the last heard one is dropped, never merged louder, so held casting stays sparse; the cast bakes six variations and each play strays up to 60 cents in pitch.
-- Decided for Wandcrawl: each Projectile Spell names its own impact sound on its definition: Spark Bolt a crackling zap, Bouncing Burst a rubbery ping at every bounce, Spark Bolt With Trigger a pop as it releases its Payload. A Projectile hitting an enemy or a Training Dummy adds a hit over its impact; water putting a fire trail out hisses instead. A Shot bursting on a wall or the Wizard splats.
+- Decided for Wandcrawl: each Projectile Spell names its own impact sound on its definition: Spark Bolt a crackling zap, Bouncing Burst a rubbery ping at every bounce. A Projectile releasing a Payload pops in place of its own impact. A Projectile hitting an enemy or a Training Dummy adds a hit over its impact; water putting a fire trail out hisses instead. A Shot bursting on a wall or the Wizard splats.
 - Decided for Wandcrawl: a Door sounds where it is when its slab slides open or slams shut; between closed and locked no slab moves and it makes no sound. Over the slabs, a Room locking sounds a low clash and a Room cleared rising bells.
 - Decided for Wandcrawl: a Boss names its own sounds: the Brood Mother roars as each attack's Telegraph starts, bursts its rings with a wet whoosh, and is slain with a long falling growl as loud as the biggest moments. A Lob landing splats.
 - Decided for Wandcrawl: fire catching (Ignite) sounds once while fire keeps spreading, and again only after 400 ms with none catching; a fire that goes on is heard as the Crackle Ambience instead.
