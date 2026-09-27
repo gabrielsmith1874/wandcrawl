@@ -210,7 +210,7 @@ public class BossTests
     }
 
     [Fact]
-    public void A_lob_passes_the_wizard_in_the_air_of_a_dodge_roll()
+    public void A_lob_passes_the_wizard_while_it_vanishes_in_a_blink()
     {
         using var arena = new Arena();
         var boss = arena.Spawn(EnemyKind.BroodMother, -50, 0);
@@ -336,6 +336,7 @@ public class BossTests
         Assert.True(Assert.Single(Bodies(scene.World)).Enemy.Active);
         host.Run(5);
         host.Step(push);
+        host.Run(WizardSystem.VanishTicks);
         Assert.NotEqual(held, scene.WizardPosition);
     }
 

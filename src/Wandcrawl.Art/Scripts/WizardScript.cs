@@ -7,8 +7,7 @@ namespace Wandcrawl.Art.Scripts;
 /// The Wizard's frame (size and pivot), its <see cref="Gait"/>, the rim light
 /// and outline, the hit flash and the marker ring, run over its look (<see cref="EmberwrightScript"/>).
 /// The Wizard faces down, up and to the side (left mirrors it at draw time), with two idle and four
-/// walk frames each, and a Dodge Roll's frames: curled into a ball turning a quarter a frame, then
-/// squashed wide as it lands. Every frame shares one size and pivot.
+/// walk frames each. Every frame shares one size and pivot.
 /// </summary>
 internal static class WizardScript
 {
@@ -36,41 +35,8 @@ internal static class WizardScript
             }
         }
 
-        // The ball and the landing sit on the feet row, with a pixel spare round them for the outline.
-        var side = EmberwrightScript.Pose(WizardFacing.Side, new Gait(false, 0));
-        for (var r = 0; r < SpriteNames.WizardRollFrames; r++)
-        {
-            foreach (var sprite in Finished(SpriteNames.WizardRoll(r), Ball(side.Fitted(PivotX - 6, PivotY - 12, 13, 13, r))))
-            {
-                yield return sprite;
-            }
-        }
-
-        foreach (var sprite in Finished(SpriteNames.WizardLand, side.Fitted(1, PivotY - 15, Width - 2, 16)))
-        {
-            yield return sprite;
-        }
-
         // The view queues the marker two Cells behind the feet, so its pivot is two rows above its middle.
         yield return new Sprite(SpriteNames.WizardMarker, Marker(), 9, 1);
-    }
-
-    /// <summary>Rounds off the corners of the curled Wizard, a 13-pixel box standing on the feet row.</summary>
-    private static Canvas Ball(Canvas c)
-    {
-        for (var y = PivotY - 12; y <= PivotY; y++)
-        {
-            for (var x = PivotX - 6; x <= PivotX + 6; x++)
-            {
-                var (dx, dy) = (x - PivotX, y - (PivotY - 6));
-                if ((dx * dx) + (dy * dy) > 44)
-                {
-                    c.Erase(x, y);
-                }
-            }
-        }
-
-        return c;
     }
 
     /// <summary>A Wizard frame rim lit and outlined, and its hit flash.</summary>

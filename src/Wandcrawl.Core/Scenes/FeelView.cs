@@ -42,25 +42,25 @@ internal sealed class FeelView(WandView wand)
     private const int HurtTicks = 16;
     private const int HurtEdge = 28;
     private const int MergeCells = 10;
-    private const int DustTicks = 14;
+    private const int SparkTicks = 16;
+    private const int Sparks = 12;
 
-    // Ticks each walk, idle and Dodge Roll frame of the Wizard shows, and the ticks it shows squashed as a roll lands.
+    // Ticks each walk and idle frame of the Wizard shows.
     private const int WalkTicks = 7;
     private const int IdleTicks = 36;
-    private const int RollFrameTicks = 3;
-    private const int LandTicks = 4;
 
-    // The Wizard's poses per facing: its idle then walk frames; the Dodge Roll's follow the three facings.
+    // The Wizard's poses per facing: its idle then walk frames.
     private const int Frames = SpriteNames.WizardIdleFrames + SpriteNames.WizardWalkFrames;
 
     private static readonly QueryDescription Flying = new QueryDescription().WithAll<Projectile, Position>();
     private static readonly Rgba32 WhiteHot = Rgba32.FromRgb(0xfff4f8);
-    private static readonly Rgba32 Dust = Rgba32.FromRgb(0xb8a890);
+    private static readonly Rgba32 Arcane = Rgba32.FromRgb(0x9a7cff);
 
     private readonly ScreenShake _shake = new();
     // Each number rises from its first hit's tick and fades from its last.
     private readonly List<(int Damage, int X, int Y, long First, long Last)> _numbers = [];
-    private readonly List<(int X, int Y, long Tick)> _dust = [];
+    // Where a Blink left or brought back the Wizard, and when.
+    private readonly List<(int X, int Y, long Tick)> _sparks = [];
     // The world's tick, which a held world stops, and every tick stepped, which the shake runs on so it never freezes.
     private long _tick;
     private long _time;
@@ -93,21 +93,25 @@ internal sealed class FeelView(WandView wand)
         _lean = (Ease(_lean.X, Toward(input.PointerX, Framebuffer.WorldWidth)), Ease(_lean.Y, Toward(input.PointerY, Framebuffer.WorldHeight)));
         _kick = (_kick.X / 2, _kick.Y / 2);
         _numbers.RemoveAll(n => tick - n.Last >= NumberTicks);
-        _dust.RemoveAll(d => tick - d.Tick >= DustTicks);
+        _sparks.RemoveAll(d => tick - d.Tick >= SparkTicks);
     }
 
     /// <summary>
-    /// Steps with world tick <paramref name="tick"/>, which moved the world: a Dodge Roll starting at
-    /// <paramref name="at"/> puffs dust and raises its sound, a <paramref name="cast"/> kicks the view and
+    /// Steps with world tick <paramref name="tick"/>, which moved the world: the Wizard at <paramref name="at"/>
+    /// vanishing in a Blink, with its sound, or reappearing throws out sparks, a <paramref name="cast"/> kicks the view and
     /// flares the Wand's orb, and the Projectiles' <paramref name="impacts"/> mark and shake.
     /// </summary>
     public void Advance(long tick, in TickInput input, in Wizard body, Position at, CastResult? cast, IReadOnlyList<Impact> impacts, SoundCues cues)
     {
         Step(tick, input, true);
-        if (body.Roll == WizardSystem.RollTicks - 1)
+        if (body.Blink == WizardSystem.VanishTicks)
         {
-            _dust.Add((at.CellX, at.CellY, _tick));
-            cues.Raise(SoundCue.Roll);
+            _sparks.Add((at.CellX, at.CellY, _tick));
+            cues.Raise(SoundCue.Blink);
+        }
+        else if (!body.Vanished && body.BlinkRest == WizardSystem.BlinkRestTicks)
+        {
+            _sparks.Add((at.CellX, at.CellY, _tick));
         }
 
         if (cast is { Projectiles: [var first, ..] })
@@ -120,28 +124,12 @@ internal sealed class FeelView(WandView wand)
     }
 
     /// <summary>
-    /// How the Wizard is drawn: its Sprite, as an index into <see cref="SpriteNames.WizardPoses"/>,
-    /// whether it mirrors, and how high a Dodge Roll hops it, in Cells. It faces the Aim while it casts,
-    /// the way it walks otherwise, and down in a <paramref name="still"/> world. A Dodge Roll turns it as
-    /// a ball a quarter every few ticks while airborne, squashes it as it lands, then stands it facing
-    /// the way it rolled as it slides to a stop.
+    /// How the Wizard is drawn: its Sprite, as an index into <see cref="SpriteNames.WizardPoses"/>, and
+    /// whether it mirrors. It faces the Aim while it casts, the way it walks otherwise, and down in a
+    /// <paramref name="still"/> world. A vanished Wizard is not drawn at all.
     /// </summary>
-    public static (int Sprite, bool Flip, int Lift) Pose(in TickInput input, in Wizard body, long ticks, bool still)
+    public static (int Sprite, bool Flip) Pose(in TickInput input, in Wizard body, long ticks, bool still)
     {
-        if (body.Rolling && !still)
-        {
-            // The ticks rolled, 1 on the tick the roll starts.
-            var t = WizardSystem.RollTicks - body.Roll;
-            if (t <= WizardSystem.AirborneTicks)
-            {
-                return ((3 * Frames) + ((t - 1) / RollFrameTicks % SpriteNames.WizardRollFrames), body.FacingLeft, t * (WizardSystem.AirborneTicks + 1 - t) / 8);
-            }
-
-            return t <= WizardSystem.AirborneTicks + LandTicks
-                ? ((3 * Frames) + SpriteNames.WizardRollFrames, body.FacingLeft, 0)
-                : (((int)WizardFacing.Side * Frames) + SpriteNames.WizardIdleFrames, body.FacingLeft, 0);
-        }
-
         var walking = !still && (input.MoveX != 0 || input.MoveY != 0);
         var facing = !still && input.Has(InputActions.Cast) ? Facing(input.Aim)
             : !walking ? WizardFacing.Down
@@ -150,7 +138,7 @@ internal sealed class FeelView(WandView wand)
         var frame = walking
             ? SpriteNames.WizardIdleFrames + (int)(ticks / WalkTicks % SpriteNames.WizardWalkFrames)
             : (int)(ticks / IdleTicks % SpriteNames.WizardIdleFrames);
-        return (((int)facing * Frames) + frame, facing == WizardFacing.Side && body.FacingLeft, 0);
+        return (((int)facing * Frames) + frame, facing == WizardFacing.Side && body.FacingLeft);
     }
 
     /// <summary>What the Projectiles met on this tick: on an enemy or a Training Dummy the Reticle's mark, a little shake and, on an enemy, its damage.</summary>
@@ -215,20 +203,28 @@ internal sealed class FeelView(WandView wand)
 
     /// <summary>
     /// Queues the Wand floating by a Wizard standing at <paramref name="feet"/>, its orb over <see cref="WandSystem.Orb"/>
-    /// along <paramref name="aim"/>, thrown back with the Wizard just after a cast, and the flare of the cast there. While
-    /// the Wizard's <paramref name="pose"/> (from <see cref="Pose"/>) is curled in a Dodge Roll the Wand is not drawn.
+    /// along <paramref name="aim"/>, thrown back with the Wizard just after a cast, and the flare of the cast there.
     /// </summary>
-    public void QueueWand(WorldRenderer renderer, Position feet, int aim, int pose, bool flashes)
+    public void QueueWand(WorldRenderer renderer, Position feet, int aim, bool flashes)
     {
         var orb = WandSystem.Orb(feet, aim);
         var (rx, ry) = Recoil();
         var (x, y) = (orb.CellX + rx, orb.CellY + ry);
-        if (pose < 3 * Frames)
-        {
-            wand.QueueWand(renderer, x, y, aim);
-        }
-
+        wand.QueueWand(renderer, x, y, aim);
         Queue(renderer.Lights, x, y, flashes);
+    }
+
+    /// <summary>Queues the violet flash where a Blink took the Wizard away or brought it back.</summary>
+    public void QueueSparks(LightList lights, bool flashes)
+    {
+        foreach (var (x, y, at) in _sparks)
+        {
+            var age = _tick - at;
+            if (flashes && age < SparkTicks)
+            {
+                lights.Add(x, y - Projectile.Height, 40, LightFlash.Color(age, SparkTicks, Arcane), LightFlash.Strength(age, SparkTicks, 255));
+            }
+        }
     }
 
     /// <summary>Queues the flare of the Wand's orb over world Cell (<paramref name="x"/>, <paramref name="y"/>), its ground point, just after a cast.</summary>
@@ -242,7 +238,7 @@ internal sealed class FeelView(WandView wand)
     }
 
     /// <summary>
-    /// Draws over the lit world: each Projectile's trail, the dust of a Dodge Roll, the damage numbers
+    /// Draws over the lit world: each Projectile's trail, the sparks of a Blink, the damage numbers
     /// and the reddened edge of a hurt.
     /// </summary>
     public void DrawOver(Framebuffer target, Camera camera, World world, Motion motion, int blend, bool flashes)
@@ -259,14 +255,24 @@ internal sealed class FeelView(WandView wand)
             }
         }
 
-        foreach (var (x, y, at) in _dust)
+        foreach (var (x, y, at) in _sparks)
         {
-            var puff = (int)(_tick - at);
-            for (var m = 0; m < 8; m++)
+            var age = (int)(_tick - at);
+            var (cx, cy) = (camera.ScreenX(x), camera.ScreenY(y) - Projectile.Height);
+            for (var m = 0; m < Sparks; m++)
             {
-                // Flattened to the ground: half as far up and down as across.
-                var (px, py) = IntMath.Around(camera.ScreenX(x), camera.ScreenY(y), 2 + (puff * (3 + (m % 2)) / 4), (m * Turns.Whole / 8) + 256);
-                target.Blend(px, camera.ScreenY(y) + ((py - camera.ScreenY(y)) / 2), Dust, 200 - (puff * 200 / DustTicks));
+                // Thrown out round the Wizard's middle, turning as they go, drifting up and cooling from white to violet; crosses while fresh.
+                var (px, py) = IntMath.Around(cx, cy, 5 + (age * (3 + (m % 3)) / 2), (m * Turns.Whole / Sparks) + (age * 24));
+                py -= age / 2;
+                var (color, cover) = (Rgba32.Lerp(WhiteHot, Arcane, age * 256 / SparkTicks), 256 - (age * 256 / SparkTicks));
+                target.Add(px, py, color, cover);
+                if (age < SparkTicks / 2)
+                {
+                    target.Add(px - 1, py, color, cover / 2);
+                    target.Add(px + 1, py, color, cover / 2);
+                    target.Add(px, py - 1, color, cover / 2);
+                    target.Add(px, py + 1, color, cover / 2);
+                }
             }
         }
 

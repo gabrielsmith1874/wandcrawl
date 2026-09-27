@@ -63,8 +63,8 @@ public enum SoundCue : byte
     /// <summary>A Door's slab slams shut.</summary>
     DoorShut,
 
-    /// <summary>The Wizard starts a Dodge Roll.</summary>
-    Roll,
+    /// <summary>The Wizard vanishes in a Blink.</summary>
+    Blink,
 
     /// <summary>A Boss starts the Telegraph of an attack.</summary>
     BossRoar,

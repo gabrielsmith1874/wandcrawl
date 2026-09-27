@@ -306,40 +306,59 @@ public class EnemyTests
     }
 
     [Fact]
-    public void Shots_and_touches_pass_the_wizard_in_the_air_of_a_dodge_roll_but_land_once_it_lands()
+    public void Shots_and_touches_pass_the_wizard_while_it_vanishes_in_a_blink_but_land_once_it_is_back()
     {
         using var arena = new Arena();
-        // Rolling east, through a chaser and into a Shot flying west.
+        // Vanishing beside a chaser, in the way of a Shot flying west.
         arena.Spawn(EnemyKind.Chaser, 5, 0);
-        arena.World.Create(Position.FromCells(20, 0), new Shot(-2 * Position.SubCells, 0, 1));
+        arena.World.Create(Position.FromCells(10, 0), new Shot(-2 * Position.SubCells, 0, 1));
 
         arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
-        arena.Step(WizardSystem.AirborneTicks - 1);
+        arena.Step(WizardSystem.VanishTicks - 1);
         Assert.Equal(10, arena.WizardHealth.Points);
         Assert.Equal(1, arena.World.CountEntities(new QueryDescription().WithAll<Shot>()));
 
         for (var i = 0; arena.WizardHealth.Points == 10; i++)
         {
-            Assert.True(i < 300, "The chaser's touch never landed once the Wizard was down.");
+            Assert.True(i < 300, "The chaser's touch never landed once the Wizard was back.");
             arena.Step();
         }
     }
 
     [Fact]
-    public void A_dodge_roll_is_in_the_air_for_exactly_its_first_airborne_ticks()
+    public void A_wizard_knocked_back_then_vanishing_in_a_blink_stays_where_it_vanished()
     {
         using var arena = new Arena();
-        var airborne = new List<bool>();
-
-        arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
-        airborne.Add(arena.World.Get<Wizard>(arena.TheWizard).Airborne);
-        for (var i = 1; i < WizardSystem.RollTicks + 2; i++)
+        arena.Spawn(EnemyKind.Chaser, 40, 0);
+        while (arena.WizardHealth.Points == 10)
         {
             arena.Step();
-            airborne.Add(arena.World.Get<Wizard>(arena.TheWizard).Airborne);
         }
 
-        Assert.Equal(Enumerable.Range(0, airborne.Count).Select(i => i < WizardSystem.AirborneTicks), airborne);
+        Assert.True(arena.WizardHealth.KnockX < 0);
+        arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        var vanished = arena.World.Get<Position>(arena.TheWizard);
+        arena.Step(WizardSystem.VanishTicks - 1);
+
+        Assert.True(arena.World.Get<Wizard>(arena.TheWizard).Vanished);
+        Assert.Equal(vanished, arena.World.Get<Position>(arena.TheWizard));
+    }
+
+    [Fact]
+    public void A_blink_vanishes_the_wizard_for_exactly_its_vanish_ticks()
+    {
+        using var arena = new Arena();
+        var vanished = new List<bool>();
+
+        arena.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        vanished.Add(arena.World.Get<Wizard>(arena.TheWizard).Vanished);
+        for (var i = 1; i < WizardSystem.VanishTicks + 2; i++)
+        {
+            arena.Step();
+            vanished.Add(arena.World.Get<Wizard>(arena.TheWizard).Vanished);
+        }
+
+        Assert.Equal(Enumerable.Range(0, vanished.Count).Select(i => i < WizardSystem.VanishTicks), vanished);
     }
 
     [Fact]

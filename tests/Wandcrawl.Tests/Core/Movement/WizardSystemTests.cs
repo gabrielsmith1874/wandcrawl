@@ -22,7 +22,7 @@ public class WizardSystemTests
     }
 
     [Fact]
-    public void Hasted_the_wizard_walks_at_double_speed_and_rolls_as_far()
+    public void Hasted_the_wizard_walks_at_double_speed_and_blinks_as_far()
     {
         using var walker = new Walker();
         walker.Walk.Hasted = true;
@@ -35,13 +35,14 @@ public class WizardSystemTests
         using var plain = new Walker();
         using var hasted = new Walker();
         hasted.Walk.Hasted = true;
-        var roll = new TickInput(0, 0, 0, 0, InputActions.Dodge);
-        plain.Step(1, roll);
-        hasted.Step(1, roll);
-        plain.Step(WizardSystem.RollTicks - 1);
-        hasted.Step(WizardSystem.RollTicks - 1);
+        var blink = new TickInput(0, 0, 0, 0, InputActions.Dodge);
+        plain.Step(1, blink);
+        hasted.Step(1, blink);
+        plain.Step(WizardSystem.VanishTicks);
+        hasted.Step(WizardSystem.VanishTicks);
 
         Assert.Equal(plain.At, hasted.At);
+        Assert.Equal(-WizardSystem.BlinkCells * Position.SubCells, plain.At.Y);
     }
 
     [Fact]
@@ -95,39 +96,49 @@ public class WizardSystemTests
     }
 
     [Fact]
-    public void A_dodge_rolls_the_wizard_far_along_the_move_input_and_it_rests_before_the_next()
+    public void A_dodge_vanishes_the_wizard_then_blinks_it_along_the_move_input_and_it_rests_before_the_next()
     {
-        using var rolled = new Walker();
-        using var walked = new Walker();
-        var dodge = Walker.Move(0, TickInput.MoveMax) with { Actions = InputActions.Dodge };
+        using var walker = new Walker();
+        var down = Walker.Move(0, TickInput.MoveMax);
+        var dodge = down with { Actions = InputActions.Dodge };
 
-        rolled.Step(1, dodge);
-        rolled.Step(WizardSystem.RollTicks - 1, Walker.Move(0, TickInput.MoveMax));
-        walked.Step(WizardSystem.RollTicks, Walker.Move(0, TickInput.MoveMax));
+        walker.Step(1, dodge);
+        walker.Step(WizardSystem.VanishTicks - 1, down);
+        Assert.Equal(default, walker.At);
+        Assert.True(walker.Run.World.Get<Wizard>(walker.Wizard).Vanished);
 
-        Assert.Equal(0, rolled.At.X);
-        Assert.InRange(rolled.At.Y, 32 * Position.SubCells, 44 * Position.SubCells);
-        Assert.True(rolled.At.Y > 2 * walked.At.Y, "A roll covers more than twice a walk's ground.");
-        Assert.False(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
+        walker.Step(1, down);
+        Assert.Equal(Position.FromCells(0, WizardSystem.BlinkCells), walker.At);
+        Assert.False(walker.Run.World.Get<Wizard>(walker.Wizard).Vanished);
 
-        rolled.Step(1, dodge);
-        Assert.False(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
-        rolled.Step(WizardSystem.RollRestTicks);
-        rolled.Step(1, dodge);
-        Assert.True(rolled.Run.World.Get<Wizard>(rolled.Wizard).Rolling);
+        walker.Step(WizardSystem.BlinkRestTicks - 1, dodge);
+        Assert.False(walker.Run.World.Get<Wizard>(walker.Wizard).Vanished);
+        walker.Step(1, dodge);
+        Assert.True(walker.Run.World.Get<Wizard>(walker.Wizard).Vanished);
     }
 
     [Fact]
-    public void Standing_still_the_wizard_rolls_along_the_aim_and_a_press_mid_roll_changes_nothing()
+    public void Standing_still_the_wizard_blinks_along_the_aim_and_a_press_while_vanished_changes_nothing()
     {
         using var walker = new Walker();
 
         walker.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 3072));
         walker.Step(5, new TickInput(0, TickInput.MoveMax, 0, 0, InputActions.Dodge, 0));
+        Assert.Equal(WizardSystem.VanishTicks - 5, walker.Run.World.Get<Wizard>(walker.Wizard).Blink);
+        walker.Step(WizardSystem.VanishTicks - 5);
 
-        Assert.True(walker.At.X < -10 * Position.SubCells, $"The roll went to x = {walker.At.CellX}, not west.");
-        Assert.Equal(0, walker.At.Y);
-        Assert.Equal(WizardSystem.RollTicks - 6, walker.Run.World.Get<Wizard>(walker.Wizard).Roll);
+        Assert.Equal(Position.FromCells(-WizardSystem.BlinkCells, 0), walker.At);
+    }
+
+    [Fact]
+    public void A_blink_never_crosses_a_wall()
+    {
+        using var walker = new Walker((x, y) => x >= 20 ? Walker.Masonry : Walker.Grass(x, y));
+
+        walker.Step(1, new TickInput(0, 0, 0, 0, InputActions.Dodge, 1024));
+        walker.Step(WizardSystem.VanishTicks);
+
+        Assert.InRange(walker.At.CellX, 20 - WizardSystem.Radius - 2, 20 - WizardSystem.Radius - 1);
     }
 
     [Fact]
