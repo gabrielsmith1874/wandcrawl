@@ -30,7 +30,7 @@ namespace Wandcrawl.Core.Scenes;
 /// Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
 /// runs out the run is over, and the Game Over screen waits for the player to ask for the next. The
-/// camera settles inside the Room the Wizard is in and follows it along the Passages; a minimap in the
+/// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
 /// corner shows the Rooms discovered so far.
 /// </summary>
 public sealed class FloorScene : IPlayScene, IDisposable
@@ -46,7 +46,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Ticks the Game Over screen shows before a press starts the next run.</summary>
     public const int GameOverTicks = 60;
 
-    /// <summary>Cells the Wizard goes into a Room while the camera settles inside it.</summary>
+    /// <summary>Cells the Wizard goes into a Room while the view turns to its Mood.</summary>
     public const int Settle = 48;
 
     /// <summary>Ticks of Hitstop when an enemy is slain, and when a blow knocks the Wizard.</summary>
@@ -78,7 +78,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     // Cells below a Room's stairs, or where they would be, the Travel Map sets the Wizard down.
     private const int ArriveBelow = 12;
 
-    // Ticks the view takes to let go of a Boss's Room once the Boss is gone.
+    // Ticks the view takes to let go of a Boss's Room once the Boss lands.
     private const int HoldRelease = 60;
 
     // Chunks of the next Floor built per tick of the Floor Cleared screen: its Rooms and Passages are ready by the time it ends.
@@ -390,7 +390,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         }
 
         _holdBefore = _hold;
-        _hold = Boss() is not null ? Math.Min(256, _hold + (256 / BossIntro.Lead)) : Math.Max(0, _hold - (256 / HoldRelease));
+        _hold = Introducing ? Math.Min(256, _hold + (256 / BossIntro.Lead)) : Math.Max(0, _hold - (256 / HoldRelease));
 
         if (Health.Dead)
         {
@@ -919,26 +919,25 @@ public sealed class FloorScene : IPlayScene, IDisposable
     }
 
     /// <summary>
-    /// The camera for the Wizard drawn at <paramref name="wizard"/>: centered on it in a Passage, and
-    /// inside the Room it stands in (centered on the Room when the Room fits the view), easing from the one
-    /// to the other over the first <see cref="Settle"/> Cells into the Room, so it never jumps. While a Boss
-    /// fights, it holds <paramref name="hold"/>/256 settled on the Room however far in the Wizard stands.
+    /// The camera for the Wizard drawn at <paramref name="wizard"/>: centered on it, so only the pointer's lean moves
+    /// it from there. While a Boss rises it holds <paramref name="hold"/>/256 settled inside the Room (centered on the
+    /// Room when the Room fits the view), for the Boss Intro.
     /// </summary>
     private Camera CameraOn(Position wizard, int width, int height, int hold)
     {
         var (x, y) = ((long)wizard.X - (width / 2 * Position.SubCells), (long)wizard.Y - (height / 2 * Position.SubCells));
-        var (room, settle) = SettledIn(wizard, hold);
-        if (room >= 0)
+        var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);
+        if (room >= 0 && hold > 0)
         {
             var bounds = Floor.Plan.Rooms[room].Bounds;
-            x += (Keep(x, bounds.Left, bounds.Right, width) - x) * settle / Motion.Full;
-            y += (Keep(y, bounds.Top, bounds.Bottom, height) - y) * settle / Motion.Full;
+            x += (Keep(x, bounds.Left, bounds.Right, width) - x) * hold / 256;
+            y += (Keep(y, bounds.Top, bounds.Bottom, height) - y) * hold / 256;
         }
 
         return new Camera((int)(x >> Position.SubCellShift), (int)(y >> Position.SubCellShift), (int)(x & (Position.SubCells - 1)), (int)(y & (Position.SubCells - 1)));
     }
 
-    /// <summary>The Room the Wizard drawn at <paramref name="wizard"/> stands in (-1 in a Passage), and how far the view has settled into it, out of <see cref="Motion.Full"/>, over its first <see cref="Settle"/> Cells.</summary>
+    /// <summary>The Room the Wizard drawn at <paramref name="wizard"/> stands in (-1 in a Passage), and how far the view has turned to its Mood, out of <see cref="Motion.Full"/>, over its first <see cref="Settle"/> Cells.</summary>
     private (int Room, int Settle) SettledIn(Position wizard, int hold)
     {
         var room = Floor.Plan.RoomAt(wizard.CellX, wizard.CellY);

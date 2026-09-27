@@ -101,27 +101,20 @@ public class FloorSceneTests
     }
 
     [Fact]
-    public void The_camera_stays_inside_the_room_and_centers_a_room_narrower_than_the_view()
+    public void In_a_room_the_camera_follows_the_wizard_and_never_stops_at_its_walls()
     {
         using var host = new SimulationHost(new FloorScene(3, Content.Base));
         var scene = (FloorScene)host.Scene;
         var frame = Framebuffer.CreateWorld();
-        host.Step();
-        host.Render(frame);
-        var bounds = scene.Floor.Plan.Rooms[scene.Floor.Plan.Start].Bounds;
-        var view = scene.View;
-
-        foreach (var (low, high, start, size) in new[] { (bounds.Left, bounds.Right, view.Left, frame.Width), (bounds.Top, bounds.Bottom, view.Top, frame.Height) })
+        for (var i = 0; i < 180; i++)
         {
-            if (high - low + 1 >= size)
-            {
-                Assert.InRange(start, low, high + 1 - size);
-            }
-            else
-            {
-                Assert.InRange(start + (size / 2) - ((low + high + 1) / 2), -1, 1);
-            }
+            host.Step(TickInput.Idle with { MoveX = -TickInput.MoveMax, MoveY = -TickInput.MoveMax });
         }
+
+        host.Render(frame);
+
+        Assert.True(scene.Floor.Plan.RoomAt(scene.WizardPosition.CellX, scene.WizardPosition.CellY) >= 0);
+        Assert.Equal((scene.WizardPosition.CellX - (frame.Width / 2), scene.WizardPosition.CellY - (frame.Height / 2)), (scene.View.Left, scene.View.Top));
     }
 
     [Fact]
