@@ -19,8 +19,8 @@ namespace Wandcrawl.Tools;
 /// fights down to it; down the stairs, for the exit Room, to the Floor Cleared screen), and writes the
 /// lit frame half a second after arrival;
 /// <c>--every</c> also writes a frame every that many ticks of the walk, the tick in each file name;
-/// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key with its Modifiers after "+"
-/// and a Trigger's Payload after "/") in place of the starting Deck;
+/// <c>--deck</c> gives the Wand those places (comma-separated, each a Projectile's key, "*" and how many Sockets its place
+/// grew by when any, its Modifiers after "+" and a Trigger's Payload after "/") in place of the starting Deck;
 /// <c>--edit</c> presses the edit input on arrival and points at that slot, so its tooltip shows.
 /// The walk does not fight, so the first guarded Room it enters locks it in until the Game Over screen
 /// shows; with <c>--mode fight</c> a <see cref="FloorPilot"/> fights its way through instead.
