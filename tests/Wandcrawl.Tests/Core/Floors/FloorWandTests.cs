@@ -23,6 +23,9 @@ public sealed class FloorWandTests : IDisposable
 
     private readonly SimulationHost _host = new(new FloorScene(1, Content.Base));
 
+    // Past the fall into the Floor, which holds the Wizard.
+    public FloorWandTests() => _host.Run(Descent.ArrivalTicks);
+
     private FloorScene Scene => (FloorScene)_host.Scene;
 
     public void Dispose() => _host.Dispose();
@@ -226,7 +229,7 @@ public sealed class FloorWandTests : IDisposable
         Press(Confirm);
         while (Scene.Editor.Highlight != WandEditor.Well(Scene.Wand))
         {
-            Assert.True(_host.Tick < 100, "The highlight never reached the drop well.");
+            Assert.True(_host.Tick < Descent.ArrivalTicks + 100, "The highlight never reached the drop well.");
             Press(Right);
         }
 

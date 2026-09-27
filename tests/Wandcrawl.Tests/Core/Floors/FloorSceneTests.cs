@@ -30,6 +30,7 @@ public class FloorSceneTests
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1));
         var scene = (FloorScene)host.Scene;
         var east = new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None);
+        host.Run(Descent.ArrivalTicks);
         for (var i = 0; i < 10; i++)
         {
             host.Step(east);
@@ -140,6 +141,7 @@ public class FloorSceneTests
     {
         using var host = new SimulationHost(Content.Base.CreateScene(FloorScene.Name, 1, TestArt.Atlas));
         var scene = (FloorScene)host.Scene;
+        host.Run(Descent.ArrivalTicks);
         host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.None));
         var hash = host.StateHash();
         var frame = Framebuffer.CreateWorld();

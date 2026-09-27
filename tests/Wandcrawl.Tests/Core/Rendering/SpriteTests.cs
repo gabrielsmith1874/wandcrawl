@@ -353,6 +353,25 @@ public class SpriteTests
         Assert.NotEqual(Blue, frame[10, 11]);
     }
 
+    [Fact]
+    public void A_cut_sprite_shows_only_on_its_rows_casts_no_shadow_and_is_marked_still()
+    {
+        var pixels = new Framebuffer(1, 5);
+        pixels.FillRect(0, 0, 1, 5, Red);
+        var atlas = new SpriteAtlas(pixels, [new("rope", 0, 0, 1, 5, 0, 4)]);
+        var batch = new SpriteBatch();
+        var frame = new Framebuffer(10, 10);
+        var drawn = new byte[frame.Pixels.Length];
+
+        // Rows 3 to 7 before the cut; only rows 5 and 6 show.
+        batch.AddCut(0, 4, 7, lift: 0, top: 5, bottom: 6);
+        batch.Draw(frame, atlas, new Camera(2, 2), drawn);
+
+        Assert.Equal([false, false, false, true, true, false, false], [.. Enumerable.Range(0, 7).Select(y => frame[2, y] == Red)]);
+        Assert.Equal(SpriteBatch.Still, drawn[(3 * 10) + 2] & SpriteBatch.Still);
+        Assert.All(frame.Pixels.ToArray(), p => Assert.True(p == Red || p == default));
+    }
+
     private static SpriteAtlas TwoSquares()
     {
         var pixels = new Framebuffer(6, 3);

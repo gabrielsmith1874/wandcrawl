@@ -24,6 +24,9 @@ public enum MoteKind : byte
 
     /// <summary>A tongue of fire licking upward.</summary>
     Flame,
+
+    /// <summary>A streak flying at its first speed, never slowing, in an arc if thrown up, hotter as it goes: gold or power flowing somewhere.</summary>
+    Stream,
 }
 
 /// <summary>What a burst draws.</summary>
@@ -334,6 +337,9 @@ public sealed class Effects
     /// <summary>A burst's age in 1/<see cref="Motion.Full"/> ticks, <paramref name="blend"/> of the way to its latest tick.</summary>
     private static long AgeAt(int age, int blend) => Math.Max(0, ((long)age * Motion.Full) - (Motion.Full - blend));
 
+    /// <summary>How fast a <see cref="MoteKind.Stream"/> falls back, in sub-Cells per tick each tick: thrown up at half its flight times this, it lands where it was aimed.</summary>
+    public const int StreamFall = 160;
+
     private static void Move(ref MoteState m)
     {
         var (drag, fall) = m.Kind switch
@@ -343,6 +349,7 @@ public sealed class Effects
             MoteKind.Ember => (240, 2),
             MoteKind.Smoke => (232, 1),
             MoteKind.Flame => (226, 7),
+            MoteKind.Stream => (256, -StreamFall),
             _ => (200, 0),
         };
         m.X += m.Vx;
@@ -387,6 +394,17 @@ public sealed class Effects
                 }
 
                 target.Plot(x, y, colors.At(heat, wx, wy));
+                break;
+            case MoteKind.Stream:
+                // A streak from where it was a tick ago, brightening as it nears the end of its flight.
+                var (bx, by) = (camera.ScreenX((m.X - m.Vx) >> Position.SubCellShift), camera.ScreenY((m.Y - m.Vy - m.Rise) >> Position.SubCellShift));
+                var hot = (Ramp.Max / 2) + (t * Ramp.Max / 512);
+                if (bx != x || by != y)
+                {
+                    target.Line(bx, by, x, y, colors.At(hot * 2 / 3, wx, wy));
+                }
+
+                target.Plot(x, y, colors.At(hot, wx, wy));
                 break;
             case MoteKind.Ember:
                 // Flickers out now and then as it cools.

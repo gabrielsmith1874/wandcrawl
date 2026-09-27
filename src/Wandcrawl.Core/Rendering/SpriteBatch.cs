@@ -73,6 +73,9 @@ public sealed class SpriteBatch
         Silhouette,
     }
 
+    /// <summary>Cells a held Sprite may float, as the Wand does, before its shadow starts to shrink.</summary>
+    public const int Hover = 16;
+
     /// <summary>The scale a Sprite is drawn at unstretched.</summary>
     public const int FullScale = 256;
 
@@ -115,13 +118,25 @@ public sealed class SpriteBatch
     }
 
     /// <summary>
-    /// Queues a Sprite that moves with the Wizard, such as its floating Wand: standing, sorted by row <paramref name="y"/>,
-    /// drawn <paramref name="lift"/> Cells above it with its shadow on that row, and marked <see cref="Still"/> and <see cref="Held"/>.
+    /// Queues a Sprite that moves with the Wizard, such as its floating Wand, or the Wizard itself in the air: standing, sorted by row <paramref name="y"/>,
+    /// drawn <paramref name="lift"/> Cells above it with its shadow on that row, stretched as <see cref="Add(int, int, int, bool, int, int)"/> does,
+    /// and marked <see cref="Still"/> and <see cref="Held"/>.
     /// </summary>
-    public void AddWithWizard(int sprite, int x, int y, int lift)
+    public void AddWithWizard(int sprite, int x, int y, int lift, int scaleX = FullScale, int scaleY = FullScale)
+    {
+        Add(sprite, x, y, SpriteLayer.Standing, lift: lift, scaleX: scaleX, scaleY: scaleY);
+        _queued[_count - 1] = _queued[_count - 1] with { Marks = Still | Held };
+    }
+
+    /// <summary>
+    /// Queues the Wizard cut off, with no ring or silhouette: standing, sorted by row <paramref name="y"/>, drawn <paramref name="lift"/>
+    /// Cells above it (below for a negative lift), with no shadow, marked <see cref="Still"/>, and shown only on world rows <paramref name="top"/> to
+    /// <paramref name="bottom"/>, so it can drop through a hole in the floor.
+    /// </summary>
+    public void AddCut(int sprite, int x, int y, int lift, int top, int bottom)
     {
         Add(sprite, x, y, SpriteLayer.Standing, lift: lift);
-        _queued[_count - 1] = _queued[_count - 1] with { Marks = Still | Held };
+        _queued[_count - 1] = _queued[_count - 1] with { Marks = Still, CutTop = top, CutBottom = bottom };
     }
 
     public void Clear()
@@ -156,9 +171,15 @@ public sealed class SpriteBatch
             var left = q.FlipX ? sx - (wide - 1 - pivotX) : sx - pivotX;
             var foot = q.Layer == SpriteLayer.Ground ? (short)-1 : (short)Math.Clamp(sy + q.Lift, short.MinValue, short.MaxValue);
             var ground = q.Layer == SpriteLayer.Standing ? (byte)0 : q.Wet ? Wet : Matte;
-            // A held Sprite floats over its shadow; any other lifted one keeps its shadow under it.
-            var shadowY = (q.Marks & Held) != 0 ? sy + q.Lift : sy;
-            _placed[i] = new Placed(r.X, r.Y, r.Width, r.Height, wide, high, left, sy - pivotY, sx, shadowY, Math.Max(1, r.Width * 2 / 5), q.FlipX, q.Marks, ground, foot);
+            var cut = q.CutTop != int.MinValue || q.CutBottom != int.MaxValue;
+            // A held Sprite floats over its shadow, which shrinks the higher it floats past a hover; any other lifted one keeps its shadow under it.
+            var held = (q.Marks & Held) != 0;
+            var shadowY = held ? sy + q.Lift : sy;
+            var half = Math.Max(1, r.Width * 2 / 5);
+            half = held && q.Lift > Hover ? Math.Max(1, half * 64 / (64 + q.Lift - Hover)) : half;
+            var cutTop = q.CutTop == int.MinValue ? 0 : Math.Clamp(camera.ScreenY(q.CutTop), 0, height);
+            var cutBottom = q.CutBottom == int.MaxValue ? height : Math.Clamp(camera.ScreenY(q.CutBottom) + 1, 0, height);
+            _placed[i] = new Placed(r.X, r.Y, r.Width, r.Height, wide, high, left, sy - pivotY, sx, shadowY, half, q.FlipX, q.Marks, ground, foot, cutTop, cutBottom, cut);
         }
 
         var bands = (height + bandRows - 1) / bandRows;
@@ -198,7 +219,7 @@ public sealed class SpriteBatch
         for (var k = _bandStart[band]; k < _bandStart[band + 1]; k++)
         {
             ref readonly var p = ref _placed[_inBand[k]];
-            if (p.Ground == 0)
+            if (p.Ground == 0 && !p.Cut)
             {
                 DrawShadow(target, p.ShadowX, p.ShadowY, p.HalfWidth, top, bottom, p.Still == 0 ? default : drawn);
             }
@@ -248,8 +269,8 @@ public sealed class SpriteBatch
         var (x, y, flipX, still) = (p.Left, p.Top, p.FlipX, p.Still);
         var x0 = Math.Max(0, -x);
         var x1 = Math.Min(p.DrawWidth, target.Width - x);
-        var y0 = Math.Max(0, top - y);
-        var y1 = Math.Min(p.DrawHeight, Math.Min(bottom, target.Height) - y);
+        var y0 = Math.Max(Math.Max(0, top - y), p.CutTop - y);
+        var y1 = Math.Min(Math.Min(p.DrawHeight, Math.Min(bottom, target.Height) - y), p.CutBottom - y);
         for (var row = y0; row < y1; row++)
         {
             var sourceY = p.DrawHeight == p.Height ? row : row * p.Height / p.DrawHeight;
@@ -407,10 +428,16 @@ public sealed class SpriteBatch
         }
     }
 
-    // Y is where it is drawn, Lift above the row it sorts by; Marks the extra marks of its pixels (Still, Held).
-    private readonly record struct Queued(int Sprite, int X, int Y, bool FlipX, byte Marks, int ScaleX = FullScale, int ScaleY = FullScale, SpriteLayer Layer = SpriteLayer.Standing, int Lift = 0, bool Wet = false);
+    // Y is where it is drawn, Lift above the row it sorts by; Marks the extra marks of its pixels (Still, Held); CutTop and CutBottom the world rows it shows on.
+    private readonly record struct Queued(int Sprite, int X, int Y, bool FlipX, byte Marks, int ScaleX = FullScale, int ScaleY = FullScale, SpriteLayer Layer = SpriteLayer.Standing, int Lift = 0, bool Wet = false)
+    {
+        public int CutTop { get; init; } = int.MinValue;
+
+        public int CutBottom { get; init; } = int.MaxValue;
+    }
 
     // A queued Sprite placed on the frame: its atlas rectangle, the size it is drawn at, its top-left pixel, its shadow's center and half width;
-    // Still, the extra marks of its pixels (Still, Held); Ground, for a Scenery or Ground Sprite, unshadowed and lit as the ground, what it marks (Matte or Wet), else 0; Foot the frame row it sorts by, -1 for a Ground Sprite.
-    private readonly record struct Placed(int AtlasX, int AtlasY, int Width, int Height, int DrawWidth, int DrawHeight, int Left, int Top, int ShadowX, int ShadowY, int HalfWidth, bool FlipX, byte Still, byte Ground, short Foot);
+    // Still, the extra marks of its pixels (Still, Held); Ground, for a Scenery or Ground Sprite, unshadowed and lit as the ground, what it marks (Matte or Wet), else 0; Foot the frame row it sorts by, -1 for a Ground Sprite;
+    // CutTop and CutBottom the frame rows it shows on, bottom exclusive, and Cut whether it is cut, which leaves it unshadowed.
+    private readonly record struct Placed(int AtlasX, int AtlasY, int Width, int Height, int DrawWidth, int DrawHeight, int Left, int Top, int ShadowX, int ShadowY, int HalfWidth, bool FlipX, byte Still, byte Ground, short Foot, int CutTop, int CutBottom, bool Cut);
 }
