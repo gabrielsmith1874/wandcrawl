@@ -29,6 +29,9 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
 
     public bool Quiet { get; init; }
 
+    /// <summary>The kind's name as the maps show it, such as FROST HALL; by default its id, spaced and upper case.</summary>
+    public string Name { get; init; } = Id.Name.Replace('-', ' ').ToUpperInvariant();
+
     /// <summary>The Floor a Room of this kind is rolled on.</summary>
     public int Floor { get; init; } = 1;
 

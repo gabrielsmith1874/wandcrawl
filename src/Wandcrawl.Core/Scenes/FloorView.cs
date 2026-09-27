@@ -52,8 +52,6 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     private readonly int _foe = art.Atlas.IndexOf(SpriteNames.MapFoe);
     private readonly int _wizard = art.Atlas.IndexOf(SpriteNames.MapWizard);
     private readonly Framebuffer _mini = new(MiniWidth, MiniHeight);
-    private FloorPlan? _named;
-    private string[] _names = [];
 
     // The Boss's Health bar: its width, and how far from the top of the screen its name sits.
     private const int BarWidth = 200;
@@ -158,7 +156,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         var labelY = top + MiniHeight + (2 * Pad) - 1;
         var depth = UiDraw.Format(text, $"FLOOR {floor.Depth}");
         UiDraw.Text(target, depth, left + Pad, labelY, UiDraw.Gold);
-        if (floor.Current >= 0 && NameOf(floor.Plan, floor.Current) is var name && TinyFont.Width(depth) + TinyFont.Width(name) + 6 <= MiniWidth)
+        if (floor.Current >= 0 && kinds[floor.Plan.Rooms[floor.Current].Kind].Name is var name && TinyFont.Width(depth) + TinyFont.Width(name) + 6 <= MiniWidth)
         {
             UiDraw.TextRight(target, name, left + Pad + MiniWidth, labelY, UiDraw.Faint);
         }
@@ -172,12 +170,13 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     {
         const string Hint = "PICK A CLEARED ROOM TO TRAVEL THERE";
         const string None = "NO CLEARED ROOM YET";
-        var content = TravelMap.OnScreen(floor, TravelMap.Shown(floor));
+        var origin = TravelMap.Origin(floor);
+        var content = TravelMap.OnScreen(origin, TravelMap.Shown(floor));
 
         // What is known of the Room highlighted, or of the Wizard's; the panel widens to hold it.
         Span<char> text = stackalloc char[32];
         var room = map.Highlight >= 0 ? map.Highlight : floor.Current;
-        var name = room >= 0 ? NameOf(floor.Plan, room) : "";
+        var name = room >= 0 ? kinds[floor.Plan.Rooms[room].Kind].Name : "";
         var about = room < 0 ? "" : room == map.Highlight ? "TRAVEL HERE" : "YOU ARE HERE";
         var waiting = room < 0 ? 0 : SpellsIn(floor.Plan, room, spells);
         var line = waiting > 0 ? UiDraw.Format(text, $"{about}  {waiting} {(waiting == 1 ? "SPELL" : "SPELLS")}")
@@ -193,7 +192,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         UiDraw.TextRight(target, "MAP", left + width, top, UiDraw.Faint);
         target.FillRect(left, content.Top, width, content.Height, Well);
         UiDraw.Frame(target, left - 1, content.Top - 1, width + 2, content.Height + 2, UiDraw.Shadow);
-        DrawPlan(target, floor, TravelMap.Scale, TravelMap.Origin(floor), map.Highlight, wizardX, wizardY, spells);
+        DrawPlan(target, floor, TravelMap.Scale, origin, map.Highlight, wizardX, wizardY, spells);
 
         var infoY = content.Bottom + 7;
         if (room >= 0)
@@ -214,9 +213,9 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
 
     private static bool AnyReachable(Floor floor)
     {
-        foreach (var room in floor.Plan.Rooms)
+        for (var i = 0; i < floor.Plan.Rooms.Count; i++)
         {
-            if (TravelMap.CanReach(floor, room.Index))
+            if (TravelMap.CanReach(floor, i))
             {
                 return true;
             }
@@ -233,8 +232,9 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         // Dark outlines first, then the floors over them, so Passages run into their Rooms without a seam.
         for (var pass = 0; pass < 2; pass++)
         {
-            foreach (var passage in plan.Passages)
+            for (var i = 0; i < plan.Passages.Count; i++)
             {
+                var passage = plan.Passages[i];
                 if (Reach(floor, passage) is { } way)
                 {
                     var box = Scaled(way, scale, ox, oy);
@@ -249,18 +249,18 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
                 }
             }
 
-            foreach (var room in plan.Rooms)
+            for (var i = 0; i < plan.Rooms.Count; i++)
             {
-                if (floor.IsDiscovered(room.Index))
+                if (floor.IsDiscovered(i))
                 {
-                    var box = Scaled(room.Inside, scale, ox, oy);
+                    var box = Scaled(plan.Rooms[i].Inside, scale, ox, oy);
                     if (pass == 0)
                     {
                         target.FillRect(box.Left - 1, box.Top - 1, box.Width + 2, box.Height + 2, UiDraw.Shadow);
                     }
                     else
                     {
-                        DrawRoom(target, floor, room.Index, box, room.Index == highlight);
+                        DrawRoom(target, floor, i, box, i == highlight);
                     }
                 }
             }
@@ -278,27 +278,28 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
             }
         }
 
-        foreach (var room in plan.Rooms)
+        for (var i = 0; i < plan.Rooms.Count; i++)
         {
-            if (!floor.IsDiscovered(room.Index))
+            if (!floor.IsDiscovered(i))
             {
                 continue;
             }
 
-            if (room.Index == plan.Exit)
+            if (i == plan.Exit)
             {
-                var (sx, sy) = plan.ShapeOf(room.Index).Stairs.Center;
+                var (sx, sy) = plan.ShapeOf(i).Stairs.Center;
                 art.DrawAt(target, _stairs, ox + (sx / scale), oy + (sy / scale));
             }
-            else if (floor.IsGuarded(room.Index))
+            else if (floor.IsGuarded(i))
             {
-                var (cx, cy) = room.Inside.Center;
+                var (cx, cy) = plan.Rooms[i].Inside.Center;
                 art.DrawAt(target, _foe, ox + (cx / scale), oy + (cy / scale));
             }
         }
 
-        foreach (var (x, y) in spells)
+        for (var i = 0; i < spells.Count; i++)
         {
+            var (x, y) = spells[i];
             if (plan.RoomAt(x, y) is var room and >= 0 && floor.IsDiscovered(room))
             {
                 art.DrawAt(target, _spell, ox + (x / scale), oy + (y / scale));
@@ -379,24 +380,12 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     private static int SpellsIn(FloorPlan plan, int room, IReadOnlyList<(int X, int Y)> spells)
     {
         var count = 0;
-        foreach (var (x, y) in spells)
+        for (var i = 0; i < spells.Count; i++)
         {
-            count += plan.RoomAt(x, y) == room ? 1 : 0;
+            count += plan.RoomAt(spells[i].X, spells[i].Y) == room ? 1 : 0;
         }
 
         return count;
-    }
-
-    /// <summary>A Room's kind as a label, such as FROST HALL; the labels are made once per Floor.</summary>
-    private string NameOf(FloorPlan plan, int room)
-    {
-        if (_named != plan)
-        {
-            _names = [.. plan.Rooms.Select(r => kinds[r.Kind].Id.Name.Replace('-', ' ').ToUpperInvariant())];
-            _named = plan;
-        }
-
-        return _names[room];
     }
 
     public void DrawCleared(Framebuffer target, int depth)
