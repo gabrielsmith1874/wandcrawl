@@ -84,6 +84,7 @@ public class StructureTests
         var forward = new StructureLayout(new NoiseChunks(), [Crypt(seed)]);
         var backward = new StructureLayout(new NoiseChunks(), [Crypt(seed)]);
         var chunks = coords.ToDictionary(c => c, c => Generate(forward, seed, c));
+        var lands = coords.ToDictionary(c => c, c => Generate(new NoiseChunks(), seed, c));
         foreach (var coord in Enumerable.Reverse(coords))
         {
             Assert.Equal(chunks[coord], Generate(backward, seed, coord));
@@ -93,9 +94,8 @@ public class StructureTests
         {
             for (var x = site.Left; x <= site.Right; x += 3)
             {
-                var coord = ChunkCoord.Of(x, y);
-                var land = Generate(new NoiseChunks(), seed, coord)[ChunkCoord.IndexOf(x, y)];
-                Assert.Equal(crypt.CellAt(x, y, land), chunks[coord][ChunkCoord.IndexOf(x, y)]);
+                var (coord, index) = (ChunkCoord.Of(x, y), ChunkCoord.IndexOf(x, y));
+                Assert.Equal(crypt.CellAt(x, y, lands[coord][index]), chunks[coord][index]);
             }
         }
     }
