@@ -68,7 +68,7 @@ Mechanically, as Noita does it:
 4. **What a drawn Spell does**, in the group it was drawn into:
    - A **Projectile** is added to the group. It draws nothing.
    - A **Modifier** adds its effect to the group, then makes 1 more draw into the same group.
-   - A **Trigger** (Wandcrawl's own, [ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md), proposed) is a Modifier whose effect is a **Payload**: after its draw into the group, it makes 1 more draw into the group's Payload, a group of its own that the first Trigger of the group opens. Everything that draw sets off (Modifiers, Multicasts, further Triggers) lands in the Payload, not in the outer group.
+   - A **Trigger** (Wandcrawl's own, [ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md)) is a Modifier whose effect is a **Payload**: after its draw into the group, it makes 1 more draw into the group's Payload, a group of its own that the first Trigger of the group opens. Everything that draw sets off (Modifiers, Multicasts, further Triggers) lands in the Payload, not in the outer group.
    - A **Multicast** makes its count of draws into the same group (Double Spell 2, Triple Spell 3).
 5. **Order.** Draws run depth first: every draw a Spell sets off finishes before the next draw of the group above it. A Trigger inside a Payload opens a Payload inside that Payload, to any depth.
 6. **What the count means.** Each Modifier replaces itself with the Spell it draws, and a Trigger's Payload draws apart from its group, so with no Multicast a cast's main group holds exactly Spells per Cast Projectiles. A Multicast adds more. Skipped Spells and an empty Wand can leave fewer.
@@ -90,7 +90,7 @@ Decided for Wandcrawl: a cast that fires nothing (every draw skipped or failed) 
 
 Decided for Wandcrawl: in the MVP a Payload is released only on a hit. Noita's timer and expiry variants may come later as their own Spells.
 
-Wandcrawl's own ([ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md), proposed): the Trigger is a Modifier like any other, so it reaches every Projectile of its group, drawn before or after it. Noita's Add Trigger turns only the next Projectile into a trigger, and Noita's "with trigger" Projectiles (Spark Bolt With Trigger) are not in Wandcrawl. A second Trigger in a group draws into the same Payload. A Trigger whose group fires no Projectile is still paid for and its Payload goes nowhere.
+Wandcrawl's own ([ADR 0011](../adr/0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md)): the Trigger is a Modifier like any other, so it reaches every Projectile of its group, drawn before or after it. Noita's Add Trigger turns only the next Projectile into a trigger, and Noita's "with trigger" Projectiles (Spark Bolt With Trigger) are not in Wandcrawl. A second Trigger in a group draws into the same Payload. A Trigger whose group fires no Projectile is still paid for and its Payload goes nowhere.
 
 ### Mana
 
