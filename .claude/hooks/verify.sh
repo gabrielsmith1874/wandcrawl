@@ -3,7 +3,7 @@
 # A green run is remembered by a fingerprint of HEAD and the working tree, so an unchanged tree is not re-run.
 set -u
 . "$(dirname "$0")/lib.sh"
-cat > /dev/null
+IFS= read -r -d '' _ || true
 
 root=$(repo_root)
 cd "$root" || exit 0
