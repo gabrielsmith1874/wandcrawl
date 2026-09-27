@@ -707,7 +707,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         foreach (var (what, _, _, _) in _health.Events)
         {
-            if (what == BodyEvent.Slain)
+            if (what is BodyEvent.Slain or BodyEvent.Felled)
             {
                 _feel.Slain();
             }
@@ -778,7 +778,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         foreach (var (what, x, y, kind) in _health.Events)
         {
             var slain = kind is { } k ? _run.Content.Enemies[k].SlainCue : SoundCue.Slain;
-            Cues.Raise(what switch { BodyEvent.Slain => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+            Cues.Raise(what switch { BodyEvent.Slain or BodyEvent.Felled => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
         }
 
         foreach (var (what, at, id) in _enemies.Events)

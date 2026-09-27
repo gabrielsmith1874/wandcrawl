@@ -227,7 +227,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Name = "THE HOLLOW BLOOM",
             Epithet = "HEART OF THE ROT",
             RiseTicks = 210,
-            Arrival = Arrival.Emerge,
+            Arrival = Arrival.Sprout,
             Telegraph = new(180, 230, 90),
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.BossRoar,
@@ -242,11 +242,12 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     }
 }
 
-/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, or gathering out of frost.</summary>
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, or sprouting up through the floor in a cloud of spores.</summary>
 public enum Arrival : byte
 {
     Rise,
     Descend,
     Emerge,
     Gather,
+    Sprout,
 }

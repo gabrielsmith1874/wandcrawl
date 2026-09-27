@@ -572,14 +572,15 @@ public sealed class OrbitBrain : EnemyBrain
 
 /// <summary>
 /// Waddles straight at the Wizard, and once within <see cref="Reach"/> Cells swells for <see cref="Windup"/>
-/// ticks (its Telegraph), standing still, then bursts: its spores splash where it stands and it dies.
+/// ticks (its Telegraph), standing still, then bursts: its spores splash where it stands and it dies. The
+/// burst hurts a Wizard still within reach of its splash, so one that steps away in time is spared.
 /// </summary>
 public sealed class BurstBrain : EnemyBrain
 {
     public const byte Waddle = Start;
     public const byte Swell = 2;
 
-    public int Reach { get; init; } = 20;
+    public int Reach { get; init; } = Lob.Reach;
 
     public int Windup { get; init; } = 30;
 
@@ -606,8 +607,8 @@ public sealed class BurstBrain : EnemyBrain
 /// Creeps to <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard for up to <see cref="CreepTicks"/>, then
 /// roots where it stands for <see cref="RootTicks"/>. Rooted, whenever it may, it rattles for <see cref="Windup"/>
 /// ticks (its Telegraph: the spokes of its fan drawn toward the Wizard, following it until the last
-/// <see cref="Lock"/>) and fires <see cref="Volleys"/> fans of <see cref="FanShots"/> thorns (of a ring of
-/// <see cref="Spokes"/>), <see cref="VolleyEvery"/> ticks apart. <see cref="Enemy.AimX"/> holds the angle of its
+/// <see cref="Lock"/>) and fires <see cref="Fans"/> fans of <see cref="FanShots"/> thorns (of a ring of
+/// <see cref="Spokes"/>), <see cref="FanEvery"/> ticks apart. <see cref="Enemy.AimX"/> holds the angle of its
 /// fan, <see cref="Enemy.Round"/> the ticks it has left rooted.
 /// </summary>
 public sealed class RootBrain : EnemyBrain
@@ -615,7 +616,7 @@ public sealed class RootBrain : EnemyBrain
     public const byte Creep = Start;
     public const byte Root = 2;
     public const byte Rattle = 3;
-    public const byte Volley = 4;
+    public const byte Thorns = 4;
 
     public int Near { get; init; } = 70;
 
@@ -634,9 +635,9 @@ public sealed class RootBrain : EnemyBrain
 
     public (int Least, int Most) Between { get; init; } = (90, 140);
 
-    public int Volleys { get; init; } = 3;
+    public int Fans { get; init; } = 3;
 
-    public int VolleyEvery { get; init; } = 10;
+    public int FanEvery { get; init; } = 10;
 
     public int FanShots { get; init; } = 3;
 
@@ -647,13 +648,13 @@ public sealed class RootBrain : EnemyBrain
     public override int Telegraph(in Enemy self) => self.Phase switch
     {
         Rattle => (Windup - self.Timer) * 256 / Windup,
-        Volley => 256,
+        Thorns => 256,
         _ => -1,
     };
 
-    public override RingOfShots? RingAhead(in Enemy self) => self.Phase is Rattle or Volley ? Fan(self) : null;
+    public override RingOfShots? RingAhead(in Enemy self) => self.Phase is Rattle or Thorns ? Fan(self) : null;
 
-    public override bool Rooted(in Enemy self) => self.Phase is Root or Rattle or Volley;
+    public override bool Rooted(in Enemy self) => self.Phase is Root or Rattle or Thorns;
 
     public override EnemyAct Think(ref Enemy self, in EnemySense sense)
     {
@@ -682,13 +683,13 @@ public sealed class RootBrain : EnemyBrain
 
                 if (--self.Timer <= 0)
                 {
-                    (self.Phase, self.Timer) = (Volley, Volleys * VolleyEvery);
+                    (self.Phase, self.Timer) = (Thorns, Fans * FanEvery);
                 }
 
                 return EnemyAct.Still;
-            case Volley:
+            case Thorns:
                 self.Round--;
-                RingOfShots? fan = self.Timer % VolleyEvery == 0 ? Fan(self) : null;
+                RingOfShots? fan = self.Timer % FanEvery == 0 ? Fan(self) : null;
                 if (--self.Timer <= 0)
                 {
                     (self.Phase, self.Cooldown) = (Root, sense.Rng.NextInt(Between.Least, Between.Most + 1));
