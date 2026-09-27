@@ -316,6 +316,10 @@ _Avoid_: Minion
 **Encounter**:
 The fight of a guarded Room: the enemies rolled for it when its Floor begins, which spawn once the Wizard is inside and its Doors lock. The Room is cleared when the last is slain, and stays cleared.
 
+**Calamity**:
+A rare, deadly turn a guarded Room other than the Boss Room may take as its Doors lock, rolled when its Floor begins and announced by a banner: burning oil raining down on the Wizard, more waves of enemies, enemies of the Floor below, or a full pack with more Health.
+_Avoid_: Room event, random event, curse
+
 **Health**:
 What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.
 _Avoid_: HP, hit points
