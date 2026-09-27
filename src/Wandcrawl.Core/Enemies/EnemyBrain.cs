@@ -21,7 +21,7 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
 /// <summary>
 /// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
 /// if any, and a Boss's greater acts: a ring of Shots, adds summoned, Lobs thrown. <see cref="Windup"/>
-/// marks the tick an attack's Telegraph starts.
+/// marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a charging body slams into a wall.
 /// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
@@ -34,6 +34,8 @@ public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
     public Lobbing? Lob { get; init; }
 
     public bool Windup { get; init; }
+
+    public bool Impact { get; init; }
 }
 
 /// <summary>
@@ -67,9 +69,10 @@ public readonly record struct Summoning(IReadOnlyList<NamespacedId> Kinds, int M
 
 /// <summary>
 /// <paramref name="Count"/> Lobs thrown at once: the first at the Wizard's feet, the rest up to
-/// <paramref name="Spread"/> Cells round it, each landing after <paramref name="Flight"/> ticks.
+/// <paramref name="Spread"/> Cells round it, each landing after <paramref name="Flight"/> ticks; with
+/// <paramref name="AlightEvery"/> above 0, every that many Cells of its splash land alight.
 /// </summary>
-public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage);
+public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage, int AlightEvery = 0);
 
 /// <summary>
 /// How an Enemy Kind fights: each tick it reads its <see cref="EnemySense"/>, moves its <see cref="Enemy"/>
@@ -100,6 +103,9 @@ public abstract class EnemyBrain
 
     /// <summary>Whether <paramref name="self"/> is rushing along its aim.</summary>
     public virtual bool Rushing(in Enemy self) => false;
+
+    /// <summary>Whether <paramref name="self"/> stands stunned, open to the Wizard.</summary>
+    public virtual bool Stunned(in Enemy self) => false;
 
     /// <summary>A step of <paramref name="speed"/> along (dx, dy); blocked a while, a step aside, round the wall in the way.</summary>
     protected static EnemyAct Walk(ref Enemy self, in EnemySense sense, long dx, long dy, int speed)

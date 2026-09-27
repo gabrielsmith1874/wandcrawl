@@ -9,8 +9,9 @@ namespace Wandcrawl.Art.Scripts;
 /// frames and a pale hit flash: the chaser, a drowned wraith drifting in a black shroud, a grey face
 /// half hidden behind long wet hair and bone-thin arms hanging to its knees; the runner, a corpse
 /// crawling on all fours, its limbs bent up above its back like a spider's, head hung low; the spitter,
-/// a swollen bile-green toad with a gaping mouth and blistered hide; and the Brood Mother, a Boss, a
-/// bloated violet brood-spider dragging a sac of glowing eggs, drawn also rearing for an attack and fallen.
+/// a swollen bile-green toad with a gaping mouth and blistered hide; and the Bosses, drawn also rearing
+/// for an attack and fallen: the Brood Mother, a bloated violet brood-spider dragging a sac of glowing
+/// eggs, and the Cinder Colossus, a hunched stone giant bound in iron with a furnace burning in its chest.
 /// </summary>
 internal static class EnemyScripts
 {
@@ -47,6 +48,20 @@ internal static class EnemyScripts
         yield return new Sprite(SpriteNames.EnemyHit(Mother), pulse!.Flash(Palette.Outline), MotherX, MotherY);
         yield return new Sprite(SpriteNames.EnemyWindup(Mother), Finished(BroodMother(Pose.Rear)), MotherX, MotherY);
         yield return new Sprite(SpriteNames.EnemyDead(Mother), Finished(BroodMother(Pose.Fallen)), MotherX, MotherY);
+
+        const string Colossus = "cinder-colossus";
+        const int ColossusX = 21, ColossusY = 35;
+        Canvas? stand = null;
+        for (var f = 0; f < SpriteNames.EnemyFrames; f++)
+        {
+            var canvas = Finished(CinderColossus(f == 1 ? Pose.Swell : Pose.Rest));
+            stand ??= canvas;
+            yield return new Sprite(SpriteNames.Enemy(Colossus, f), canvas, ColossusX, ColossusY);
+        }
+
+        yield return new Sprite(SpriteNames.EnemyHit(Colossus), stand!.Flash(Palette.Outline), ColossusX, ColossusY);
+        yield return new Sprite(SpriteNames.EnemyWindup(Colossus), Finished(CinderColossus(Pose.Rear)), ColossusX, ColossusY);
+        yield return new Sprite(SpriteNames.EnemyDead(Colossus), Finished(CinderColossus(Pose.Fallen)), ColossusX, ColossusY);
     }
 
     private enum Pose
@@ -136,6 +151,112 @@ internal static class EnemyScripts
         {
             c.Ball(41, head + 3, 1.6, 1.4, Palette.Blood, ambient: 0.1, bias: -0.2);
         }
+
+        return c;
+    }
+
+    /// <summary>
+    /// The Cinder Colossus, 44x36, facing right: a hunched mass of grey stone bound in rusted iron, two
+    /// chimneys smoking on its back, a small head sunk low in front with ember eyes, huge arms hanging to
+    /// fists on the ground, and a furnace grate in its belly glowing through the bars. Rearing, it lifts
+    /// its fists over its head and its furnace blazes; fallen, it lies in a heap, the furnace gone dark.
+    /// </summary>
+    private static Canvas CinderColossus(Pose pose)
+    {
+        var c = new Canvas(44, 36);
+        var (lift, heat, fallen, rear) = pose switch
+        {
+            Pose.Swell => (-1, 0.12, false, false),
+            Pose.Rear => (-2, 0.3, false, true),
+            Pose.Fallen => (9, -0.5, true, false),
+            _ => (0, 0.0, false, false),
+        };
+
+        // A thick stone limb: balls packed along it, from shoulder to fist.
+        void Limb((double X, double Y) from, (double X, double Y) to, double radius, double bias)
+        {
+            var steps = (int)Math.Ceiling(Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)));
+            for (var i = 0; i <= steps; i++)
+            {
+                var t = steps == 0 ? 0 : (double)i / steps;
+                c.Ball(from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t), radius, radius * 1.1, Palette.Stone, ambient: 0.1, bias: bias);
+            }
+        }
+
+        // The far arm behind the body: hanging to a fist on the ground, or raised overhead as it rears.
+        var (farElbow, farFist) = fallen ? ((8.0, 30.0), (4.0, 32.0)) : rear ? ((9.0, 10.0), (8.0, 4.0)) : ((10.0, 22.0), (9.0, 30.0));
+        Limb((14, 14 + lift), farElbow, 2.6, -0.2);
+        Limb(farElbow, farFist, 2.8, -0.18);
+        c.Ball(farFist.Item1, farFist.Item2, 3.8, 3.2, Palette.Stone, ambient: 0.08, bias: -0.14);
+
+        // Stumpy legs, the far one darker.
+        if (!fallen)
+        {
+            c.Ball(15, 30, 3.8, 5, Palette.Stone, ambient: 0.06, bias: -0.16);
+            c.Ball(24, 30, 4.2, 5.2, Palette.Stone, ambient: 0.12, bias: -0.04);
+            c.Line(11, 35, 18, 35, Palette.Stone[1]);
+            c.Line(20, 35, 28, 35, Palette.Stone[2]);
+        }
+
+        // Chimneys on its back, rusted iron, embers smouldering in their mouths.
+        foreach (var (x, top) in (ReadOnlySpan<(int, int)>)[(10, 4), (15, 2)])
+        {
+            c.Cone(x, top + lift, top + lift + 7, 1.4, 2.2, Palette.Rust, ambient: 0.06, bias: -0.3);
+            c.Set(x, top + lift, fallen ? Palette.Night[2] : Palette.Fire[4]);
+        }
+
+        // The hunched body of stone, heaviest at the shoulders.
+        c.Ball(20, 18 + lift, 13, fallen ? 7.5 : 11, Palette.Stone, ambient: 0.12, bias: -0.06);
+
+        // Iron bands across it, riveted.
+        foreach (var dy in (ReadOnlySpan<int>)[-5, 3])
+        {
+            for (var x = 9; x <= 31; x++)
+            {
+                var y = 18 + lift + dy + ((x - 20) / 8);
+                if (c.Filled(x, y))
+                {
+                    c.Put(x, y, Palette.Rust, x % 5 == 0 ? 0.6 : 0.3);
+                }
+            }
+        }
+
+        // Glowing seams cracked through the stone.
+        if (!fallen)
+        {
+            c.Line(10, 12 + lift, 13, 15 + lift, Palette.Fire[2 + (pose == Pose.Swell ? 1 : 0)]);
+            c.Line(13, 15 + lift, 11, 19 + lift, Palette.Fire[2]);
+            c.Line(22, 10 + lift, 24, 12 + lift, Palette.Fire[1]);
+        }
+
+        // The furnace in its belly: a dark mouth, coals glowing in it behind the grate, blazing as it rears.
+        c.Ball(20, 21 + lift, 4.6, 4, Palette.Night, ambient: 0.1, bias: -0.2);
+        c.Ball(20, 22 + lift, 3.6, 2.6, Palette.Fire, ambient: 0.35 + heat, bias: -0.25 + (heat * 2) + (fallen ? -0.4 : 0));
+        foreach (var x in (ReadOnlySpan<int>)[18, 20, 22])
+        {
+            c.Line(x, 18 + lift, x, 24 + lift, Palette.Stone[1]);
+        }
+
+        // The small head, sunk low between the shoulders, with a brow of iron and ember eyes.
+        var (hx, hy) = fallen ? (33, 28) : (31, 10 + lift);
+        c.Ball(hx, hy, 4.2, 3.6, Palette.Stone, ambient: 0.16, bias: 0.04);
+        c.Line(hx - 3, hy - 2, hx + 3, hy - 2, Palette.Rust[1]);
+        c.Set(hx + 1, hy, fallen ? Palette.Night[2] : Palette.Fire[6]);
+        c.Set(hx + 3, hy, fallen ? Palette.Night[2] : Palette.Fire[5]);
+        if (rear)
+        {
+            c.Line(hx + 1, hy + 2, hx + 3, hy + 2, Palette.Fire[5]);
+        }
+
+        // The near arm over the body: a massive arm down to a fist on the ground, or raised as it rears.
+        var shoulder = (X: 26.0, Y: 13.0 + lift);
+        var (elbow, fist) = fallen ? ((36.0, 30.0), (40.0, 32.0)) : rear ? ((33.0, 9.0), (36.0, 4.0)) : ((33.0, 21.0), (36.0, 30.0));
+        Limb(shoulder, elbow, 3, 0.02);
+        Limb(elbow, fist, 3.2, 0.04);
+        c.Ball(shoulder.X, shoulder.Y, 4.4, 4, Palette.Stone, ambient: 0.18, bias: 0.06);
+        c.Ball(fist.Item1, fist.Item2, 4.4, 3.8, Palette.Stone, ambient: 0.16, bias: 0.06);
+        c.Put((int)fist.Item1 - 1, (int)fist.Item2 - 3, Palette.Rust, 0.4);
+        c.Put((int)fist.Item1 + 1, (int)fist.Item2 - 3, Palette.Rust, 0.4);
 
         return c;
     }

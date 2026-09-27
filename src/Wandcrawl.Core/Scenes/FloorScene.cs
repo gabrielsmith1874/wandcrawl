@@ -165,12 +165,13 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     /// <param name="workers">Threads updating chunks; any count gives the same result (ADR 0002).</param>
     /// <param name="deck">The keys of the Spells the Wizard's Wand holds, in Wand order, in place of the starting Deck.</param>
-    public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null)
+    /// <param name="depth">The Floor the run starts on, for tests and tools; a run the shell plays starts on Floor 1.</param>
+    public FloorScene(ulong seed, Content content, SpriteAtlas? atlas = null, int workers = MaterialLayerOptions.PlayWorkers, IReadOnlyList<string>? deck = null, int depth = 1)
     {
         atlas ??= PlaceholderAtlas.Create();
         _effects = new Effects(seed);
         _chunks = new FloorChunks(seed, content);
-        _chunks.Prepare(1, int.MaxValue);
+        _chunks.Prepare(depth, int.MaxValue);
         _layer = new MaterialLayer(
             seed,
             new MaterialLayerOptions
@@ -210,7 +211,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Add(_lobs);
         _run.Add(_health);
         _run.Add(_encounters);
-        Enter(1);
+        Enter(depth);
 
         _renderer = new WorldRenderer(atlas);
         _props = new StructureView(atlas);
@@ -378,6 +379,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _effects.Step();
         _wandView.Record(_run.World, _projectiles.Impacts, _wand.LastCast, WandSystem.Orb(at, stepped.Aim), stepped.Aim, _ticks, Settings.Flashes);
         _enemyView.Record(_run.World, _health.Events, _shots.Ends, _ticks, _lobs.Splashes);
+        foreach (var (what, where, kind) in _enemies.Events)
+        {
+            if (what == EnemyEvent.Impact)
+            {
+                _enemyView.Slam(where, kind);
+            }
+        }
+
         _doorView.Step(Floor, _doors, _ticks);
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
@@ -594,6 +603,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
+        foreach (var (what, _, _) in _enemies.Events)
+        {
+            if (what == EnemyEvent.Impact)
+            {
+                _feel.Shake(50);
+            }
+        }
+
         if (Health.Points < health)
         {
             _feel.Hurt();
@@ -648,6 +665,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 EnemyEvent.Fired => kind.FireCue,
                 EnemyEvent.Windup => kind.WindupCue,
                 EnemyEvent.Summoned => SoundCue.Spawn,
+                EnemyEvent.Impact => SoundCue.Slam,
                 _ => SoundCue.Spit,
             };
             if (cue is { } heard)
