@@ -162,6 +162,22 @@ public class FeelTests
     }
 
     [Fact]
+    public void A_cast_never_moves_the_view()
+    {
+        using var host = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
+        var room = (RoomScene)host.Scene;
+        var frame = Framebuffer.CreateWorld();
+        host.Step();
+        host.Render(frame);
+        var still = room.View;
+
+        host.Step(TickInput.Idle with { Actions = InputActions.Cast, Aim = East });
+        host.Render(frame);
+
+        Assert.Equal(still, room.View);
+    }
+
+    [Fact]
     public void Where_the_pointer_stands_never_changes_the_simulation()
     {
         using var centered = new SimulationHost(Content.Base.CreateScene(RoomScene.Name, 1));
