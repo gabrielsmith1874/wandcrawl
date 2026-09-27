@@ -102,6 +102,40 @@ public class EffectsTests
     }
 
     [Fact]
+    public void An_arc_draws_a_lit_bolt_between_its_ends_that_flickers_and_is_gone_after_its_life()
+    {
+        var effects = new Effects(7);
+        effects.Arc(EffectLook.Storm, 100, 100, 160, 120, 0, life: 4);
+        var lights = new LightList();
+        effects.QueueLights(lights);
+        var first = Draw(effects, new Camera(0, 0));
+        effects.Step();
+        var next = Draw(effects, new Camera(0, 0));
+
+        Assert.Equal(1, effects.Arcs);
+        Assert.Equal(1, lights.Count);
+        Assert.True(Lit(first) > 60, "the arc drew next to nothing");
+        Assert.NotEqual(first.Pixels.ToArray(), next.Pixels.ToArray());
+
+        Step(effects, 3);
+        Assert.Equal(0, effects.Arcs);
+    }
+
+    [Fact]
+    public void An_arc_past_the_pool_replaces_the_oldest()
+    {
+        var effects = new Effects(1);
+        for (var i = 0; i <= Effects.ArcCapacity; i++)
+        {
+            effects.Arc(EffectLook.Storm, 0, 0, 10, 10, 0);
+        }
+
+        Assert.Equal(Effects.ArcCapacity, effects.Arcs);
+        effects.Clear();
+        Assert.Equal(0, effects.Arcs);
+    }
+
+    [Fact]
     public void An_unlit_blast_queues_no_light()
     {
         var effects = new Effects(7);
@@ -159,6 +193,7 @@ public class EffectsTests
         void Frame(int t)
         {
             effects.Blast(EffectLook.Fire, 40 + (t * 37 % 400), 30 + (t * 53 % 210), 8, 26);
+            effects.Arc(EffectLook.Storm, 40 + (t * 37 % 400), 30 + (t * 53 % 210), 60 + (t * 41 % 380), 20 + (t * 29 % 230), 10);
             effects.Spray(MoteKind.Smoke, EffectLook.Smoke, 100 * Sub, 100 * Sub, Sub, 4, 100, 0, Turns.Whole, 30, lift: 40, size: 3);
             effects.Step();
             effects.QueueLights(lights);
