@@ -1,6 +1,6 @@
 # Modifiers sit in Sockets of the Projectile they support
 
-Status: proposed
+Status: accepted
 
 Amends [ADR 0009](0009-the-weapon-model-is-noitas-draw-rule-with-manual-aim.md) and supersedes [ADR 0011](0011-the-trigger-is-a-modifier-whose-payload-its-whole-group-carries.md). Adds no package and changes no layering.
 
