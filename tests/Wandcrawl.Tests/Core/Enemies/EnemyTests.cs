@@ -30,7 +30,8 @@ internal sealed class Arena : IDisposable
         Run.Register<Projectile>();
         TheWizard = World.Create(Position.FromCells(0, 0), default(Wizard), new Health(10, 10));
         Run.Add(new WizardSystem(TheWizard, Layer));
-        Run.Add(new ProjectileSystem(Layer));
+        Projectiles = new ProjectileSystem(Layer);
+        Run.Add(Projectiles);
         Run.Add(new EnemySystem(TheWizard, Layer, Run.Stream("enemies.brains")));
         Shots = new ShotSystem(TheWizard, Layer);
         Bodies = new HealthSystem(TheWizard, Layer);
@@ -48,6 +49,8 @@ internal sealed class Arena : IDisposable
     public Entity TheWizard { get; }
 
     public ShotSystem Shots { get; }
+
+    public ProjectileSystem Projectiles { get; }
 
     public HealthSystem Bodies { get; }
 
@@ -138,6 +141,21 @@ public class EnemyTests
         Assert.True(hit.KnockX > 0 && hit.Flash > 0, "The bolt knocks the chaser along its way, and it flashes.");
         arena.Step(10);
         Assert.Equal(18, arena.World.Get<Health>(spawning).Points);
+    }
+
+    [Fact]
+    public void A_cast_hits_an_enemy_pressed_against_the_wizard_though_the_wands_orb_floats_past_it()
+    {
+        using var arena = new Arena();
+        var chaser = arena.Spawn(EnemyKind.Chaser, WizardSystem.Radius + 4, 0);
+        var spark = Content.Base.Spells.HandleOf(NamespacedId.Of(BaseSpells.SparkBolt));
+        var shot = new CastProjectile(spark, Content.Base.Spells[spark].Projectile, 0, null);
+        var feet = arena.World.Get<Position>(arena.TheWizard);
+        arena.Projectiles.Cast(arena.World, feet, WandSystem.Orb(feet, 1024), 1024, shot);
+
+        arena.Step();
+
+        Assert.Equal(18 - shot.Stats.Damage, arena.World.Get<Health>(chaser).Points);
     }
 
     [Fact]

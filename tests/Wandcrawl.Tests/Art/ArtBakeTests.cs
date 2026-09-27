@@ -124,6 +124,35 @@ public class ArtBakeTests
     }
 
     [Fact]
+    public void The_wand_is_drawn_every_way_with_its_orb_on_its_pivot_and_its_rod_trailing_back()
+    {
+        (int X, int Y)[] headings = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+        Assert.Equal(SpriteNames.WandDirections, headings.Length);
+        for (var d = 0; d < SpriteNames.WandDirections; d++)
+        {
+            var r = TestArt.Atlas[TestArt.Atlas.IndexOf(SpriteNames.Wand(d))];
+            var wand = Crop(TestArt.Atlas, SpriteNames.Wand(d));
+            Assert.Equal(255, wand[r.PivotX, r.PivotY].A);
+
+            // Every drawn pixel, weighed from the orb: the rod runs back from it, against the way the Wand points.
+            var (along, count) = (0, 0);
+            for (var y = 0; y < r.Height; y++)
+            {
+                for (var x = 0; x < r.Width; x++)
+                {
+                    if (wand[x, y].A != 0)
+                    {
+                        along += ((x - r.PivotX) * headings[d].X) + ((y - r.PivotY) * headings[d].Y);
+                        count++;
+                    }
+                }
+            }
+
+            Assert.True(count > 6 && along < -count, $"The Wand facing {d} draws {count} pixels, {along} along its heading.");
+        }
+    }
+
+    [Fact]
     public void Interface_frames_are_large_enough_to_repeat_their_middles()
     {
         var atlas = TestArt.Atlas;
