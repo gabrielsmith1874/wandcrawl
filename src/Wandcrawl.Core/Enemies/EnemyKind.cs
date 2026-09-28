@@ -19,7 +19,7 @@ public readonly record struct EnemyKindId(int Index) : IHandle<EnemyKindId>
 /// Wizard loses touching it, its Sprite, its sounds, and how often an encounter picks it (<see cref="Weight"/>,
 /// at most <see cref="MostPerRoom"/> in one Room) on its <see cref="Floor"/>. A Boss (<see cref="BossOf"/>)
 /// is excluded from random pools, so never rolled into an Encounter; it guards the exit Room of its Floor
-/// alone. Values are working values; balance is the owner's QA.
+/// alone. Slain, it drops its <see cref="Gold"/>. Values are working values; balance is the owner's QA.
 /// </summary>
 public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 {
@@ -35,10 +35,14 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string FrostWisp = "frost-wisp";
     public const string RimeHurler = "rime-hurler";
     public const string RimeLich = "rime-lich";
+    public const string DuneLurker = "dune-lurker";
+    public const string TombShroud = "tomb-shroud";
+    public const string SandSeer = "sand-seer";
+    public const string HollowPharaoh = "hollow-pharaoh";
     public const string Puffball = "puffball";
     public const string Thornvine = "thornvine";
     public const string Husk = "husk";
-    public const string HollowBloom = "hollow-bloom";
+    public const string CarrionBloom = "carrion-bloom";
 
     public int Health { get; init; } = 10;
 
@@ -84,6 +88,9 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 
     public int Weight { get; init; } = 1;
 
+    /// <summary>The Gold it drops when slain, unless it is an add a Boss summoned.</summary>
+    public int Gold { get; init; } = 2;
+
     /// <summary>The Floor whose Encounters roll it.</summary>
     public int Floor { get; init; } = 1;
 
@@ -98,8 +105,8 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     /// <summary>Ticks it takes to heal 1 Health while it stands on moss or grass and is not Burning; 0 for never.</summary>
     public int Regrowth { get; init; }
 
-    /// <summary>Whether, slain while not Burning, it falls and rises again once with half its Health.</summary>
-    public bool RisesAgain { get; init; }
+    /// <summary>What crawls out of it when it is slain while not Burning, rising behind the spawn Telegraph where it fell; null for nothing.</summary>
+    public Summoning? SplitsInto { get; init; }
 
     /// <summary>Whether it is tied to the Boss of its Room, which heals by <see cref="TetherHeal"/> for each of them alive.</summary>
     public bool Tethered { get; init; }
@@ -125,7 +132,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
         const int Sub = Position.SubCells;
         kinds.Register(new EnemyKind(builder.Id(Chaser), new ChaseBrain()) { Health = 18, Speed = Sub * 2 / 5, Sprite = Chaser, Weight = 5 });
         kinds.Register(new EnemyKind(builder.Id(Runner), new DashBrain()) { Health = 12, Speed = Sub / 2, Sprite = Runner, Weight = 3, MostPerRoom = 2 });
-        kinds.Register(new EnemyKind(builder.Id(Spitter), new KeepBrain()) { Health = 14, Speed = Sub * 3 / 10, Sprite = Spitter, Weight = 3, MostPerRoom = 2, Telegraph = new(170, 220, 80) });
+        kinds.Register(new EnemyKind(builder.Id(Spitter), new KeepBrain()) { Health = 14, Speed = Sub * 3 / 10, Sprite = Spitter, Weight = 3, MostPerRoom = 2, Gold = 3, Telegraph = new(170, 220, 80) });
         kinds.Register(new EnemyKind(builder.Id(BroodMother), new BroodBrain([builder.Id(Chaser), builder.Id(Runner)]))
         {
             Health = 600,
@@ -141,6 +148,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.BossRoar,
             SlainCue = SoundCue.BossSlain,
+            Gold = 25,
             BossOf = 1,
             Arena = builder.Id(RoomKind.BroodNest),
         });
@@ -148,8 +156,8 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
 
         // The Ember Depths, Floor 2.
         kinds.Register(new EnemyKind(builder.Id(Cinderling), new WeaveBrain()) { Health = 10, Speed = Sub * 11 / 20, Radius = 3, Sprite = Cinderling, Weight = 5, Floor = 2, Aflame = true, Telegraph = new(255, 150, 50) });
-        kinds.Register(new EnemyKind(builder.Id(SlagBrute), new LobBrain()) { Health = 34, Speed = Sub / 4, Radius = 6, KnockPercent = 40, Sprite = SlagBrute, Weight = 3, MostPerRoom = 2, Floor = 2, Telegraph = new(255, 110, 40) });
-        kinds.Register(new EnemyKind(builder.Id(AshWraith), new PulseBrain()) { Health = 16, Speed = Sub * 7 / 20, Sprite = AshWraith, Weight = 3, MostPerRoom = 2, Floor = 2, Telegraph = new(255, 200, 120) });
+        kinds.Register(new EnemyKind(builder.Id(SlagBrute), new LobBrain()) { Health = 34, Speed = Sub / 4, Radius = 6, KnockPercent = 40, Sprite = SlagBrute, Weight = 3, MostPerRoom = 2, Gold = 4, Floor = 2, Telegraph = new(255, 110, 40) });
+        kinds.Register(new EnemyKind(builder.Id(AshWraith), new PulseBrain()) { Health = 16, Speed = Sub * 7 / 20, Sprite = AshWraith, Weight = 3, MostPerRoom = 2, Gold = 3, Floor = 2, Telegraph = new(255, 200, 120) });
 
         // Floor 2's Boss.
         kinds.Register(new EnemyKind(builder.Id(CinderColossus), new ColossusBrain())
@@ -167,6 +175,7 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             FireCue = SoundCue.BossRing,
             WindupCue = SoundCue.ColossusRoar,
             SlainCue = SoundCue.BossSlain,
+            Gold = 30,
             Floor = 2,
             BossOf = 2,
             Arena = builder.Id(RoomKind.Crucible),
@@ -200,6 +209,33 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
         });
         kinds.Exclude(builder.Id(RimeLich));
 
+        // The Sunken Tombs, Floor 4.
+        kinds.Register(new EnemyKind(builder.Id(TombShroud), new ShroudBrain()) { Health = 20, Speed = Sub * 7 / 20, Radius = 5, Sprite = TombShroud, Weight = 5, Floor = 4, Telegraph = new(230, 200, 140) });
+        kinds.Register(new EnemyKind(builder.Id(DuneLurker), new BurrowBrain()) { Health = 14, Speed = Sub * 3 / 10, Sprite = DuneLurker, Weight = 3, MostPerRoom = 2, Floor = 4, Telegraph = new(240, 170, 80) });
+        kinds.Register(new EnemyKind(builder.Id(SandSeer), new SeerBrain()) { Health = 16, Speed = Sub * 7 / 20, Sprite = SandSeer, Weight = 3, MostPerRoom = 2, Floor = 4, Telegraph = new(255, 220, 110) });
+
+        // Floor 4's Boss.
+        kinds.Register(new EnemyKind(builder.Id(HollowPharaoh), new PharaohBrain([builder.Id(TombShroud), builder.Id(TombShroud)]))
+        {
+            Health = 420,
+            Speed = Sub / 4,
+            Radius = 9,
+            KnockPercent = 10,
+            Sprite = HollowPharaoh,
+            Name = "THE HOLLOW PHARAOH",
+            Epithet = "LORD OF THE SUNKEN SANDS",
+            RiseTicks = 210,
+            Arrival = Arrival.Unearth,
+            Telegraph = new(255, 200, 90),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.PharaohDirge,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 4,
+            BossOf = 4,
+            Arena = builder.Id(RoomKind.PharaohsVault),
+        });
+        kinds.Exclude(builder.Id(HollowPharaoh));
+
         // The Blight Gardens, Floor 6.
         kinds.Register(new EnemyKind(builder.Id(Puffball), new BurstBrain()) { Health = 10, Speed = Sub / 2, Radius = 3, Sprite = Puffball, Weight = 5, Floor = 6, Spores = 30, Telegraph = new(190, 220, 90) });
         kinds.Register(new EnemyKind(builder.Id(Thornvine), new RootBrain()) { Health = 22, Speed = Sub / 4, Radius = 5, KnockPercent = 0, Sprite = Thornvine, Weight = 3, MostPerRoom = 2, Floor = 6, Regrowth = 20, Tethered = true, Telegraph = new(120, 200, 80) });
@@ -212,19 +248,19 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Weight = 3,
             MostPerRoom = 2,
             Floor = 6,
-            RisesAgain = true,
+            SplitsInto = new Summoning([builder.Id(Puffball), builder.Id(Puffball)], EncounterSystem.MostEnemies),
             Telegraph = new(220, 210, 180),
         });
 
         // Floor 6's Boss, rooted where it rises.
-        kinds.Register(new EnemyKind(builder.Id(HollowBloom), new BloomBrain([builder.Id(Thornvine), builder.Id(Puffball), builder.Id(Puffball)]))
+        kinds.Register(new EnemyKind(builder.Id(CarrionBloom), new BloomBrain([builder.Id(Thornvine), builder.Id(Puffball), builder.Id(Puffball)]))
         {
-            Health = 560,
+            Health = 420,
             Speed = 0,
             Radius = 16,
             KnockPercent = 0,
-            Sprite = HollowBloom,
-            Name = "THE HOLLOW BLOOM",
+            Sprite = CarrionBloom,
+            Name = "THE CARRION BLOOM",
             Epithet = "HEART OF THE ROT",
             RiseTicks = 210,
             Arrival = Arrival.Sprout,
@@ -238,16 +274,17 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             RisesAt = (0, -72),
             Arena = builder.Id(RoomKind.BlightGarden),
         });
-        kinds.Exclude(builder.Id(HollowBloom));
+        kinds.Exclude(builder.Id(CarrionBloom));
     }
 }
 
-/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, or sprouting up through the floor in a cloud of spores.</summary>
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, unearthed as the sand drains away from it, or sprouting up through the floor in a cloud of spores.</summary>
 public enum Arrival : byte
 {
     Rise,
     Descend,
     Emerge,
     Gather,
+    Unearth,
     Sprout,
 }

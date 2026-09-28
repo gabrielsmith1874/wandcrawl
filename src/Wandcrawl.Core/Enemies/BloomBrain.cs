@@ -7,7 +7,7 @@ using Wandcrawl.Core.Raster;
 namespace Wandcrawl.Core.Enemies;
 
 /// <summary>
-/// The Hollow Bloom's way: rooted where it rose, it never moves, and between rests makes its attacks in turn
+/// The Carrion Bloom's way: rooted where it rose, it never moves, and between rests makes its attacks in turn
 /// (petals, spores, lash, petals, seed), each behind its own Telegraph. It opens for <see cref="OpenTicks"/> (the
 /// first ring drawn round it) and fires <see cref="Rings"/> rings of <see cref="Petals"/> Shots,
 /// <see cref="RingEvery"/> ticks apart, each with <see cref="Gaps"/> lanes <see cref="GapWidth"/> wide, the

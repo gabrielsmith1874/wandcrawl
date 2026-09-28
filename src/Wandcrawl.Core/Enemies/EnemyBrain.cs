@@ -7,9 +7,19 @@ using Wandcrawl.Core.Raster;
 
 namespace Wandcrawl.Core.Enemies;
 
-/// <summary>What an enemy knows on a tick: where it and the Wizard stand, its kind, and the enemies' Rng.</summary>
+/// <summary>
+/// What an enemy knows on a tick: where it and the Wizard stand, its kind, and the enemies' Rng; the
+/// Material under its feet (<see cref="Underfoot"/>) and its <see cref="Health"/>.
+/// </summary>
 public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind Kind, Rng Rng)
 {
+    public MaterialId Underfoot { get; init; }
+
+    public Health Health { get; init; }
+
+    /// <summary>Whether it stands on ground it can burrow through: sand or ash.</summary>
+    public bool OnSand => EnemyBrain.Burrowable(Underfoot);
+
     public int ToWizardX => Wizard.X - At.X;
 
     public int ToWizardY => Wizard.Y - At.Y;
@@ -20,9 +30,11 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
 
 /// <summary>
 /// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
-/// if any, and a Boss's greater acts: a ring of Shots, adds summoned, Lobs thrown. <see cref="Windup"/>
-/// marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a charging body slams into a wall,
-/// <see cref="Burst"/> the tick it bursts in its own attack and dies.
+/// if any, and greater acts: a ring or a Wall of Shots, adds summoned, Lobs thrown, a move elsewhere in its
+/// Room. <see cref="Windup"/> marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a
+/// charging body slams into a wall, <see cref="Surface"/> the tick a buried body bursts up out of the sand,
+/// <see cref="Vanish"/> the tick a body vanishes in a puff of dust and <see cref="Burst"/> the tick it bursts in
+/// its own attack and dies.
 /// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
@@ -34,10 +46,17 @@ public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 
     public Lobbing? Lob { get; init; }
 
+    public WallOfShots? Wall { get; init; }
+
+    public Relocation? Relocate { get; init; }
+
     public bool Windup { get; init; }
 
     public bool Impact { get; init; }
 
+    public bool Surface { get; init; }
+
+    public bool Vanish { get; init; }
     public bool Burst { get; init; }
 }
 
@@ -85,6 +104,33 @@ public readonly record struct Summoning(IReadOnlyList<NamespacedId> Kinds, int M
 public readonly record struct Lobbing(int Count, int Spread, int Flight, MaterialId Material, int Amount, int Damage, int AlightEvery = 0);
 
 /// <summary>
+/// A Wall: <paramref name="Count"/> Shots side by side, <paramref name="Spacing"/> Cells apart, square to angle
+/// <paramref name="Angle"/> (in <see cref="Turns.Whole"/> units) and all flying along it, leaving out the
+/// <paramref name="GapWidth"/> slots from slot <paramref name="Gap"/>, so a lane stays open to slip through.
+/// </summary>
+public readonly record struct WallOfShots(int Count, int Spacing, int Angle, int Gap, int GapWidth, int Speed, int Damage)
+{
+    /// <summary>How far across the Wall each of its Shots stands from its middle, in Cells, the gap left out.</summary>
+    public IEnumerable<int> Offsets()
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            if (i < Gap || i >= Gap + GapWidth)
+            {
+                yield return ((2 * i) - (Count - 1)) * Spacing / 2;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// A move to another open Cell of the enemy's Room a walker can reach from its middle: between
+/// <paramref name="Near"/> and <paramref name="Far"/> Cells of the Wizard, picked at random, or with
+/// <paramref name="Nearest"/> the one nearest the Wizard; with <paramref name="Sand"/>, on sand or ash where one is.
+/// </summary>
+public readonly record struct Relocation(int Near, int Far, bool Sand = false, bool Nearest = false);
+
+/// <summary>
 /// How an Enemy Kind fights: each tick it reads its <see cref="EnemySense"/>, moves its <see cref="Enemy"/>
 /// through its own phases (from <see cref="Start"/>) and says what it does. A brain holds only the numbers
 /// it fights by; everything that changes lives on the Enemy, so the State Hash covers it.
@@ -117,6 +163,32 @@ public abstract class EnemyBrain
     /// <summary>Whether <paramref name="self"/> stands stunned, open to the Wizard.</summary>
     public virtual bool Stunned(in Enemy self) => false;
 
+    /// <summary>Whether <paramref name="self"/> is out of reach of the Wizard's Spells, and its touch hurts no one: buried, vanished or fallen.</summary>
+    public virtual bool Untouchable(in Enemy self) => false;
+
+    /// <summary>Whether <paramref name="self"/> swims under the sand, which it never leaves until it surfaces; only its wake shows.</summary>
+    public virtual bool Buried(in Enemy self) => false;
+
+    /// <summary>Whether <paramref name="self"/> is gone from sight, as between a vanishing and its return.</summary>
+    public virtual bool Hidden(in Enemy self) => false;
+
+    /// <summary>How far <paramref name="self"/> has faded from sight, out of 256, as before it vanishes; 0 while it shows whole.</summary>
+    public virtual int Fading(in Enemy self) => 0;
+
+    /// <summary>Whether <paramref name="self"/> lies fallen, to rise again unless fire takes it first.</summary>
+    public virtual bool Downed(in Enemy self) => false;
+
+    /// <summary>The Wall of Shots <paramref name="self"/> is winding up to fire, if any, for its Telegraph.</summary>
+    public virtual WallOfShots? WallAhead(in Enemy self) => null;
+
+    /// <summary>
+    /// Called as <paramref name="self"/> runs out of Health: the Health it lies down to rise again with, having
+    /// moved itself into its fallen phase, or 0 when it is slain.
+    /// </summary>
+    public virtual int Fall(ref Enemy self, in Health health) => 0;
+
+    /// <summary>Whether a buried body may swim through a Cell of <paramref name="material"/>: sand or ash.</summary>
+    public static bool Burrowable(MaterialId material) => material is MaterialId.Sand or MaterialId.Ash;
     /// <summary>Whether <paramref name="self"/> is rooted where it stands: it neither walks nor is pushed by the enemies crowding it.</summary>
     public virtual bool Rooted(in Enemy self) => false;
 

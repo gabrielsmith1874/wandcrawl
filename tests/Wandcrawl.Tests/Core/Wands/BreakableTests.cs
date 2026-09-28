@@ -1,5 +1,9 @@
+using Wandcrawl.Core.Enemies;
+using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
+using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Wands;
 
 namespace Wandcrawl.Tests.Core.Wands;
@@ -26,6 +30,34 @@ public class BreakableTests
         Assert.Equal([(PropKind.Urn, 12, 0)], range.Broken);
         Assert.Equal(3, range.World.Get<Dummy>(dummy).Taken);
         Assert.DoesNotContain(range.Impacts, i => i.X is > 8 and < 16 && i.Kind != ImpactKind.Dummy);
+    }
+
+    [Fact]
+    public void A_broken_breakable_holding_gold_drops_it_as_coins_and_one_holding_none_drops_nothing()
+    {
+        using var range = new Range();
+        range.Breakable(12, 0, gold: 3);
+        range.Breakable(12, 20);
+        range.Launch(Bolt(s => s));
+        range.Launch(Bolt(s => s), y: 20);
+
+        range.Step(20);
+
+        Assert.Equal(2, range.Broken.Count);
+        var coins = new List<(Coin Coin, Position At)>();
+        range.World.Query(CoinSystem.Lying, (ref Coin coin, ref Position at) => coins.Add((coin, at)));
+        Assert.Equal(3, Assert.Single(coins).Coin.Value);
+        Assert.Equal(0, coins[0].At.CellY);
+    }
+
+    [Fact]
+    public void Rooms_hide_gold_in_some_breakables_but_not_most_a_little_each()
+    {
+        var breakables = Enumerable.Range(1, 12).SelectMany(s => new FloorChunks((ulong)s, Content.Base).Structures(1)).OfType<RoomScript>().SelectMany(r => r.Breakables).Select(b => b.Breakable).ToList();
+        var holding = breakables.Count(b => b.Gold > 0);
+
+        Assert.InRange(holding * 100 / breakables.Count, 10, 40);
+        Assert.All(breakables, b => Assert.InRange(b.Gold, 0, Breakable.MostGold));
     }
 
     [Fact]

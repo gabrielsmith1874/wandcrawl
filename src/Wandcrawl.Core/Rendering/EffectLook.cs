@@ -41,6 +41,9 @@ public sealed record EffectLook(Ramp Colors, Rgba32 Light)
     /// <summary>Stone chips and dust.</summary>
     public static EffectLook Dust { get; } = new(Ramp.Of(0x16141e, 0x2a2836, 0x42404e, 0x5e5c6c, 0x7e7c8c, 0xa6a4b2), Rgba32.Black);
 
+    /// <summary>Sand spraying up and drifting.</summary>
+    public static EffectLook Sand { get; } = new(Ramp.Of(0x4a3a3a, 0x6e5646, 0x957654, 0xb8966a, 0xd2b482, 0xe8d4a4), Rgba32.Black);
+
     /// <summary>A look made from one color: from its shadow through it to a white-hot core, for content that names only a color, such as an Enemy Kind's Telegraph.</summary>
     public static EffectLook Of(Rgba32 color) => new(
         new Ramp(

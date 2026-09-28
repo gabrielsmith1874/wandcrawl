@@ -7,13 +7,13 @@ using Wandcrawl.Core.Simulation;
 
 namespace Wandcrawl.Core.Enemies;
 
-/// <summary>What happened to a body on the last tick, where, in Cells, and to which Enemy Kind (none for the Wizard): set alight, put out, slain, or felled to rise again.</summary>
+/// <summary>What happened to a body on the last tick, where, in Cells, and to which Enemy Kind (none for the Wizard).</summary>
 public enum BodyEvent : byte
 {
     Ignited,
     Quenched,
     Slain,
-    Felled,
+    Downed,
 }
 
 /// <summary>
@@ -23,8 +23,11 @@ public enum BodyEvent : byte
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
 /// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy of a kind
 /// with Regrowth heals on moss and grass while not Burning, and a Boss heals for each Tethered enemy alive in
-/// its Room. An enemy with no Health left is slain and taken out of the world, leaving its spores, if any;
-/// one that rises again, slain while not Burning, falls instead and rises once more behind its spawn Telegraph.
+/// its Room. An enemy with no Health left is slain, drops its Gold as Coins where it fell, leaves its spores, if
+/// any, and is taken out of the world, asking for what it Splits into through <see cref="Splits"/> when
+/// slain while not Burning (never with its Boss), unless its brain lies it down to rise again; fire catching
+/// one lying so slays it for good. A Run that holds enemies worth Gold registers
+/// <see cref="Coin"/>, so the Coins are hashed.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
@@ -41,9 +44,6 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
     public const int EnemyBurnDamage = 2;
 
-    /// <summary>Ticks a felled enemy that rises again lies before it stands.</summary>
-    public const int RiseAgainTicks = 120;
-
     /// <summary>Ticks between the heals a Boss takes from the enemies Tethered to it.</summary>
     public const int TetherEvery = 30;
 
@@ -53,7 +53,9 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
 
     private readonly List<Entity> _slain = [];
+    private readonly List<(int X, int Y, int Gold)> _drops = [];
     private readonly List<(Position At, int Amount)> _spores = [];
+    private readonly List<(Position At, int Room, Summoning Summon)> _splits = [];
     private int[] _tethers = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
     private readonly List<(int X, int Y, int Damage)> _burns = [];
@@ -65,11 +67,15 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     /// <summary>Where Burning hurt an enemy on the last tick, in Cells, and by how much. Output for sight, never read back.</summary>
     public IReadOnlyList<(int X, int Y, int Damage)> Burns => _burns;
 
+    /// <summary>What the enemies slain on the last tick Split into: where each fell, its Room, and what crawls out. Read by the <see cref="EncounterSystem"/>, which spawns them.</summary>
+    public IReadOnlyList<(Position At, int Room, Summoning Summon)> Splits => _splits;
+
     public void Update(Run run)
     {
         var world = run.World;
         _events.Clear();
         _burns.Clear();
+        _splits.Clear();
         if (world.Get<Wizard>(wizard).Vanished)
         {
             // A vanished Wizard is not there to be pushed.
@@ -100,23 +106,34 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
                     healths[i].Points = Math.Min(healths[i].Max, healths[i].Points + (def.TetherHeal * _tethers[room]));
                 }
 
-                if (!healths[i].Dead)
+                if (def.Brain.Downed(enemies[i]) && healths[i].Burning > 0)
                 {
-                    continue;
+                    healths[i].Points = 0;
+                }
+                else if (healths[i].Dead && def.Brain.Fall(ref enemies[i], healths[i]) is > 0 and var rise)
+                {
+                    (healths[i].Points, healths[i].Burning, healths[i].KnockX, healths[i].KnockY) = (rise, 0, 0, 0);
+                    _events.Add((BodyEvent.Downed, positions[i].CellX, positions[i].CellY, kind));
                 }
 
-                if (def.RisesAgain && !enemies[i].Risen && healths[i].Burning == 0)
+                if (healths[i].Dead)
                 {
-                    Fall(ref enemies[i], ref healths[i]);
-                    _events.Add((BodyEvent.Felled, positions[i].CellX, positions[i].CellY, kind));
-                    continue;
-                }
+                    _slain.Add(chunk.Entities[i]);
+                    _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                    if (enemies[i].Gold > 0)
+                    {
+                        _drops.Add((positions[i].CellX, positions[i].CellY, enemies[i].Gold));
+                    }
 
-                _slain.Add(chunk.Entities[i]);
-                _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
-                if (def.Spores > 0)
-                {
-                    _spores.Add((positions[i], def.Spores));
+                    if (def.Spores > 0)
+                    {
+                        _spores.Add((positions[i], def.Spores));
+                    }
+
+                    if (def.SplitsInto is { } split && healths[i].Burning == 0 && enemies[i].Stage != Enemy.Spent)
+                    {
+                        _splits.Add((positions[i], room, split));
+                    }
                 }
             }
         }
@@ -133,13 +150,12 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
         _slain.Clear();
         _spores.Clear();
-    }
+        foreach (var (x, y, gold) in _drops)
+        {
+            CoinSystem.Drop(world, layer, x, y, gold);
+        }
 
-    /// <summary>Fells an enemy that rises again: it lies <see cref="RiseAgainTicks"/> behind its spawn Telegraph, where nothing hurts it, then stands with half its Health, never to rise again.</summary>
-    private static void Fall(ref Enemy enemy, ref Health health)
-    {
-        (enemy.Risen, enemy.Phase, enemy.Timer) = (true, Enemy.Spawning, RiseAgainTicks);
-        (health.Points, health.Burning, health.Grace, health.Flash, health.KnockX, health.KnockY) = (Math.Max(1, health.Max / 2), 0, 0, 0, 0, 0);
+        _drops.Clear();
     }
 
     /// <summary>Counts the Tethered enemies past their spawn Telegraph in each Room.</summary>

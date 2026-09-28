@@ -2,7 +2,7 @@
 
 A room-based pixel-art dungeon crawler built on Noita's wand system. You aim, you cast, and your Wand's Spells decide what comes out, while the Room's Materials burn, flood and boil around the result. All art and sound are generated from code.
 
-Status: the MVP is built and in the owner's QA. The game plays generated Floors of Rooms: the Wizard casts a Wand built by Noita's rules, finds Spells on Pedestals, edits its Wand between fights and battles enemies through Rooms that lock until cleared, down Floor 1, into the Ember Depths of Floor 2, the Rime Hollows of Floor 3 and the Blight Gardens of Floor 6, each with Rooms and enemies of its own, until a Game Over or a Victory starts the next run.
+Status: the MVP is built and in the owner's QA. The game plays generated Floors of Rooms: the Wizard casts a Wand built by Noita's rules, finds Spells on Pedestals, edits its Wand between fights and battles enemies through Rooms that lock until cleared, down Floor 1, into the Ember Depths of Floor 2, the Rime Hollows of Floor 3, the Sunken Tombs of Floor 4 and the Blight Gardens of Floor 6, each with Rooms and enemies of its own, until a Game Over or a Victory starts the next run.
 
 - Design: [docs/design/vision.md](docs/design/vision.md)
 - Glossary: [CONTEXT.md](CONTEXT.md)
@@ -25,7 +25,7 @@ dotnet run -c Release --project src/Wandcrawl.Game             # play; always Re
 
 Without a bake the game draws placeholder Sprites and plays nothing. Baked output goes to `artifacts/` and is never committed.
 
-Shell options: `--scene <name>` (default `floor`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
+Shell options: `--scene <name>` (default `prologue`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
 
 ## How to QA
 

@@ -27,8 +27,11 @@ public interface IPlayScene : IScene
     /// <summary>Whether a screen that takes the pointer is open, the Wand Editing Screen, the Travel Map or the Spell Choice, where the pad's right stick moves the pointer instead of aiming. Presentation only.</summary>
     bool Editing => false;
 
-    /// <summary>Whether the run is over and the player has asked for the next, which the session starts on a new seed.</summary>
-    bool RestartRequested => false;
+    /// <summary>
+    /// The scene the player has asked to go to, such as the Hub once a run is over or the next run from the Hub, which
+    /// the session starts on the next seed; null while this one plays on.
+    /// </summary>
+    string? NextScene => null;
 
     /// <summary>The Settings the game feel is drawn by. Presentation only.</summary>
     Settings Settings { get; set; }

@@ -4,7 +4,7 @@ using Wandcrawl.Core.Materials;
 namespace Wandcrawl.Core.Floors;
 
 /// <summary>
-/// The Hollow Bloom's garden, the arena of Floor 6's Boss Room: moss and grass over the flagstones, so every
+/// The Carrion Bloom's garden, the arena of Floor 6's Boss Room: moss and grass over the flagstones, so every
 /// thornvine it plants roots where it heals, until fire burns the garden away; four stone pillars round the
 /// middle to shelter behind from its petals and its lash; a shallow pool toward each corner, reeds at its edge,
 /// to put the Wizard out; mushrooms, bones and pebbles, braziers in the corners to burst its puffballs on, and
