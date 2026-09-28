@@ -288,6 +288,8 @@ public class BossTests
             scene.Cues.TakeInto(heard);
         }
 
+        // A Shot still in flight could knock the Wizard during the fall and add its own Hitstop.
+        scene.World.Get<Health>(Wizard(scene.World)).Grace = EncounterSystem.BossFallTicks * 2;
         host.Run(EncounterSystem.BossFallTicks + (2 * FloorScene.KillHitstop) + 2);
         scene.Cues.TakeInto(heard);
 
