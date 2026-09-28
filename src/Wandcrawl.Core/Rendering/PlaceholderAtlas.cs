@@ -41,6 +41,10 @@ public static class PlaceholderAtlas
             ["dune-lurker"] = new("", 12, 8, 9, 8, 4, 7),
             ["sand-seer"] = new("", 12, 8, 9, 8, 4, 7),
             ["hollow-pharaoh"] = new("", 12, 8, 9, 8, 4, 7),
+            ["spark-mite"] = new("", 12, 8, 9, 8, 4, 7),
+            ["coil-sentry"] = new("", 12, 8, 9, 8, 4, 7),
+            ["lodestone-brute"] = new("", 12, 8, 9, 8, 4, 7),
+            ["tempest-engine"] = new("", 12, 8, 9, 8, 4, 7),
         };
         var cursor = (X: 0, Y: GeneratedTop, Row: 0);
         var sprites = new List<SpriteRect>();

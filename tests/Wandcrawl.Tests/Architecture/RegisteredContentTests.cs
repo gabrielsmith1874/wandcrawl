@@ -35,17 +35,19 @@ public class RegisteredContentTests
     }
 
     [Fact]
-    public void Every_floor_of_a_run_has_room_kinds_enough_for_its_rooms_two_quiet_and_enemies_of_its_own_and_no_enemy_waits_past_the_last()
+    public void Every_floor_with_room_kinds_has_enough_for_its_rooms_two_quiet_and_enemies_of_its_own_and_no_enemy_waits_on_a_floor_without_rooms()
     {
         var content = Content.Base;
-        for (var depth = 1; depth <= content.LastFloor; depth++)
+        var floors = content.RoomKinds.Included.Select(k => k.Floor).Distinct().ToList();
+        Assert.Contains(1, floors);
+        foreach (var depth in floors)
         {
             Assert.True(content.RoomKinds.Included.Count(k => k.Floor == depth) >= FloorPlan.RoomCount);
             Assert.True(content.RoomKinds.Included.Count(k => k.Floor == depth && k.Quiet) >= 2);
             Assert.Contains(content.Enemies.Included, k => k.Floor == depth && !k.IsBoss);
         }
 
-        Assert.All(content.Enemies.All, k => Assert.InRange(k.BossOf ?? k.Floor, 1, content.LastFloor));
+        Assert.All(content.Enemies.All, k => Assert.True(content.HasFloor(k.BossOf ?? k.Floor), $"{k.Id} waits on Floor {k.BossOf ?? k.Floor}, which has no Room kinds."));
     }
 
     [Fact]

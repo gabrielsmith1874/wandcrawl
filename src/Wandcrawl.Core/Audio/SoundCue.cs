@@ -101,6 +101,9 @@ public enum SoundCue : byte
 
     /// <summary>The Hollow Pharaoh starts the Telegraph of an attack.</summary>
     PharaohDirge,
+
+    /// <summary>The Tempest Engine starts the Telegraph of an attack.</summary>
+    EngineWhine,
 }
 
 /// <summary>

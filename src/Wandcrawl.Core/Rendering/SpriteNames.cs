@@ -127,10 +127,10 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich", "tomb-shroud", "dune-lurker", "sand-seer", "hollow-pharaoh"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich", "tomb-shroud", "dune-lurker", "sand-seer", "hollow-pharaoh", "spark-mite", "coil-sentry", "lodestone-brute", "tempest-engine"];
 
     /// <summary>The Bosses' Sprites.</summary>
-    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich", "hollow-pharaoh"];
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich", "hollow-pharaoh", "tempest-engine"];
 
     /// <summary>
     /// The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>):

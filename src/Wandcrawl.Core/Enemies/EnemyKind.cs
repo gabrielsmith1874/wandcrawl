@@ -39,6 +39,10 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
     public const string TombShroud = "tomb-shroud";
     public const string SandSeer = "sand-seer";
     public const string HollowPharaoh = "hollow-pharaoh";
+    public const string SparkMite = "spark-mite";
+    public const string CoilSentry = "coil-sentry";
+    public const string LodestoneBrute = "lodestone-brute";
+    public const string TempestEngine = "tempest-engine";
 
     public int Health { get; init; } = 10;
 
@@ -213,10 +217,38 @@ public sealed record EnemyKind(NamespacedId Id, EnemyBrain Brain) : IDefinition
             Arena = builder.Id(RoomKind.PharaohsVault),
         });
         kinds.Exclude(builder.Id(HollowPharaoh));
+
+        // The Storm Foundry, Floor 5.
+        kinds.Register(new EnemyKind(builder.Id(SparkMite), new HopBrain()) { Health = 10, Speed = Sub / 2, Radius = 3, Sprite = SparkMite, Weight = 5, Floor = 5, Telegraph = new(150, 190, 255) });
+        kinds.Register(new EnemyKind(builder.Id(CoilSentry), new SweepBrain()) { Health = 24, Speed = Sub / 5, Radius = 5, KnockPercent = 30, Sprite = CoilSentry, Weight = 3, MostPerRoom = 2, Gold = 3, Floor = 5, Telegraph = new(120, 160, 255) });
+        kinds.Register(new EnemyKind(builder.Id(LodestoneBrute), new PullBrain()) { Health = 32, Speed = Sub / 4, Radius = 6, KnockPercent = 20, Sprite = LodestoneBrute, Weight = 3, MostPerRoom = 2, Gold = 4, Floor = 5, Telegraph = new(100, 140, 255) });
+
+        // Floor 5's Boss.
+        kinds.Register(new EnemyKind(builder.Id(TempestEngine), new EngineBrain([builder.Id(SparkMite), builder.Id(CoilSentry)]))
+        {
+            Health = 450,
+            Speed = Sub * 3 / 10,
+            Radius = 10,
+            KnockPercent = 5,
+            Sprite = TempestEngine,
+            Name = "THE TEMPEST ENGINE",
+            Epithet = "HEART OF THE STORM FOUNDRY",
+            RiseTicks = 210,
+            Arrival = Arrival.Strike,
+            Telegraph = new(130, 170, 255),
+            FireCue = SoundCue.BossRing,
+            WindupCue = SoundCue.EngineWhine,
+            Gold = 35,
+            SlainCue = SoundCue.BossSlain,
+            Floor = 5,
+            BossOf = 5,
+            Arena = builder.Id(RoomKind.DynamoHall),
+        });
+        kinds.Exclude(builder.Id(TempestEngine));
     }
 }
 
-/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, or unearthed as the sand drains away from it.</summary>
+/// <summary>How an enemy shows as it rises behind its spawn Telegraph: up out of its sigils, dropping from the ceiling on a thread of silk, bursting up through the floor, gathering out of frost, unearthed as the sand drains away from it, or struck down by lightning.</summary>
 public enum Arrival : byte
 {
     Rise,
@@ -224,4 +256,5 @@ public enum Arrival : byte
     Emerge,
     Gather,
     Unearth,
+    Strike,
 }
