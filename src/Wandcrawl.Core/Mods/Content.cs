@@ -44,8 +44,29 @@ public sealed class Content
     /// <summary>The Boss of Floor <paramref name="depth"/>, the first Enemy Kind that names it; null for a Floor without one.</summary>
     public EnemyKindId? BossOf(int depth) => Enemies.Handles.Where(h => Enemies[h].BossOf == depth).Select(h => (EnemyKindId?)h).FirstOrDefault();
 
-    /// <summary>The deepest Floor any Room kind is rolled on: the run is won at the foot of its exit stairs.</summary>
-    public int LastFloor => RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Max(h => RoomKinds[h].Floor);
+    /// <summary>Every Floor some Room kind is rolled on, so a Floor can be built there, shallowest first.</summary>
+    public IEnumerable<int> Floors => RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Select(h => RoomKinds[h].Floor).Distinct().Order();
+
+    /// <summary>Whether some Room kind is rolled on Floor <paramref name="depth"/>, so a Floor can be built there.</summary>
+    public bool HasFloor(int depth) => Floors.Contains(depth);
+
+    /// <summary>
+    /// The deepest Floor a run reaches going down from Floor 1 through Floors that all have Room kinds: the run is
+    /// won at the foot of its exit stairs. A Floor past one with none is built only when asked for by depth.
+    /// </summary>
+    public int LastFloor
+    {
+        get
+        {
+            var depth = 1;
+            while (HasFloor(depth + 1))
+            {
+                depth++;
+            }
+
+            return depth;
+        }
+    }
 
     /// <summary>Every Registry, in a fixed order.</summary>
     public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds, Enemies, Calamities];

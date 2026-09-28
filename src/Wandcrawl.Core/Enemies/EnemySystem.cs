@@ -113,6 +113,19 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
                 var act = kind.Brain.Think(ref enemy, new EnemySense(at, target, kind, rng) { Underfoot = underfoot, Health = healths[i] });
                 Move(ref enemy, ref at, act, kind.Radius, index, kind.Brain.Buried(enemy));
                 Act(enemy, at, act, target);
+                if (act.Sparks > 0)
+                {
+                    Discharge(layer, at.CellX, at.CellY, act.Sparks);
+                }
+
+                if (act.Pull > 0 && !hurt.Dead && !vanished && !Steering.Within(at, target, kind.Radius + WizardSystem.Radius + 2))
+                {
+                    ref var dragged = ref world.Get<Position>(wizard);
+                    var (px, py) = Steering.Toward((long)(at.X - dragged.X) * 64, (long)(at.Y - dragged.Y) * 64, act.Pull);
+                    dragged = Body.Walk(layer, dragged, px, py, WizardSystem.Radius);
+                    target = dragged;
+                }
+
                 if (act.Relocate is { } move)
                 {
                     _relocations.Add((chunk.Entities[i], enemy.Room, move));
@@ -206,6 +219,35 @@ public sealed class EnemySystem(Entity wizard, MaterialLayer layer, Rng rng) : I
             }
 
             _events.Add((EnemyEvent.Lobbed, at, enemy.Kind));
+        }
+    }
+
+    /// <summary>
+    /// Sets Sparks on the open Cells within <paramref name="radius"/> of world Cell (x, y) that hold nothing over
+    /// their Ground, and charges the water among them; walls, and what lies over the floor, are left to the
+    /// Sparks' Reactions round them.
+    /// </summary>
+    internal static void Discharge(MaterialLayer layer, int x, int y, int radius)
+    {
+        for (var dy = -radius; dy <= radius; dy++)
+        {
+            var reach = (int)IntMath.Sqrt(((long)radius * radius) - ((long)dy * dy));
+            for (var dx = -reach; dx <= reach; dx++)
+            {
+                if (!layer.TryGetCell(x + dx, y + dy, out var cell) || FootingCatalog.Of(cell).Impassable)
+                {
+                    continue;
+                }
+
+                if (cell.Material == MaterialId.Water)
+                {
+                    layer.Place(x + dx, y + dy, MaterialId.ChargedWater);
+                }
+                else if (cell.IsBare)
+                {
+                    layer.Place(x + dx, y + dy, MaterialId.Spark);
+                }
+            }
         }
     }
 
