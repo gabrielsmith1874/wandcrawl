@@ -39,7 +39,8 @@ public sealed record BenchCommand(ulong Seed, int Warmup, int Ticks, int Workers
     /// <summary>Display frames per tick at the 144 Hz the budget holds.</summary>
     public const double FramesPerTick = 144.0 / SimulationHost.TicksPerSecond;
 
-    public const double RenderBudgetMs = 2.5;
+    /// <summary>The frame check (ADR 0010): the p95 simulation plus the p95 render of a new tick, 80% of a 144 Hz frame (6.94 ms).</summary>
+    public const double FrameBudgetMs = 5.5;
 
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy>();
     private static readonly QueryDescription Projectiles = new QueryDescription().WithAll<Projectile>();
@@ -237,17 +238,21 @@ public sealed record BenchReport(Timing Sim, Timing Render, Timing Between, doub
 
     public bool SlowTickWithinBudget => SlowTick <= BenchCommand.TickBudgetMs;
 
-    public bool RenderWithinBudget => Render.P95 <= BenchCommand.RenderBudgetMs;
+    /// <summary>What the frame of a new tick costs: the p95 simulation plus the p95 render of the new tick.</summary>
+    public double FrameP95 => Sim.P95 + Render.P95;
 
-    public bool WithinBudget => !Budgeted || (TickWithinBudget && SlowTickWithinBudget && RenderWithinBudget);
+    public bool FrameWithinBudget => FrameP95 <= BenchCommand.FrameBudgetMs;
+
+    public bool WithinBudget => !Budgeted || (TickWithinBudget && SlowTickWithinBudget && FrameWithinBudget);
 
     public void Write(TextWriter log)
     {
         var inv = CultureInfo.InvariantCulture;
         log.WriteLine(string.Create(inv, $"load:   lights {Lights:F0}  awake chunks {AwakeChunks:F0}/{ActiveChunks}"));
         log.WriteLine($"sim:    {Sim}  ms per tick");
-        log.WriteLine(string.Create(inv, $"render: {Render}  ms per frame of a new tick (budget p95 {BenchCommand.RenderBudgetMs:F2})  {Verdict(RenderWithinBudget)}"));
+        log.WriteLine(string.Create(inv, $"render: {Render}  ms per frame of a new tick"));
         log.WriteLine($"between: {Between}  ms per frame between ticks");
+        log.WriteLine(string.Create(inv, $"frame:  p95 sim + render of a new tick {FrameP95,6:F2} ms (budget {BenchCommand.FrameBudgetMs:F2})  {Verdict(FrameWithinBudget)}"));
         log.WriteLine(string.Create(inv, $"tick:   p95 sim + render + {BenchCommand.FramesPerTick - 1:F1} between {TickP95,6:F2} ms (budget {BenchCommand.TickBudgetMs:F2}), {TickP95 / BenchCommand.FramesPerTick:F2} ms per 144 Hz frame  {Verdict(TickWithinBudget)}"));
         log.WriteLine(string.Create(inv, $"slow:   p99 sim + the same renders {SlowTick,6:F2} ms (budget {BenchCommand.TickBudgetMs:F2})  {Verdict(SlowTickWithinBudget)}"));
         log.WriteLine(!WithinBudget ? "result: OVER BUDGET" : Budgeted ? "result: within budget" : "result: past the budget by design, so the timings are information only");

@@ -7,7 +7,7 @@ namespace Wandcrawl.Tests.Tools;
 public class BenchCommandTests
 {
     private static readonly Timing Fast = new(1, 1, 1, 1);
-    private static readonly string[] ReportLines = ["load:", "sim:", "render:", "between:", "tick:", "slow:", "result:"];
+    private static readonly string[] ReportLines = ["load:", "sim:", "render:", "between:", "frame:", "tick:", "slow:", "result:"];
 
     [Fact]
     public void Parse_defaults_to_seed_one_a_full_warmup_and_the_workers_the_game_plays_with()
@@ -44,10 +44,11 @@ public class BenchCommandTests
     }
 
     [Theory]
-    [InlineData(1, 2.51, 1)]
+    [InlineData(1, 4.51, 1)]
+    [InlineData(3, 2.51, 1)]
     [InlineData(11, 2.4, 2.4)]
     [InlineData(12, 2.4, 1.7)]
-    public void A_95th_percentile_over_the_render_or_tick_budget_fails(double simP95, double renderP95, double betweenP95)
+    public void A_95th_percentile_over_the_frame_or_tick_budget_fails(double simP95, double renderP95, double betweenP95)
     {
         // A tick holds the simulation, one render of it and 1.4 renders between ticks: 16.76 and 16.78 ms pass the 16.67 ms tick.
         var report = Report(new Timing(1, simP95, simP95, 30), new Timing(1, renderP95, renderP95, 30), new Timing(1, betweenP95, betweenP95, 30));
@@ -61,7 +62,17 @@ public class BenchCommandTests
     [Fact]
     public void Rare_spikes_above_the_budget_do_not_fail_it()
     {
-        Assert.True(Report(new Timing(8, 10, 10, 40), new Timing(2, 2.4, 3, 12), new Timing(1, 3, 3.5, 9)).WithinBudget);
+        Assert.True(Report(new Timing(1, 1.5, 4, 40), new Timing(2, 2.4, 3, 12), new Timing(1, 3, 3.5, 9)).WithinBudget);
+    }
+
+    [Fact]
+    public void A_render_past_the_old_2_5_ms_cap_passes_while_the_frame_fits()
+    {
+        // ADR 0010: a 3.5 ms render with a 1.5 ms simulation is a 5 ms frame, inside 5.5 ms.
+        var report = Report(new Timing(1, 1.5, 1.5, 3), new Timing(3, 3.5, 3.5, 4), new Timing(1, 1, 1, 2));
+
+        Assert.True(report.FrameWithinBudget);
+        Assert.True(report.WithinBudget);
     }
 
     [Fact]

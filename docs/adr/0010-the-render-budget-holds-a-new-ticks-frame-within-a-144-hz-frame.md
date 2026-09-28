@@ -1,6 +1,6 @@
 # The render budget holds a new tick's frame within a 144 Hz frame
 
-Status: proposed
+Status: accepted
 
 Amends the budget of [ADR 0007](0007-rendering-runs-at-display-refresh-within-a-render-budget.md). Adds no package and changes no layering.
 
@@ -38,5 +38,5 @@ So a lit frame of a new tick does not come under 2.5 ms at p95 on the reference 
 
 ## Consequences
 
-- When accepted: `BenchReport` replaces `RenderWithinBudget` with a frame check (`Sim.P95 + Render.P95 <= 5.5`), `BenchCommandTests` follow it, and AGENTS.md, the Tools README and the perf-reviewer state the new budget. Until then `bench` keeps reporting the 2.5 ms check, which fails.
+- `BenchReport` replaces `RenderWithinBudget` with a frame check (`Sim.P95 + Render.P95 <= 5.5`), `BenchCommandTests` follow it, and AGENTS.md, the Tools README and the perf-reviewer state the new budget. 
 - Further render work is still worth doing and has a known target: the per-pixel compose of the lighting apply and the sights of drifting shadowed lights.

@@ -1,12 +1,12 @@
 # The Display frame cap holds to at most 144 Hz
 
-Status: proposed
+Status: accepted
 
 Amends [ADR 0007](0007-rendering-runs-at-display-refresh-within-a-render-budget.md) (rendering runs at display refresh). Adds no package and changes no layering.
 
 ## Context
 
-ADR 0007 renders once per display refresh and derives its budget at 144 Hz: 2.4 world renders per tick (144 / 60), 6.94 ms per display frame amortized. [ADR 0010](0010-the-render-budget-holds-a-new-ticks-frame-within-a-144-hz-frame.md) (proposed) keeps that tick check and adds a frame check at 80% of a 144 Hz frame. Nothing bounds the rate above 144 Hz.
+ADR 0007 renders once per display refresh and derives its budget at 144 Hz: 2.4 world renders per tick (144 / 60), 6.94 ms per display frame amortized. [ADR 0010](0010-the-render-budget-holds-a-new-ticks-frame-within-a-144-hz-frame.md) keeps that tick check and adds a frame check at 80% of a 144 Hz frame. Nothing bounds the rate above 144 Hz.
 
 The defaults are frame cap Display and vsync on. With vsync on, `FramePacer.Configure` gives Display no cap of its own (`FrameTicks` 0) and vsync paces the shell, so it renders once per refresh whatever the refresh is. On a 320 Hz display that is 320 renders a second, 5.3 per tick instead of 2.4, and the tick check becomes the p95 simulation plus 5.3 p95 renders. With the between-tick p95 of 2.1 to 2.8 ms ADR 0010 measured on the reference class, that is about 11 to 16 ms of 16.67, near or past the budget on a machine the budget says is enough.
 
