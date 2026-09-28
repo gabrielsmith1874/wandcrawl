@@ -23,7 +23,7 @@ dotnet run --project src/Wandcrawl.Tools -- bake              # art and sound; a
 dotnet run -c Release --project src/Wandcrawl.Game             # play; always Release, Debug is several times slower
 ```
 
-Without a bake the game draws placeholder Sprites and plays nothing. Baked output goes to `artifacts/` and is never committed.
+On Windows, `play.bat` bakes and then plays (arguments go to the game, as `play --mute`). Without a bake the game draws placeholder Sprites and plays nothing. Baked output goes to `artifacts/` and is never committed.
 
 Shell options: `--scene <name>` (default `prologue`), `--seed <n>` (default 1), `--mute`, `--no-post`, `--smoke-ticks <frames>` with `--screenshot <png>` (an unattended check that exits 0). F2 flips the post in play. Settings are kept in `settings.json` in `%APPDATA%\Wandcrawl` (the app-data folder elsewhere).
 
