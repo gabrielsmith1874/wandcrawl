@@ -98,6 +98,31 @@ public class RoomMapTests
         Assert.All(map.Vents, v => Assert.Contains(v.Mark, map.Map));
     }
 
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public void Every_vent_it_plans_runs_clear_of_the_middle(string name)
+    {
+        var map = Map(name);
+        var room = Build(map);
+
+        Assert.All(map.Vents, v => Assert.Contains(room.Vents, r => r.Material == v.Material && r.Period == v.Period && r.Phase == v.Phase));
+    }
+
+    [Fact]
+    public void Every_floors_maps_vary_in_size_and_each_fits_a_bay()
+    {
+        foreach (var depth in Content.Base.Floors)
+        {
+            var sizes = RoomMaps.All().Where(m => m.Floor == depth).Select(m => m.Size).ToList();
+            var areas = sizes.Select(s => s.Width * s.Height).Order().ToList();
+            var median = areas[areas.Count / 2];
+
+            Assert.True(areas.Count(a => a * 4 <= median * 3) >= 3, $"Floor {depth} has fewer than three small Rooms.");
+            Assert.True(areas.Count(a => a * 4 >= median * 5) >= 3, $"Floor {depth} has fewer than three large Rooms.");
+            Assert.All(sizes, s => Assert.True(s.Width + (2 * FloorPlan.Wall) <= FloorPlan.BayWidth - (2 * BayPad) && s.Height + FloorPlan.NorthWall + FloorPlan.Wall <= FloorPlan.BayHeight - (2 * BayPad)));
+        }
+    }
+
     [Fact]
     public void A_bad_map_is_refused()
     {
