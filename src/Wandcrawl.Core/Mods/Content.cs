@@ -44,17 +44,29 @@ public sealed class Content
     /// <summary>The Boss of Floor <paramref name="depth"/>, the first Enemy Kind that names it; null for a Floor without one.</summary>
     public EnemyKindId? BossOf(int depth) => Enemies.Handles.Where(h => Enemies[h].BossOf == depth).Select(h => (EnemyKindId?)h).FirstOrDefault();
 
-    /// <summary>Every Floor some Room kind is rolled on, shallowest first: the Floors of a run, in the order it goes down them. Read once the Content is built.</summary>
-    public IReadOnlyList<int> Floors => field ??= [.. RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Select(h => RoomKinds[h].Floor).Distinct().Order()];
+    /// <summary>Every Floor some Room kind is rolled on, so a Floor can be built there, shallowest first.</summary>
+    public IEnumerable<int> Floors => RoomKinds.Handles.Where(h => !RoomKinds.IsExcluded(h)).Select(h => RoomKinds[h].Floor).Distinct().Order();
 
-    /// <summary>The deepest Floor any Room kind is rolled on: the run is won at the foot of its exit stairs.</summary>
-    public int LastFloor => Floors[^1];
+    /// <summary>Whether some Room kind is rolled on Floor <paramref name="depth"/>, so a Floor can be built there.</summary>
+    public bool HasFloor(int depth) => Floors.Contains(depth);
 
-    /// <summary>The Floor the stairs of Floor <paramref name="depth"/> lead down to: the next one deeper that some Room kind is rolled on.</summary>
-    public int NextFloor(int depth) => Floors.First(floor => floor > depth);
+    /// <summary>
+    /// The deepest Floor a run reaches going down from Floor 1 through Floors that all have Room kinds: the run is
+    /// won at the foot of its exit stairs. A Floor past one with none is built only when asked for by depth.
+    /// </summary>
+    public int LastFloor
+    {
+        get
+        {
+            var depth = 1;
+            while (HasFloor(depth + 1))
+            {
+                depth++;
+            }
 
-    /// <summary>The Floor of the run <paramref name="steps"/> below Floor <paramref name="depth"/> (Floor <paramref name="depth"/> itself for none); 0 past the last.</summary>
-    public int FloorBelow(int depth, int steps) => steps == 0 ? depth : Floors.Where(floor => floor > depth).ElementAtOrDefault(steps - 1);
+            return depth;
+        }
+    }
 
     /// <summary>Every Registry, in a fixed order.</summary>
     public IReadOnlyList<IRegistry> Registries => [Scenes, Spells, RoomKinds, Enemies, Calamities];

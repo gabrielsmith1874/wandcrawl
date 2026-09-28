@@ -29,19 +29,20 @@ public class RoomMapTests
         var kinds = Content.Base.RoomKinds;
 
         Assert.Equal(RoomMaps.All().Select(m => m.Name), kinds.Handles.Where(h => !kinds.IsExcluded(h)).Select(h => kinds[h].Id.Key));
-        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum, RoomKind.PharaohsVault, RoomKind.Shop, RoomKind.BlightGarden], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
+        Assert.Equal([RoomKind.BroodNest, RoomKind.Crucible, RoomKind.RimeSanctum, RoomKind.PharaohsVault, RoomKind.Shop, RoomKind.DynamoHall, RoomKind.BlightGarden], kinds.Handles.Where(kinds.IsExcluded).Select(h => kinds[h].Id.Key));
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 1), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 2), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 3), FloorPlan.RoomCount, 20);
         Assert.InRange(RoomMaps.All().Count(m => m.Floor == 4), FloorPlan.RoomCount, 20);
+        Assert.InRange(RoomMaps.All().Count(m => m.Floor == 5), FloorPlan.RoomCount, 20);
         Assert.All(RoomMaps.All(), m => Assert.Equal(m.Floor, kinds.Get(NamespacedId.Of(m.Name)).Floor));
     }
 
     [Fact]
-    public void No_two_maps_share_a_name_and_floors_two_and_three_are_walled_in_rough_stone_one_and_four_in_masonry()
+    public void No_two_maps_share_a_name_and_floors_two_and_three_are_walled_in_rough_stone_one_four_and_five_in_masonry()
     {
-        // Floor 4's tombs are masonry again, as Floor 1's.
-        var one = RoomMaps.All().Where(m => m.Floor is 1 or 4).ToList();
+        // Floor 4's tombs and Floor 5's foundry are masonry again, as Floor 1's.
+        var one = RoomMaps.All().Where(m => m.Floor is 1 or 4 or 5).ToList();
         var deeper = RoomMaps.All().Where(m => m.Floor is 2 or 3).ToList();
 
         Assert.Equal(RoomMaps.All().Count(), RoomMaps.All().Select(m => m.Name).Distinct().Count());
@@ -164,7 +165,7 @@ public class RoomMapTests
     {
         var quiet = RoomMaps.All().Where(m => m.Quiet).ToList();
 
-        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt", "crystal-grotto", "icefall", "crevasse", "frost-shrine", "glacier-crypt", "mirror-hall", "meltwater-falls", "dune-sea", "obelisk-court", "burial-pits", "oasis", "collapsed-gallery", "processional", "overgrown-nave", "root-maze", "fungus-terraces", "drowned-greenhouse", "hollow-trunk", "mire-pools", "sinkroot-chasm"], quiet.Select(m => m.Name));
+        Assert.Equal(["colonnade", "chasm", "ossuary", "cloister", "buried-temple", "cinder-vault", "sinkholes", "cooled-flows", "basalt-steps", "ember-crypt", "crystal-grotto", "icefall", "crevasse", "frost-shrine", "glacier-crypt", "mirror-hall", "meltwater-falls", "dune-sea", "obelisk-court", "burial-pits", "oasis", "collapsed-gallery", "processional", "quench-pits", "anvil-hall", "conductor-hall", "cooling-channels", "scrap-heaps", "cistern-vault", "overgrown-nave", "root-maze", "fungus-terraces", "drowned-greenhouse", "hollow-trunk", "mire-pools", "sinkroot-chasm"], quiet.Select(m => m.Name));
         Assert.All(quiet, m => Assert.DoesNotContain(m.Vents, v => v.Material is MaterialId.Fire or MaterialId.Spark or MaterialId.Gas));
         Assert.All(quiet, m => Assert.DoesNotContain('O', m.Map));
         for (var seed = 1UL; seed <= 24; seed++)
@@ -173,6 +174,7 @@ public class RoomMapTests
             var two = FloorPlan.Generate(seed, NoBoss.On(2), depth: 2);
             var three = FloorPlan.Generate(seed, NoBoss.On(3), depth: 3);
             var four = FloorPlan.Generate(seed, NoBoss.On(4), depth: 4);
+            var five = FloorPlan.Generate(seed, NoBoss.On(5), depth: 5);
             var six = FloorPlan.Generate(seed, NoBoss.On(6), depth: 6);
 
             Assert.True(Content.Base.RoomKinds[one.Rooms[one.Start].Kind].Quiet);
@@ -182,6 +184,8 @@ public class RoomMapTests
             Assert.True(Content.Base.RoomKinds[three.Rooms[three.Exit].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[four.Rooms[four.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[four.Rooms[four.Exit].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[five.Rooms[five.Start].Kind].Quiet);
+            Assert.True(Content.Base.RoomKinds[five.Rooms[five.Exit].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[six.Rooms[six.Start].Kind].Quiet);
             Assert.True(Content.Base.RoomKinds[six.Rooms[six.Exit].Kind].Quiet);
         }

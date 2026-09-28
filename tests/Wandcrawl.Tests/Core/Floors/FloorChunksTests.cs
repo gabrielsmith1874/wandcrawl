@@ -32,7 +32,7 @@ public class FloorChunksTests
                 }
             }
 
-            prepared.ReleaseAbove(3);
+            prepared.Release(2);
         }
     }
 }

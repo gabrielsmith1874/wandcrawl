@@ -12,6 +12,7 @@ public enum BodyEvent : byte
 {
     Ignited,
     Quenched,
+    Shocked,
     Slain,
     Downed,
 }
@@ -21,7 +22,7 @@ public enum BodyEvent : byte
 /// Grace and hit flash, moves it by its Knockback, and lets the Materials under its feet act on it. Fire
 /// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
-/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. An enemy of a kind
+/// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. Charged water shocks an enemy standing in it now and then, never the Wizard. An enemy of a kind
 /// with Regrowth heals on moss and grass while not Burning, and a Boss heals for each Tethered enemy alive in
 /// its Room. An enemy with no Health left is slain, drops its Gold as Coins where it fell, leaves its spores, if
 /// any, and is taken out of the world, asking for what it Splits into through <see cref="Splits"/> when
@@ -44,6 +45,11 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
     public const int EnemyBurnDamage = 2;
 
+    /// <summary>Every how many ticks charged water shocks an enemy standing in it, and by how much.</summary>
+    public const int ShockEvery = 20;
+
+    public const int ShockDamage = 2;
+
     /// <summary>Ticks between the heals a Boss takes from the enemies Tethered to it.</summary>
     public const int TetherEvery = 30;
 
@@ -58,14 +64,14 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     private readonly List<(Position At, int Room, Summoning Summon)> _splits = [];
     private int[] _tethers = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
-    private readonly List<(int X, int Y, int Damage)> _burns = [];
+    private readonly List<(int X, int Y, int Damage)> _wounds = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
 
     /// <summary>What happened to bodies on the last tick. Output for sound and sight, never read back.</summary>
     public IReadOnlyList<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> Events => _events;
 
-    /// <summary>Where Burning hurt an enemy on the last tick, in Cells, and by how much. Output for sight, never read back.</summary>
-    public IReadOnlyList<(int X, int Y, int Damage)> Burns => _burns;
+    /// <summary>Where Burning or a shock hurt an enemy on the last tick, in Cells, and by how much. Output for sight, never read back.</summary>
+    public IReadOnlyList<(int X, int Y, int Damage)> Wounds => _wounds;
 
     /// <summary>What the enemies slain on the last tick Split into: where each fell, its Room, and what crawls out. Read by the <see cref="EncounterSystem"/>, which spawns them.</summary>
     public IReadOnlyList<(Position At, int Room, Summoning Summon)> Splits => _splits;
@@ -74,7 +80,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     {
         var world = run.World;
         _events.Clear();
-        _burns.Clear();
+        _wounds.Clear();
         _splits.Clear();
         if (world.Get<Wizard>(wizard).Vanished)
         {
@@ -83,7 +89,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
             (held.KnockX, held.KnockY) = (0, 0);
         }
 
-        Tend(ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace, false);
+        Tend(run.Tick, ref world.Get<Health>(wizard), ref world.Get<Position>(wizard), WizardSystem.Radius, null, WizardBurnTicks, WizardBurnEvery, 0, EnemySystem.WizardGrace, false);
         CountTethers(world, run.Content);
         foreach (ref var chunk in world.Query(Enemies))
         {
@@ -99,7 +105,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
                 var kind = enemies[i].Kind;
                 var def = run.Content.Enemies[kind];
-                Tend(ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame, def.Regrowth, run.Tick);
+                Tend(run.Tick, ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame, def.Regrowth);
                 var room = enemies[i].Room;
                 if (def.TetherHeal > 0 && !healths[i].Dead && room >= 0 && room < _tethers.Length && run.Tick % TetherEvery == 0)
                 {
@@ -198,7 +204,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         return false;
     }
 
-    private void Tend(ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame, int regrowth = 0, long tick = 0)
+    private void Tend(long tick, ref Health health, ref Position at, int radius, EnemyKindId? kind, int burnTicks, int burnEvery, int burnDamage, int grace, bool aflame, int regrowth = 0)
     {
         if (health.Dead)
         {
@@ -221,9 +227,21 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
 
         var (x, y) = (at.CellX, at.CellY);
         var underfoot = layer.TryGetCell(x, y, out var cell) ? cell.Material : MaterialId.None;
+
         if (regrowth > 0 && health.Burning == 0 && underfoot is MaterialId.Moss or MaterialId.Grass && tick % regrowth == 0)
         {
             health.Points = Math.Min(health.Max, health.Points + 1);
+        }
+
+        // Charged water shocks an enemy standing in it on every tick of the shock's beat, never the Wizard.
+        if (kind is not null && underfoot == MaterialId.ChargedWater && tick % ShockEvery == 0)
+        {
+            var before = health.Points;
+            if (health.Hurt(ShockDamage, 0))
+            {
+                _wounds.Add((x, y, before - health.Points));
+                _events.Add((BodyEvent.Shocked, x, y, kind));
+            }
         }
 
         if (underfoot is MaterialId.Water or MaterialId.ChargedWater)
@@ -261,7 +279,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         var points = health.Points;
         if (--health.Burning % burnEvery == 0 && burnDamage > 0 && health.Hurt(burnDamage, grace) && kind is not null)
         {
-            _burns.Add((x, y, points - health.Points));
+            _wounds.Add((x, y, points - health.Points));
         }
 
         if (health.Burning % SpreadEvery == 0 && underfoot != MaterialId.Fire && MaterialCatalog.Get(underfoot).BurnTicks > 0)

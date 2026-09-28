@@ -287,20 +287,6 @@ public class FloorPlanTests
         }
     }
 
-    [Fact]
-    public void A_floor_no_room_kind_is_rolled_on_is_skipped_and_left_solid_rock()
-    {
-        var content = new ContentBuilder().Add("no-floor-2", new NoFloor(2)).Build();
-        var chunks = new FloorChunks(1, content);
-        var cells = new Cell[ChunkCoord.CellCount];
-        chunks.Generate(1, ChunkCoord.Of(FloorChunks.Stride + ChunkCoord.Size, ChunkCoord.Size), cells);
-
-        Assert.DoesNotContain(2, content.Floors);
-        Assert.Equal(3, content.NextFloor(1));
-        Assert.Equal(2 * FloorChunks.Stride, chunks.Plan(3).Area.Left);
-        Assert.All(cells, c => Assert.True(FootingCatalog.Of(c).Impassable));
-    }
-
     // Takes the Arena off the Boss of Floor depth.
     private sealed class NoArena(int depth) : IMod
     {
@@ -317,19 +303,6 @@ public class FloorPlanTests
             var loud = kinds.Handles.Where(h => !kinds.IsExcluded(h) && !kinds[h].Quiet && kinds[h].Floor == 1).ToList();
             var rolled = kinds.Handles.Count(h => !kinds.IsExcluded(h) && kinds[h].Floor == 1);
             foreach (var h in loud.Take(rolled - FloorPlan.RoomCount + 1))
-            {
-                kinds.Exclude(kinds[h].Id);
-            }
-        }
-    }
-
-    // Rolls no Room kind on Floor depth.
-    private sealed class NoFloor(int depth) : IMod
-    {
-        public void Register(ModBuilder builder)
-        {
-            var kinds = builder.Content.RoomKinds;
-            foreach (var h in kinds.Handles.Where(h => kinds[h].Floor == depth).ToList())
             {
                 kinds.Exclude(kinds[h].Id);
             }

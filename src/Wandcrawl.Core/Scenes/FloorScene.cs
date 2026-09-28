@@ -408,10 +408,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 _effects.Step();
             }
 
-            _chunks.Prepare(_run.Content.NextFloor(Floor.Depth), PreparePerTick);
+            _chunks.Prepare(Floor.Depth + 1, PreparePerTick);
             if (--_cleared == 0)
             {
-                Enter(_run.Content.NextFloor(Floor.Depth));
+                Enter(Floor.Depth + 1);
             }
 
             _ticks++;
@@ -602,7 +602,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     {
         Floor = new Floor(_chunks.Plan(depth), depth);
         (_dodge, _hold, _holdBefore, _arrived, _struck) = (InputActions.None, 0, 0, _ticks, null);
-        _chunks.ReleaseAbove(depth);
+        _chunks.Release(depth - 1);
         _run.World.Destroy(LooseSpellSystem.Lying);
         _run.World.Destroy(ShopSystem.Stocked);
         _run.World.Destroy(CoinSystem.Lying);
@@ -729,7 +729,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     private void Feel(in TickInput input, int health)
     {
         _feel.Advance(_ticks, input, _run.World.Get<Wizard>(_wizard), WizardPosition, _wand.LastCast, _projectiles.Impacts, Cues);
-        foreach (var (x, y, damage) in _health.Burns)
+        foreach (var (x, y, damage) in _health.Wounds)
         {
             _feel.Wounded(x, y, damage);
         }
@@ -812,7 +812,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         foreach (var (what, x, y, kind) in _health.Events)
         {
             var slain = kind is { } k ? _run.Content.Enemies[k].SlainCue : SoundCue.Slain;
-            Cues.Raise(what switch { BodyEvent.Slain or BodyEvent.Downed => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+            Cues.Raise(what switch { BodyEvent.Slain or BodyEvent.Downed => slain, BodyEvent.Ignited => SoundCue.Ignite, BodyEvent.Shocked => SoundCue.Zap, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
         }
 
         foreach (var (what, at, id) in _enemies.Events)
@@ -834,9 +834,10 @@ public sealed class FloorScene : IPlayScene, IDisposable
             }
         }
 
-        foreach (var (x, y, _) in _lobs.Splashes)
+        foreach (var (x, y, material) in _lobs.Splashes)
         {
-            Cues.Raise(SoundCue.Splat, x - wizard.CellX, y - wizard.CellY);
+            // A Lob of Sparks is a bolt of lightning striking the floor.
+            Cues.Raise(material == MaterialId.Spark ? SoundCue.Zap : SoundCue.Splat, x - wizard.CellX, y - wizard.CellY);
         }
 
         foreach (var (end, x, y) in _shots.Ends)
@@ -1060,11 +1061,11 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         if (descent >= StairsView.DescentTicks)
         {
-            _view.DrawCleared(target, Floor.Depth, _run.Content.NextFloor(Floor.Depth));
+            _view.DrawCleared(target, Floor.Depth);
         }
         else if (Won)
         {
-            _view.DrawVictory(target, _run.Content.Floors.Count(f => f <= Floor.Depth), _slain, _over >= GameOverTicks);
+            _view.DrawVictory(target, Floor.Depth, _slain, _over >= GameOverTicks);
         }
         else if (_over > 0)
         {

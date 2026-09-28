@@ -242,7 +242,7 @@ _Avoid_: Hallway
 Said of a Room while enemies remain in it. Its Doors lock once the Wizard is inside and open when the last enemy is slain.
 
 **Floor**:
-One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room, its Rooms and enemies its own. The run is won at the foot of the last Floor's Exit Stairs. Not the ground a Room stands on, which is Ground.
+One level of the dungeon: a set of Rooms joined by Passages, laid out from a seed, with one start Room and one exit Room, its Rooms and enemies its own. The run goes down from Floor 1 through every Floor that has Rooms of its own, and is won at the foot of the last one's Exit Stairs; a Floor past one with none is never reached. Not the ground a Room stands on, which is Ground.
 _Avoid_: Chamber
 
 **Exit Stairs**:
@@ -266,6 +266,9 @@ Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen a
 **Sunken Tombs**:
 Floor 4: Rooms of masonry over sand, of many sizes, with glass, oil, ash, pyres, spark coils and incense under a gold light, and Enemy Kinds of its own.
 
+**Storm Foundry**:
+Floor 5: masonry Rooms of many sizes over flagstone and sand, with spark coils that glaze the sand, light oil and gas and charge the water, under an electric blue light, and Enemy Kinds of its own.
+
 **Blight Gardens**:
 Floor 6: Rooms of rough stone over flagstone overgrown with moss and grass, of many sizes, with spore gas (the marsh gas that burns), oil pits, shallow pools and chasms under a sick green light, and Enemy Kinds of its own that heal, burst and Split.
 
@@ -273,7 +276,7 @@ Floor 6: Rooms of rough stone over flagstone overgrown with moss and grass, of m
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault or the Blight Garden.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault, the Dynamo Hall or the Blight Garden.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
@@ -289,6 +292,9 @@ The Carrion Bloom's Arena: a garden as large as the view, moss and grass over it
 
 **Pharaoh's Vault**:
 The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls of Shots, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
+
+**Dynamo Hall**:
+The Tempest Engine's Arena: a hall as large as the view, with square pillars to shelter behind from its streams and a circuit of shallow water round them that spark coils charge in turn, to lure it into.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -373,12 +379,15 @@ The Boss of Floor 4: a wrapped king under a gold death mask that takes turns at 
 **Unbound**:
 Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and more at once.
 
+**Tempest Engine**:
+The Boss of Floor 5: a walking dynamo of iron and brass that takes turns at wheeling two streams of Shots round it, calling bolts of lightning down round the Wizard, dragging the Wizard in to burst rings of Shots, and summoning its Adds.
+
 **Stagger**:
 The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
 _Avoid_: Daze
 
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge; the Carrion Bloom sprouts up through the floor in a cloud of spores) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge; the Tempest Engine is struck down onto its sigils by a storm of bolts; the Carrion Bloom sprouts up through the floor in a cloud of spores) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
@@ -437,13 +446,21 @@ A row of Shots an enemy fires side by side, all flying the same way, with a gap 
 Said of an enemy swimming under sand or ash, out of reach of the Wizard's Spells, only its wake showing, until it surfaces; anything but sand or ash stops it.
 
 **Lob**:
-A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
+A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. A Lob of Sparks falls as a bolt of lightning. What a Spell puts into the world is a Projectile, never a Lob.
 
 **Burning**:
 Said of the Wizard or an enemy that fire has set alight, or an enemy that has touched a lit brazier's flame: an enemy loses Health now and then, the Wizard none, and it sets alight what burns under its feet, until it burns out or water puts it out.
 
 **Aflame**:
 Said of an Enemy Kind that is always Burning yet never hurt by it, such as the cinderling, so it sets alight what burns under its feet. Water puts it out only while it stands in it.
+
+**Shocked**:
+Said of an enemy standing in charged water: it loses Health now and then while it stays there. The Wizard is never Shocked.
+_Avoid_: Electrocuted
+
+**Pull**:
+An enemy dragging the Wizard toward it as it winds up, slower than the Wizard walks, so walking or a Blink escapes it.
+_Avoid_: Tractor beam
 
 **Game Over**:
 The screen shown when the Wizard's Health runs out. The run is over; the Wizard returns to the Hub, on a new seed, when the player asks.

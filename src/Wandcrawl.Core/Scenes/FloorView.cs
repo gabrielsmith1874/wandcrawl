@@ -429,7 +429,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         return count;
     }
 
-    public void DrawCleared(Framebuffer target, int depth, int next)
+    public void DrawCleared(Framebuffer target, int depth)
     {
         UiDraw.Dim(target, 2);
         Span<char> text = stackalloc char[24];
@@ -439,7 +439,7 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
         var top = target.Height / 3;
         var line = UiDraw.Format(text, $"FLOOR {depth} CLEARED");
         UiDraw.Text(target, line, middle - (TinyFont.Width(line, 3) / 2), top - 14, UiDraw.Gold, 3);
-        line = UiDraw.Format(text, $"DOWN TO FLOOR {next}");
+        line = UiDraw.Format(text, $"DOWN TO FLOOR {depth + 1}");
         UiDraw.Text(target, line, middle - (TinyFont.Width(line) / 2), top + 8, UiDraw.Ink);
     }
 
@@ -451,10 +451,10 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     }
 
     /// <summary>The Victory screen: the Floors cleared and the enemies slain, and once <paramref name="ready"/>, how to play again.</summary>
-    public void DrawVictory(Framebuffer target, int cleared, int slain, bool ready)
+    public void DrawVictory(Framebuffer target, int depth, int slain, bool ready)
     {
         Span<char> text = stackalloc char[32];
-        DrawRunOver(target, "VICTORY", UiDraw.Gold, UiDraw.Format(text, $"{cleared} FLOORS CLEARED   {slain} SLAIN"), "CLICK OR PRESS ENTER TO PLAY AGAIN", ready);
+        DrawRunOver(target, "VICTORY", UiDraw.Gold, UiDraw.Format(text, $"{depth} FLOORS CLEARED   {slain} SLAIN"), "CLICK OR PRESS ENTER TO PLAY AGAIN", ready);
     }
 
     private static void DrawRunOver(Framebuffer target, string title, Rgba32 color, ReadOnlySpan<char> line, string again, bool ready)
