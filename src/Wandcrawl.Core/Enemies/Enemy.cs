@@ -8,11 +8,16 @@ namespace Wandcrawl.Core.Enemies;
 /// counts the ticks left in the phase, <see cref="Cooldown"/> those until it may attack again. <see cref="AimX"/>
 /// and <see cref="AimY"/> are the way it will dash or shoot, <see cref="Side"/> the way it circles (1 or -1),
 /// <see cref="Stuck"/> the ticks its walk has been blocked, <see cref="Detour"/> those left stepping round what blocked it,
-/// and <see cref="Round"/> the attacks it has made, which picks the next of a brain that takes turns.
+/// <see cref="Round"/> the attacks it has made, which picks the next of a brain that takes turns, and
+/// <see cref="Stage"/> how far through its fight it is: a tomb shroud risen again, a Boss unbound.
+/// <see cref="Gold"/> is what it drops when slain: its kind's for an enemy of an Encounter, none for an add.
 /// </summary>
 public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 {
     public const byte Spawning = 0;
+
+    /// <summary>The <see cref="Stage"/> of an enemy whose fight is over, slain with its Boss: it never rises again.</summary>
+    public const int Spent = int.MaxValue;
 
     public byte Phase { get; set; }
 
@@ -32,6 +37,10 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
 
     public int Round { get; set; }
 
+    public int Gold { get; set; }
+
+    public int Stage { get; set; }
+
     public readonly bool Active => Phase != Spawning;
 
     public readonly void AddTo(StateHasher hasher)
@@ -47,5 +56,7 @@ public record struct Enemy(EnemyKindId Kind, int Room) : IStateHashed
         hasher.Add(Stuck);
         hasher.Add(Detour);
         hasher.Add(Round);
+        hasher.Add(Gold);
+        hasher.Add(Stage);
     }
 }

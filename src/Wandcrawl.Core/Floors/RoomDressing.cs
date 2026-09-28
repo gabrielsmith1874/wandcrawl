@@ -19,6 +19,9 @@ public abstract partial class RoomScript
     // The noise fields Breakables are scattered by, clear of those the dressing uses.
     private const int BreakableSalt = 70;
 
+    // In how many of 100 Breakables Gold is hidden; a working value.
+    private const int GoldPercent = 25;
+
     // A Breakable's reach round the Cell it stands on, the widest as it is drawn: a stack of crates.
     private const int BreakableHalf = 7;
 
@@ -39,14 +42,18 @@ public abstract partial class RoomScript
         }
     }
 
-    /// <summary>Stands up to <see cref="MostBreakables"/> Breakables near the walls, scattered as props are, clear of every prop.</summary>
+    /// <summary>
+    /// Stands up to <see cref="MostBreakables"/> Breakables near the walls, scattered as props are, clear of every prop;
+    /// about one in four hides 1 to <see cref="Breakable.MostGold"/> Gold, by noise as they are placed.
+    /// </summary>
     protected void ScatterBreakables()
     {
         // One in three a barrel of oil.
         Breakable[] kinds = [new(PropKind.Urn, MaterialId.None), new(PropKind.Crates, MaterialId.None), new(PropKind.Barrel, MaterialId.Oil)];
         foreach (var (x, y) in Spots(BreakableSalt, 28, 16, BreakableHalf, (x, y) => NearWall(x, y, 22) && !NearDoorway(x, y)))
         {
-            Breakables.Add((kinds[Roll(BreakableSalt + 3, x, y) * kinds.Length / 100], x, y));
+            var gold = Roll(BreakableSalt + 4, x, y) < GoldPercent ? 1 + (Roll(BreakableSalt + 5, x, y) * Breakable.MostGold / 100) : 0;
+            Breakables.Add((kinds[Roll(BreakableSalt + 3, x, y) * kinds.Length / 100] with { Gold = gold }, x, y));
             if (Breakables.Count == MostBreakables)
             {
                 return;

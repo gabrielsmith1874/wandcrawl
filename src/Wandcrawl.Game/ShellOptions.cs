@@ -6,11 +6,11 @@ namespace Wandcrawl.Game;
 
 /// <summary>
 /// Command-line options of the shell. <c>--scene name</c> plays a registered play scene (default
-/// <see cref="FloorScene.Name"/>). <c>--smoke-ticks n</c> plays a fixed script for n frames with
+/// <see cref="HubScene.PrologueName"/>). <c>--smoke-ticks n</c> plays a fixed script for n frames with
 /// throwaway Settings and exits, so a launch can be checked without a player; <c>--screenshot</c>
 /// then saves its last window frame, post included, as a PNG.
 /// </summary>
-public sealed record ShellOptions(ulong Seed, int SmokeFrames, bool Post, bool Mute, string? Screenshot = null, string Scene = FloorScene.Name)
+public sealed record ShellOptions(ulong Seed, int SmokeFrames, bool Post, bool Mute, string? Screenshot = null, string Scene = HubScene.PrologueName)
 {
     public const string Usage = "Wandcrawl.Game [--scene <name>] [--seed <n>] [--smoke-ticks <frames> [--screenshot <png>]] [--no-post] [--mute]";
 

@@ -27,6 +27,30 @@ public enum PropKind : byte
     /// <summary>A clutch of the Brood Mother's eggs on a pad of silk.</summary>
     EggSac,
 
+    /// <summary>A horned throne of black stone.</summary>
+    Throne,
+
+    /// <summary>A square pillar standing over its block of masonry, from the Cell under its south face.</summary>
+    Pillar,
+
+    /// <summary>A hooded, horned guardian statue on its plinth.</summary>
+    HornedStatue,
+
+    /// <summary>A bowl of fire on a stone pedestal, burning while lit.</summary>
+    FireBowl,
+
+    /// <summary>A candelabra of three candles, burning while lit.</summary>
+    Candelabra,
+
+    /// <summary>Hangs high on a north wall, above the Cell it stands on: stained glass, letting in cold light.</summary>
+    HallWindow,
+
+    /// <summary>The Shop's Stall, a long counter the Wares lie on.</summary>
+    Stall,
+
+    /// <summary>The Shopkeeper, cowering behind the Stall.</summary>
+    Shopkeeper,
+
     /// <summary>Lies flat on the ground, as do the kinds after it.</summary>
     Bones,
     Crack,
@@ -35,6 +59,15 @@ public enum PropKind : byte
 
     /// <summary>A sheet of spider silk spun over the floor.</summary>
     Web,
+
+    /// <summary>A ritual seal set in the floor, centered on the Cell it stands on.</summary>
+    Seal,
+
+    /// <summary>A length of carpet runner, its lower edge on the Cell it stands on.</summary>
+    Runner,
+
+    /// <summary>A splash of dried blood.</summary>
+    Blood,
 
     /// <summary>Spun across the top-left corner of a Room, from the Cell it stands on.</summary>
     CobwebLeft,

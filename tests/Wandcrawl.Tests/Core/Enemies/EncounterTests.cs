@@ -21,14 +21,14 @@ public class EncounterTests
     [InlineData(1UL)]
     [InlineData(2UL)]
     [InlineData(3UL)]
-    public void The_start_room_is_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
+    public void The_start_room_and_the_shop_are_safe_the_exit_room_holds_the_boss_and_every_other_room_holds_an_encounter(ulong seed)
     {
         using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck);
         var plan = scene.Floor.Plan;
 
         foreach (var room in plan.Rooms.Where(r => r.Index != plan.Exit))
         {
-            var safe = room.Index == plan.Start;
+            var safe = room.Index == plan.Start || room.Index == plan.Shop;
             Assert.Equal(!safe, scene.Floor.IsGuarded(room.Index));
             Assert.InRange(scene.Encounters.Roster(room.Index).Count, safe ? 0 : 3, safe ? 0 : 8);
         }
@@ -107,7 +107,7 @@ public class EncounterTests
     }
 
     [Fact]
-    public void When_the_wizard_dies_the_world_holds_still_and_a_press_after_the_game_over_screen_asks_for_the_next_run()
+    public void When_the_wizard_dies_the_world_holds_still_and_a_press_after_the_game_over_screen_asks_for_the_hub()
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck));
         var scene = (FloorScene)host.Scene;
@@ -121,13 +121,13 @@ public class EncounterTests
         for (var i = 0; i < FloorScene.GameOverTicks - 2; i++)
         {
             host.Step(press);
-            Assert.False(scene.RestartRequested);
+            Assert.Null(scene.NextScene);
         }
 
         host.Step(new TickInput(TickInput.MoveMax, 0, 0, 0, InputActions.Cast));
-        Assert.False(scene.RestartRequested);
+        Assert.Null(scene.NextScene);
         host.Step(press);
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
         Assert.Equal((at, hash), (scene.WizardPosition, scene.Layer.Hash()));
     }
 
@@ -143,13 +143,13 @@ public class EncounterTests
 
         // Space sends both a confirm and a dodge.
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm | InputActions.Dodge));
-        Assert.False(scene.RestartRequested);
+        Assert.Null(scene.NextScene);
         host.Step(new TickInput(0, 0, 0, 0, InputActions.Confirm));
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
     }
 
     [Fact]
-    public void The_session_starts_the_next_run_on_a_new_seed_when_the_scene_asks()
+    public void The_session_returns_to_the_hub_on_a_new_seed_when_the_run_is_over()
     {
         using var session = new PlaySession(new MemorySettingsStore(), new Settings(), FloorScene.Name, 7, Content.Base);
         session.AdvanceFrame(new TickInput(0, 0, 0, 0, InputActions.Confirm));
@@ -163,10 +163,8 @@ public class EncounterTests
         Assert.Same(scene, session.Scene);
         session.AdvanceFrame(new TickInput(0, 0, 0, 0, InputActions.PointerPressed));
 
-        Assert.Equal(8UL, session.Seed);
-        Assert.NotSame(scene, session.Scene);
-        Assert.False(((FloorScene)session.Scene).Over);
-        Assert.True(((FloorScene)session.Scene).Choice.IsOpen);
+        Assert.Equal((HubScene.Name, 8UL), (session.SceneName, session.Seed));
+        Assert.IsType<HubScene>(session.Scene);
     }
 
     [Fact]
@@ -191,10 +189,10 @@ public class EncounterTests
     }
 
     /// <summary>Walks from the start Room into its first neighbor, not fighting, until that Room's enemies spawn; returns the Room.</summary>
-    private static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
+    internal static int WalkIntoFirstGuardedRoom(SimulationHost host, FloorScene scene)
     {
         var plan = scene.Floor.Plan;
-        var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
+        var room = FirstGuarded(scene.Floor);
         var route = FloorRoute.Between(plan, plan.Start, room);
         while (!scene.Encounters.HasSpawned(room))
         {
@@ -212,7 +210,32 @@ public class EncounterTests
         return all;
     }
 
-    private static Entity Wizard(World world)
+    /// <summary>The guarded Room, not the exit, found first going out from the start through Rooms that are not guarded, such as the shop.</summary>
+    private static int FirstGuarded(Floor floor)
+    {
+        var plan = floor.Plan;
+        var seen = new HashSet<int> { plan.Start };
+        var queue = new Queue<int>([plan.Start]);
+        while (queue.TryDequeue(out var at))
+        {
+            foreach (var next in plan.Rooms[at].Doors.Select(plan.Beyond).Where(seen.Add))
+            {
+                if (floor.IsGuarded(next) && next != plan.Exit)
+                {
+                    return next;
+                }
+
+                if (!floor.IsGuarded(next))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No guarded Room is reachable through Rooms that are not.");
+    }
+
+    internal static Entity Wizard(World world)
     {
         var found = new List<Entity>();
         world.Query(new QueryDescription().WithAll<Wizard>(), entity => found.Add(entity));

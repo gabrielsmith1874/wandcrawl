@@ -16,7 +16,7 @@ namespace Wandcrawl.Tools;
 /// Looks at a Floor. Without <c>--room</c> it writes the overview of Floor <c>--depth</c> of the seed's
 /// run, every Cell as generated. With <c>--room</c> it plays the <c>floor</c> scene, walking the Wizard
 /// from the start Room by the Doors to that Room of Floor <c>--depth</c> (a <see cref="FloorPilot"/> first
-/// fights down to it, or the scene starts on a Floor a run never reaches; down the stairs, for the exit Room, through the Floor Cleared screen onto the next
+/// fights down to it; down the stairs, for the exit Room, through the Floor Cleared screen onto the next
 /// Floor, or to the Victory screen on the last), and writes the lit frame half a second after it gets there
 /// (a second into the next Floor, for the exit Room);
 /// <c>--every</c> also writes a frame every that many ticks of the walk and of that half second, the tick in each file name;
@@ -53,14 +53,9 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         var depth = cli.OptionalInt("depth", fallback: 1, min: 1);
-        if (!Content.Base.HasFloor(depth))
+        if (depth > Content.Base.LastFloor)
         {
-            throw new UsageException($"'--depth' {depth} has no Room kinds; a run goes down to Floor {Content.Base.LastFloor}.");
-        }
-
-        if (depth > Content.Base.LastFloor && cli.Optional("log") is not null)
-        {
-            throw new UsageException($"'--log' cannot be used with '--depth' {depth}: a run never reaches it, so no Input Log replays down to it.");
+            throw new UsageException($"'--depth' is at most {Content.Base.LastFloor}, the last Floor of a run.");
         }
 
         return new FloorCommand(
@@ -93,8 +88,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         FloorScene made;
         try
         {
-            // A Floor a run never reaches (past one with no Room kinds) is started on directly.
-            made = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), deck: Deck, depth: Depth > Content.Base.LastFloor ? Depth : 1);
+            made = new FloorScene(Seed, Content.Base, ArtBake.Atlas(), deck: Deck);
         }
         catch (ArgumentException e)
         {
@@ -109,7 +103,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             host.Step(TickInput.Idle with { Actions = InputActions.Confirm });
         }
 
-        var down = new FloorPilot();
+        var down = new FloorPilot(kinds: Content.Base.Enemies);
         while ((scene.Floor.Depth < Depth || scene.Cleared > 0) && !scene.Over)
         {
             if (host.Tick >= MostTicks * Depth)
@@ -127,7 +121,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         var route = FloorRoute.Between(plan, plan.Start, Room);
-        var pilot = new FloorPilot(Room);
+        var pilot = new FloorPilot(Room, Content.Base.Enemies);
         var frame = Framebuffer.CreateWorld();
         while ((Fight ? !pilot.Done : !route.Done || Locked(scene.Floor)) && scene.Cleared == 0 && !scene.Over)
         {

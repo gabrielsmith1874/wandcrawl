@@ -42,7 +42,8 @@ public class RoomDressingTests
         {
             var shape = room.Shape;
             var clear = Clear(shape);
-            foreach (var prop in room.Props.Where(p => p.Kind != PropKind.Rug))
+            // A rug lies flat; the Shop's Stall and Shopkeeper stand in its middle on purpose (ShopTests).
+            foreach (var prop in room.Props.Where(p => p.Kind is not (PropKind.Rug or PropKind.Stall or PropKind.Shopkeeper)))
             {
                 var box = Box.Around(prop.X, prop.Y, prop.X, prop.Y, Reach[prop.Kind]);
                 Assert.False(clear.Exists(c => Overlap(box, c)), $"{prop} in {room.GetType().Name} stands in a lane or the middle.");

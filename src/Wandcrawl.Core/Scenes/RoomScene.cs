@@ -289,14 +289,15 @@ public sealed class RoomScene : IPlayScene, IDisposable
     }
 
     /// <summary>The view's start on one axis kept within the Room, or centering the Room when the view is wider than it.</summary>
-    private static int Keep(int start, int low, int high, int view) =>
+    internal static int Keep(int start, int low, int high, int view) =>
         high - low + 1 <= view ? ((low + high + 1) / 2) - (view / 2) : Math.Clamp(start, low, high + 1 - view);
 
-    /// <summary>Marks each pixel's alpha: 255 where it stays still on screen (the Sprites marked still, such as the Wizard), 0 where it shifts with the world.</summary>
-    private void MarkStill(Framebuffer target)
+    private void MarkStill(Framebuffer target) => MarkStill(target, _renderer.Drawn);
+
+    /// <summary>Marks each pixel's alpha: 255 where it stays still on screen (the Sprites marked still in <paramref name="marks"/>, such as the Wizard), 0 where it shifts with the world.</summary>
+    internal static void MarkStill(Framebuffer target, ReadOnlySpan<byte> marks)
     {
         var pixels = MemoryMarshal.Cast<Rgba32, uint>(target.Pixels);
-        var marks = _renderer.Drawn;
         for (var i = 0; i < pixels.Length; i++)
         {
             pixels[i] = (pixels[i] & 0x00ffffffu) | ((marks[i] & SpriteBatch.Still) != 0 ? 0xff000000u : 0u);
