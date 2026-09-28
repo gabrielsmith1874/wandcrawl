@@ -21,7 +21,7 @@ namespace Wandcrawl.Art.Scripts;
 /// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen; the Blight
 /// Gardens' own: the puffball, a waddling spore cap speckled pale on stubby feet; the thornvine, a knot of
 /// thorny vines on a clump of roots under a bulb ringed in thorns; the husk, a fungus-hollowed corpse, moss
-/// and toadstools on its shoulders, eyes glowing bile-green; and the Hollow Bloom, a Boss, a huge rotting
+/// and toadstools on its shoulders, eyes glowing bile-green; and the Carrion Bloom, a Boss, a huge rotting
 /// flower rooted in a tangle of roots, its spotted petals half open round a hollow heart of violet light and
 /// teeth of bone, drawn also flung open and fallen.
 /// </summary>
@@ -89,19 +89,19 @@ internal static class EnemyScripts
         yield return new Sprite(SpriteNames.EnemyWindup(Lich), Finished(RimeLich(Pose.Rear)), LichX, LichY);
         yield return new Sprite(SpriteNames.EnemyDead(Lich), Finished(RimeLich(Pose.Fallen)), LichX, LichY);
 
-        const string Bloom = "hollow-bloom";
+        const string Bloom = "carrion-bloom";
         const int BloomX = 24, BloomY = 42;
         Canvas? breathe = null;
         for (var f = 0; f < SpriteNames.EnemyFrames; f++)
         {
-            var canvas = Finished(HollowBloom(f == 1 ? Pose.Swell : Pose.Rest));
+            var canvas = Finished(CarrionBloom(f == 1 ? Pose.Swell : Pose.Rest));
             breathe ??= canvas;
             yield return new Sprite(SpriteNames.Enemy(Bloom, f), canvas, BloomX, BloomY);
         }
 
         yield return new Sprite(SpriteNames.EnemyHit(Bloom), breathe!.Flash(Palette.Outline), BloomX, BloomY);
-        yield return new Sprite(SpriteNames.EnemyWindup(Bloom), Finished(HollowBloom(Pose.Rear)), BloomX, BloomY);
-        yield return new Sprite(SpriteNames.EnemyDead(Bloom), Finished(HollowBloom(Pose.Fallen)), BloomX, BloomY);
+        yield return new Sprite(SpriteNames.EnemyWindup(Bloom), Finished(CarrionBloom(Pose.Rear)), BloomX, BloomY);
+        yield return new Sprite(SpriteNames.EnemyDead(Bloom), Finished(CarrionBloom(Pose.Fallen)), BloomX, BloomY);
     }
 
     private enum Pose
@@ -751,12 +751,12 @@ internal static class EnemyScripts
     }
 
     /// <summary>
-    /// The Hollow Bloom, 48x44, facing right: a tangle of roots spread over the ground, a thick stalk, and a
+    /// The Carrion Bloom, 48x44, facing right: a tangle of roots spread over the ground, a thick stalk, and a
     /// huge rotting flower of five spotted petals half open round a hollow heart of violet light ringed with
     /// teeth of bone, vines drooping from under its petals. Swelling, the heart glows brighter; rearing, the
     /// petals fling wide and the heart blazes; fallen, the petals droop shut over a dark heart.
     /// </summary>
-    private static Canvas HollowBloom(Pose pose)
+    private static Canvas CarrionBloom(Pose pose)
     {
         var c = new Canvas(48, 44);
         var (open, glow) = pose switch

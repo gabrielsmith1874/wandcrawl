@@ -49,12 +49,13 @@ public class CalamityTests
     [InlineData(Calamity.Horde)]
     [InlineData(Calamity.Frenzy)]
     [InlineData(Calamity.RainOfFire)]
-    public void A_calamity_sure_to_strike_strikes_every_guarded_room_but_the_boss_room_and_holds_no_more_than_an_encounter_may(string name)
+    public void A_calamity_sure_to_strike_strikes_every_guarded_room_but_the_boss_room_and_never_the_shop_and_holds_no_more_than_an_encounter_may(string name)
     {
         var content = Only(name);
         var (floor, encounters) = Begin(1, content, 1);
         var plan = floor.Plan;
-        foreach (var room in plan.Rooms.Where(r => r.Index != plan.Start && r.Index != plan.Exit))
+        Assert.Null(encounters.StruckBy(plan.Shop));
+        foreach (var room in plan.Rooms.Where(r => r.Index != plan.Start && r.Index != plan.Exit && r.Index != plan.Shop))
         {
             Assert.Equal(name, content.Calamities[encounters.StruckBy(room.Index)!.Value].Id.Name);
             Assert.InRange(encounters.Roster(room.Index).Count, 3, EncounterSystem.MostEnemies);
@@ -83,7 +84,7 @@ public class CalamityTests
         var content = Only(Calamity.Incursion);
         var (floor, encounters) = Begin(1, content, 1);
         var plan = floor.Plan;
-        var guarded = plan.Rooms.Where(r => r.Index != plan.Start && r.Index != plan.Exit).ToList();
+        var guarded = plan.Rooms.Where(r => r.Index != plan.Start && r.Index != plan.Exit && r.Index != plan.Shop).ToList();
         Assert.All(guarded, r => Assert.All(encounters.Roster(r.Index), k => Assert.Equal(2, content.Enemies[k].Floor)));
 
         // Past a Floor not yet built, from the next Floor of the run.

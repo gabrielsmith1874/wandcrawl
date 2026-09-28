@@ -9,6 +9,7 @@ using Wandcrawl.Core.Scenes;
 using Wandcrawl.Core.Simulation;
 using Wandcrawl.Core.Ui;
 using Wandcrawl.Core.Wands;
+using Wandcrawl.Tests.Core.Enemies;
 using Wandcrawl.Tests.Harness;
 
 namespace Wandcrawl.Tests.Core.Floors;
@@ -96,6 +97,7 @@ public class FloorSceneTests
         Assert.All(rooms, r => Assert.True(scene.Floor.IsDiscovered(r) && !scene.Floor.IsGuarded(r)));
         Assert.True(scene.Slain >= 3 * (rooms.Count - 2), $"{scene.Slain} slain in {rooms.Count} Rooms.");
         var stood = scene.WizardPosition;
+        scene.World.Get<Purse>(EncounterTests.Wizard(scene.World)) = new Purse(77);
         host.Run(FloorScene.ClearedTicks - 1);
         Assert.Equal(1, scene.Floor.Depth);
         Assert.Equal(stood, scene.WizardPosition);
@@ -109,6 +111,10 @@ public class FloorSceneTests
         Assert.True(Body.Fits(scene.Layer, at, WizardSystem.Radius));
         Assert.Equal(FloorScene.WizardHealth, scene.Health.Points);
         Assert.Equal(Planned(new FloorChunks(seed, Content.Base), 2).Count, scene.World.CountEntities(Breakables));
+
+        // Gold is kept for the run; the Coins left lying stay behind on the Floor above.
+        Assert.Equal(77, scene.Gold);
+        Assert.Equal(0, scene.World.CountEntities(CoinSystem.Lying));
     }
 
     [Fact]
@@ -133,7 +139,7 @@ public class FloorSceneTests
     {
         using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: TestDecks.Fighting));
         var scene = (FloorScene)host.Scene;
-        var pilot = new FloorPilot();
+        var pilot = new FloorPilot(kinds: Content.Base.Enemies);
 
         while (!scene.Over)
         {
@@ -151,7 +157,7 @@ public class FloorSceneTests
             host.Step(press);
         }
 
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
         Assert.Equal((Content.Base.LastFloor, at), (scene.Floor.Depth, scene.WizardPosition));
     }
 

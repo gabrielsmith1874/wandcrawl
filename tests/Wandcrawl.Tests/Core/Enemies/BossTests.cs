@@ -250,6 +250,9 @@ public class BossTests
                 Assert.Equal(Brain.Adds.Count, brood.Count - before);
                 Assert.All(brood, b => Assert.Equal(Enemy.Spawning, b.Enemy.Phase));
                 Assert.All(brood, b => Assert.Contains(Content.Base.Enemies[b.Enemy.Kind].Id, Brain.Adds));
+
+                // Worth no Gold, so a Boss left alive cannot be farmed for its brood.
+                Assert.All(brood, b => Assert.Equal(0, b.Enemy.Gold));
             }
 
             most = Math.Max(most, brood.Count);

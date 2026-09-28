@@ -117,11 +117,12 @@ public sealed class SpriteBatch
 
     /// <summary>
     /// Queues a Sprite that moves with the Wizard, such as its floating Wand: standing, sorted by row <paramref name="y"/>,
-    /// drawn <paramref name="lift"/> Cells above it with its shadow on that row, and marked <see cref="Still"/> and <see cref="Held"/>.
+    /// drawn <paramref name="lift"/> Cells above it with its shadow on that row, stretched as <see cref="Add(int, int, int, bool, int, int)"/> does,
+    /// and marked <see cref="Still"/> and <see cref="Held"/>.
     /// </summary>
-    public void AddWithWizard(int sprite, int x, int y, int lift)
+    public void AddWithWizard(int sprite, int x, int y, int lift, int scaleX = FullScale, int scaleY = FullScale)
     {
-        Add(sprite, x, y, SpriteLayer.Standing, lift: lift);
+        Add(sprite, x, y, SpriteLayer.Standing, lift: lift, scaleX: scaleX, scaleY: scaleY);
         _queued[_count - 1] = _queued[_count - 1] with { Marks = Still | Held };
     }
 

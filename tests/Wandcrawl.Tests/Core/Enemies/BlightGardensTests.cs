@@ -18,7 +18,7 @@ public class BlightGardensTests
 {
     private static readonly QueryDescription Bodies = new QueryDescription().WithAll<Enemy, Health, Position>();
 
-    private static BloomBrain Bloom => (BloomBrain)Content.Base.Enemies[Arena.Kind(EnemyKind.HollowBloom)].Brain;
+    private static BloomBrain Bloom => (BloomBrain)Content.Base.Enemies[Arena.Kind(EnemyKind.CarrionBloom)].Brain;
 
     [Fact]
     public void Floor_sixs_enemy_kinds_share_no_kind_or_sprite_with_a_shallower_floors()
@@ -26,24 +26,24 @@ public class BlightGardensTests
         var all = Content.Base.Enemies.All;
         var six = all.Where(k => k.Floor == 6).ToList();
 
-        Assert.Equal([EnemyKind.Puffball, EnemyKind.Thornvine, EnemyKind.Husk, EnemyKind.HollowBloom], six.Select(k => k.Id.Key));
+        Assert.Equal([EnemyKind.Puffball, EnemyKind.Thornvine, EnemyKind.Husk, EnemyKind.CarrionBloom], six.Select(k => k.Id.Key));
         Assert.Empty(all.Where(k => k.Floor < 6).Select(k => k.Sprite).Intersect(six.Select(k => k.Sprite)));
     }
 
     [Theory]
     [InlineData(1UL)]
     [InlineData(2UL)]
-    public void The_exit_room_of_floor_6_is_the_blight_garden_guarded_by_the_hollow_bloom_alone(ulong seed)
+    public void The_exit_room_of_floor_6_is_the_blight_garden_guarded_by_the_carrion_bloom_alone(ulong seed)
     {
         using var scene = new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck, depth: 6);
         var plan = scene.Floor.Plan;
 
-        Assert.Equal([Arena.Kind(EnemyKind.HollowBloom)], scene.Encounters.Roster(plan.Exit));
+        Assert.Equal([Arena.Kind(EnemyKind.CarrionBloom)], scene.Encounters.Roster(plan.Exit));
         Assert.Equal(RoomKind.BlightGarden, Content.Base.RoomKinds[plan.Rooms[plan.Exit].Kind].Id.Key);
     }
 
     [Fact]
-    public void The_hollow_bloom_rises_north_of_its_gardens_middle_leaving_the_middle_to_the_wizard()
+    public void The_carrion_bloom_rises_north_of_its_gardens_middle_leaving_the_middle_to_the_wizard()
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
         var scene = (FloorScene)host.Scene;
@@ -58,22 +58,23 @@ public class BlightGardensTests
         }
 
         var at = Assert.Single(All(scene.World)).At;
-        var (dx, dy) = Content.Base.Enemies[Arena.Kind(EnemyKind.HollowBloom)].RisesAt;
+        var (dx, dy) = Content.Base.Enemies[Arena.Kind(EnemyKind.CarrionBloom)].RisesAt;
         Assert.InRange(at.CellX - cx, dx - 6, dx + 6);
         Assert.InRange(at.CellY - cy, dy - 6, dy + 6);
     }
 
     [Fact]
-    public void A_felled_husk_holds_its_room_shut_until_it_rises_and_is_slain_again()
+    public void A_slain_husk_splits_into_two_puffballs_that_hold_its_room_shut_until_they_are_slain_too()
     {
-        var husk = Arena.Kind(EnemyKind.Husk);
+        var (husk, puffball) = (Arena.Kind(EnemyKind.Husk), Arena.Kind(EnemyKind.Puffball));
         foreach (var seed in Enumerable.Range(1, 12).Select(s => (ulong)s))
         {
             using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
             var scene = (FloorScene)host.Scene;
             var plan = scene.Floor.Plan;
             var room = plan.Beyond(plan.Rooms[plan.Start].Doors[0]);
-            if (!scene.Encounters.Roster(room).Contains(husk))
+            var husks = scene.Encounters.Roster(room).Count(k => k == husk);
+            if (husks == 0)
             {
                 continue;
             }
@@ -88,15 +89,16 @@ public class BlightGardensTests
             host.Run(Content.Base.Enemies[husk].RiseTicks);
             SlayAll(scene.World, burning: false);
             host.Step();
-            Assert.True(scene.Floor.IsGuarded(room), "The room opened with a husk still to rise.");
-            Assert.All(All(scene.World), b => Assert.Equal((husk, true, false), (b.Enemy.Kind, b.Enemy.Risen, b.Enemy.Active)));
+            Assert.True(scene.Floor.IsGuarded(room), "The room opened with puffballs still rising.");
+            var split = All(scene.World);
+            Assert.Equal(2 * husks, split.Count);
+            Assert.All(split, b => Assert.Equal((puffball, false), (b.Enemy.Kind, b.Enemy.Active)));
 
-            // A little past its rise, for the hitstop of the kills.
-            host.Run(HealthSystem.RiseAgainTicks + 20);
-            Assert.All(All(scene.World), b => Assert.True(b.Enemy.Active, "A husk never rose again."));
+            // A little past their rise, for the hitstop of the kills.
+            host.Run(Content.Base.Enemies[puffball].RiseTicks + 20);
             SlayAll(scene.World, burning: false);
             host.Run(20);
-            Assert.False(scene.Floor.IsGuarded(room), "The room stayed shut once its husks were slain again.");
+            Assert.False(scene.Floor.IsGuarded(room), "The room stayed shut once the puffballs were slain.");
             return;
         }
 
@@ -104,15 +106,15 @@ public class BlightGardensTests
     }
 
     [Fact]
-    public void An_enemy_that_rises_again_dies_for_good_with_its_boss()
+    public void A_husk_slain_with_its_boss_splits_into_nothing()
     {
         using var host = new SimulationHost(new FloorScene(1, Content.Base, deck: BaseSpells.StartingDeck, depth: 6));
         var scene = (FloorScene)host.Scene;
         var exit = scene.Floor.Plan.Exit;
         BossTests.IntoBossRoom(host, scene);
         var (cx, cy) = scene.Floor.Plan.ShapeOf(exit).Center;
-        var husk = scene.World.Create(Position.FromCells(cx + 60, cy + 40), new Health(10, 10), new Enemy(Arena.Kind(EnemyKind.Husk), exit) { Phase = EnemyBrain.Start });
-        foreach (var body in All(scene.World).Where(b => b.Enemy.Kind == Arena.Kind(EnemyKind.HollowBloom)))
+        scene.World.Create(Position.FromCells(cx + 60, cy + 40), new Health(10, 10), new Enemy(Arena.Kind(EnemyKind.Husk), exit) { Phase = EnemyBrain.Start });
+        foreach (var body in All(scene.World).Where(b => b.Enemy.Kind == Arena.Kind(EnemyKind.CarrionBloom)))
         {
             scene.World.Get<Health>(body.Entity).Points = 0;
             scene.World.Get<Enemy>(body.Entity).Phase = EnemyBrain.Start;
@@ -120,7 +122,7 @@ public class BlightGardensTests
 
         host.Run(30);
 
-        Assert.False(scene.World.IsAlive(husk), "The husk fell to rise again after its Boss.");
+        Assert.DoesNotContain(All(scene.World), b => b.Enemy.Kind == Arena.Kind(EnemyKind.Puffball));
     }
 
     [Fact]
@@ -217,27 +219,22 @@ public class BlightGardensTests
     }
 
     [Fact]
-    public void A_husk_slain_while_not_burning_falls_and_rises_once_with_half_its_health()
+    public void A_husk_slain_while_not_burning_asks_for_two_puffballs_where_it_fell()
     {
         using var arena = new Arena();
         var husk = arena.Spawn(EnemyKind.Husk, -60, 0);
-        var max = arena.World.Get<Health>(husk).Max;
         arena.World.Get<Health>(husk).Points = 0;
 
         arena.Step();
-        Assert.True(arena.World.IsAlive(husk), "The husk was slain outright.");
-        Assert.Equal((Enemy.Spawning, true, max / 2), (arena.World.Get<Enemy>(husk).Phase, arena.World.Get<Enemy>(husk).Risen, arena.World.Get<Health>(husk).Points));
 
-        arena.Step(HealthSystem.RiseAgainTicks);
-        Assert.True(arena.World.Get<Enemy>(husk).Active, "The husk never rose again.");
-
-        arena.World.Get<Health>(husk).Points = 0;
-        arena.Step();
-        Assert.False(arena.World.IsAlive(husk), "The husk rose a second time.");
+        Assert.False(arena.World.IsAlive(husk));
+        var (at, _, summon) = Assert.Single(arena.Bodies.Splits);
+        Assert.Equal(Position.FromCells(-60, 0), at);
+        Assert.Equal([NamespacedId.Of(EnemyKind.Puffball), NamespacedId.Of(EnemyKind.Puffball)], summon.Kinds);
     }
 
     [Fact]
-    public void A_husk_slain_while_burning_stays_down()
+    public void A_husk_slain_while_burning_splits_into_nothing()
     {
         using var arena = new Arena();
         var husk = arena.Spawn(EnemyKind.Husk, -60, 0);
@@ -247,13 +244,14 @@ public class BlightGardensTests
         arena.Step();
 
         Assert.False(arena.World.IsAlive(husk));
+        Assert.Empty(arena.Bodies.Splits);
     }
 
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 2)]
     [InlineData(2, 4)]
-    public void The_hollow_bloom_heals_by_every_thornvine_alive_in_its_room(int vines, int perHeal)
+    public void The_carrion_bloom_heals_by_every_thornvine_alive_in_its_room(int vines, int perHeal)
     {
         using var arena = new Arena();
         var boss = Resting(arena);
@@ -269,10 +267,10 @@ public class BlightGardensTests
     }
 
     [Fact]
-    public void The_hollow_bloom_never_moves()
+    public void The_carrion_bloom_never_moves()
     {
         using var arena = new Arena();
-        var boss = arena.Spawn(EnemyKind.HollowBloom, -40, 0);
+        var boss = arena.Spawn(EnemyKind.CarrionBloom, -40, 0);
 
         arena.Step(400);
 
@@ -280,7 +278,7 @@ public class BlightGardensTests
     }
 
     [Fact]
-    public void The_hollow_blooms_petals_come_in_rings_each_with_lanes_turned_on_from_the_last()
+    public void The_carrion_blooms_petals_come_in_rings_each_with_lanes_turned_on_from_the_last()
     {
         using var arena = new Arena();
         var boss = Resting(arena);
@@ -375,7 +373,7 @@ public class BlightGardensTests
 
     private static Entity Resting(Arena arena)
     {
-        var boss = arena.Spawn(EnemyKind.HollowBloom, -40, 0);
+        var boss = arena.Spawn(EnemyKind.CarrionBloom, -40, 0);
         arena.World.Get<Enemy>(boss).Cooldown = 100_000;
         return boss;
     }

@@ -21,8 +21,12 @@ namespace Wandcrawl.Core.Scenes;
 /// drops through its Boss Intro on a thread of silk over its sigils, lands in a cloud of dust and rears
 /// with a roar; one that emerges glows up through its sigils, bursts out of the floor in fire and rubble
 /// and rears with a roar; one that gathers condenses out of a swirl of frost and mist over its sigils and
-/// rears with a roar. A charging body slams into a wall in a ring of dust and chips, and one stunned
-/// sags and sways, sparks circling over it. Presentation only.
+/// rears with a roar; one unearthed shows as the sand drains away into its sigils, then bursts up out of
+/// it. A charging body slams into a wall in a ring of dust and chips, and one stunned sags and sways,
+/// sparks circling over it. A buried body shows only its back, or nothing, and a wake of sand, bursting up
+/// in a spray of it; a Boss about to erupt shows a ring of cracks. One winding up a Wall shows the line of
+/// it, its gap left open; one fading thins away and vanishes in a puff of sand; one fallen to rise again
+/// lies in its own frame, stirring as it rises. Presentation only.
 /// </summary>
 internal sealed class EnemyView
 {
@@ -149,7 +153,7 @@ internal sealed class EnemyView
     }
 
     /// <summary>How long a slain enemy of <paramref name="kind"/> shows: a Boss lies fallen, then sinks; others burst at once.</summary>
-    private int Lying(EnemyKindId kind) => _looks[kind.Index][Fallen] >= 0 ? FallenTicks + SinkTicks : RiseTicks;
+    private int Lying(EnemyKindId kind) => _kinds[kind].IsBoss && _looks[kind.Index][Fallen] >= 0 ? FallenTicks + SinkTicks : RiseTicks;
 
     /// <summary>How big a body of <paramref name="kind"/> is, out of 4 for a common enemy and at most twice that: blasts and sigils grow with it.</summary>
     private int Size(EnemyKindId kind) => Math.Clamp(_kinds[kind].Radius, 4, 8);
@@ -159,7 +163,7 @@ internal sealed class EnemyView
         var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
         switch (what)
         {
-            case BodyEvent.Slain or BodyEvent.Felled when kind is { } k:
+            case BodyEvent.Slain when kind is { } k:
                 var size = Size(k);
                 _effects.Blast(_blasts[k.Index], x, y, Torso, KillBlast * size / 4, KillPeak, KillLight * size / 4);
                 _effects.Spray(MoteKind.Glint, _blasts[k.Index], sx, sy, Torso * Sub, 5 * size / 4, 60, 0, Turns.Whole, 26, lift: 90, size: 2);
@@ -171,6 +175,10 @@ internal sealed class EnemyView
                 break;
             case BodyEvent.Quenched:
                 _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 10, 90, 0, Turns.Whole, 36, lift: 70, size: 3);
+                break;
+            case BodyEvent.Downed:
+                _effects.Spray(MoteKind.Smoke, EffectLook.Sand, sx, sy, Sub * 2, 8, 60, 0, Turns.Whole, 36, lift: 30, size: 3);
+                _effects.Spray(MoteKind.Debris, EffectLook.Sand, sx, sy, Torso * Sub, 10, 160, 0, Turns.Whole, 26, lift: 100);
                 break;
         }
     }
@@ -229,11 +237,28 @@ internal sealed class EnemyView
                     {
                         Gather(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
                     }
+                    else if (kind.Arrival == Arrival.Unearth)
+                    {
+                        Emerge(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
+                    }
                     else if (enemy.Timer < RiseTicks)
                     {
                         sprites.Add(look[2], x, y, flip, scaleY: (RiseTicks - enemy.Timer) * SpriteBatch.FullScale / RiseTicks);
                     }
 
+                    continue;
+                }
+
+                if (kind.Brain.Hidden(enemy) || (kind.Brain.Buried(enemy) && (kind.IsBoss || look[Fallen] < 0)))
+                {
+                    continue;
+                }
+
+                if (kind.Brain.Buried(enemy) || kind.Brain.Downed(enemy))
+                {
+                    // Only its back shows above the sand, or it lies in a heap, stirring as it is about to rise.
+                    var stir = kind.Brain.Downed(enemy) && enemy.Timer < 30 && (tick & 2) == 0 ? 1 : 0;
+                    sprites.Add(look[Fallen], x + stir, y, flip);
                     continue;
                 }
 
@@ -256,6 +281,11 @@ internal sealed class EnemyView
                 else if (kind.Brain.Rushing(enemy))
                 {
                     sprites.Add(frame, x, y, flip, SpriteBatch.FullScale * 5 / 4, SpriteBatch.FullScale * 7 / 8);
+                }
+                else if (kind.Brain.Fading(enemy) is > 0 and var faded)
+                {
+                    // Thinning to a sliver as it fades.
+                    sprites.Add(frame, x, y, flip, SpriteBatch.FullScale * (256 - faded) / 256, SpriteBatch.FullScale + (faded / 4));
                 }
                 else if (kind.Brain.Stunned(enemy))
                 {
@@ -381,6 +411,23 @@ internal sealed class EnemyView
         }
     }
 
+    /// <summary>A body of <paramref name="kind"/> bursting up out of the sand at <paramref name="at"/>, or rising again from its wrappings: a ring of sand and a spray of it.</summary>
+    internal void Erupt(Position at, EnemyKindId kind)
+    {
+        var size = Size(kind);
+        _effects.Burst(EffectLook.Sand, at.X, at.Y, Sub, 5 * size, 20, BurstParts.Ring | BurstParts.Flat);
+        _effects.Spray(MoteKind.Debris, EffectLook.Sand, at.X, at.Y, Sub * 2, 6 * size, 220, 0, Turns.Whole, 30, lift: 150);
+        _effects.Spray(MoteKind.Smoke, EffectLook.Sand, at.X, at.Y, Sub, 3 * size, 80, 0, Turns.Whole, 36, lift: 40, size: 3);
+    }
+
+    /// <summary>A body of <paramref name="kind"/> vanishing, or sinking out of sight, at <paramref name="at"/>: a puff of sand.</summary>
+    internal void Puff(Position at, EnemyKindId kind)
+    {
+        var size = Size(kind);
+        _effects.Spray(MoteKind.Smoke, EffectLook.Sand, at.X, at.Y, Torso * Sub, 3 * size, 70, 0, Turns.Whole, 34, lift: 60, size: 3);
+        _effects.Spray(MoteKind.Glint, _blasts[kind.Index], at.X, at.Y, Torso * Sub, 2 * size, 90, 0, Turns.Whole, 24, lift: 80, size: 2);
+    }
+
     /// <summary>A body of <paramref name="kind"/> slamming into a wall at <paramref name="at"/>: a ring of dust and flying chips of stone.</summary>
     internal void Slam(Position at, EnemyKindId kind)
     {
@@ -413,7 +460,16 @@ internal sealed class EnemyView
                     Thread(target, camera, at, kind.RiseTicks, enemy.Timer, blend);
                 }
 
-                if (enemy.Active && kind.Brain.RingAhead(enemy) is { } ring)
+                if (enemy.Active && kind.Brain.Buried(enemy) && windup >= 0)
+                {
+                    Cracks(target, camera, at, kind.Radius + 4, kind.Telegraph, 90 + (windup * 2 / 3), tick);
+                }
+
+                if (enemy.Active && kind.Brain.WallAhead(enemy) is { } wall)
+                {
+                    Wall(target, camera, at, wall, kind.Telegraph, 70 + (windup * 3 / 4));
+                }
+                else if (enemy.Active && kind.Brain.RingAhead(enemy) is { } ring)
                 {
                     Spokes(target, camera, at, ring, kind.Radius, kind.Telegraph, 70 + (windup * 3 / 4));
                 }
@@ -468,6 +524,34 @@ internal sealed class EnemyView
                 var (x, y) = IntMath.Around(cx, cy, r, angle);
                 target.Blend(x, y, color, Math.Min(255, alpha * (radius + SpokeGap + SpokeLength - r) / SpokeLength + 40));
             }
+        }
+    }
+
+    /// <summary>The line of <paramref name="wall"/> ahead of a body at <paramref name="at"/>: a dash where each Shot will fly from, the gap left open.</summary>
+    private static void Wall(Framebuffer target, Camera camera, Position at, WallOfShots wall, Rgba32 color, int alpha)
+    {
+        var (sin, cos) = IntMath.SinCos(wall.Angle);
+        var (cx, cy) = IntMath.Around(camera.ScreenX(at.CellX), camera.ScreenY(at.CellY), 12, wall.Angle);
+        foreach (var offset in wall.Offsets())
+        {
+            for (var d = -2; d <= 2; d++)
+            {
+                var (x, y) = (cx + (int)IntMath.Scale(offset + d, cos), cy + (int)IntMath.Scale(offset + d, sin));
+                target.Blend(x, y, color, Math.Min(255, alpha));
+            }
+        }
+    }
+
+    /// <summary>A ring of cracks round where a buried body at <paramref name="at"/> is about to burst up, flickering.</summary>
+    private static void Cracks(Framebuffer target, Camera camera, Position at, int radius, Rgba32 color, int alpha, long tick)
+    {
+        var (cx, cy) = (camera.ScreenX(at.CellX), camera.ScreenY(at.CellY));
+        const int Dots = 24;
+        for (var i = 0; i < Dots; i++)
+        {
+            var jag = (int)(((i * 7) + (tick / 4)) % 3) - 1;
+            var (x, y) = IntMath.Around(cx, cy, radius + jag, i * Turns.Whole / Dots);
+            target.Blend(x, y, color, Math.Min(255, alpha));
         }
     }
 
@@ -540,11 +624,6 @@ internal sealed class EnemyView
                 {
                     Stir(enemy.Kind, enemy.Timer, p, beat);
                 }
-                else if (!enemy.Active && enemy.Risen && beat % 6 == 0)
-                {
-                    // Spores welling over a felled body that will rise again.
-                    _effects.Spray(MoteKind.Smoke, EffectLook.Bile, p.X, p.Y, Sub, 1, 30, 0, Turns.Whole, 40, lift: 30, size: 2);
-                }
                 else if (enemy.Active && kind.Brain.Stunned(enemy) && beat % 5 == 0)
                 {
                     _effects.Spray(MoteKind.Glint, EffectLook.Fire, p.X, p.Y, (Torso + kind.Radius + 4) * Sub, 1, 40, 0, Turns.Whole, 24, lift: 20, size: 2);
@@ -557,6 +636,11 @@ internal sealed class EnemyView
                 else if (enemy.Active && _kinds[enemy.Kind].Brain.Rushing(enemy) && beat % 3 == 0)
                 {
                     _effects.Spray(MoteKind.Smoke, EffectLook.Dust, p.X, p.Y, Sub, 1, 30, 0, Turns.Whole, 22, lift: 20, size: 2);
+                }
+                else if (enemy.Active && kind.Brain.Buried(enemy) && beat % 2 == 0)
+                {
+                    // A wake of sand thrown up behind the swimmer.
+                    _effects.Spray(MoteKind.Debris, EffectLook.Sand, p.X, p.Y, Sub, 1 + (kind.Radius / 4), 110, 0, Turns.Whole, 20, lift: 60);
                 }
             }
         }
@@ -586,6 +670,7 @@ internal sealed class EnemyView
         var sprouts = kind.Arrival == Arrival.Sprout;
         var emerges = kind.Arrival == Arrival.Emerge || sprouts;
         var gathers = kind.Arrival == Arrival.Gather;
+        var unearths = kind.Arrival == Arrival.Unearth;
         var height = BossIntro.Height(kind.RiseTicks, left);
         if (kind.Arrival == Arrival.Descend && left > BossIntro.Land && height < BossIntro.DropHeight && beat % 3 == 0)
         {
@@ -609,7 +694,21 @@ internal sealed class EnemyView
             _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 1, 40, 0, Turns.Whole, 40, lift: 30, size: 3);
         }
 
-        if (left == BossIntro.Land && gathers)
+        // Sand drains in a spiral into the sigils, faster as the burst nears.
+        if (unearths && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 25, 1, 5) == 0)
+        {
+            var (x, y) = IntMath.Around(p.X, p.Y, (Torso + 12) * Sub, (int)(beat * 97 % Turns.Whole));
+            _effects.Spray(MoteKind.Debris, EffectLook.Sand, x, y, Sub, 1, 60, IntMath.Angle(p.X - x, p.Y - y), Turns.Whole / 16, 30, lift: 10);
+        }
+
+        if (left == BossIntro.Land && unearths)
+        {
+            _effects.Burst(EffectLook.Sand, p.X, p.Y, Sub, 34, 22, BurstParts.Ring | BurstParts.Flat);
+            _effects.Spray(MoteKind.Debris, EffectLook.Sand, p.X, p.Y, Sub * 2, 36, 240, 0, Turns.Whole, 34, lift: 170);
+            _effects.Spray(MoteKind.Smoke, EffectLook.Sand, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
+            _effects.Burst(EffectLook.Gold, p.X, p.Y, Torso * Sub, 14, 18, BurstParts.Core | BurstParts.Ring, 30, 200);
+        }
+        else if (left == BossIntro.Land && gathers)
         {
             _effects.Burst(EffectLook.Crystal, p.X, p.Y, Torso * Sub, 24, 22, BurstParts.Core | BurstParts.Ring, 40, 220);
             _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
