@@ -5,7 +5,8 @@ namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
 /// What a fight puts on screen besides its fighters: the spitter's glob of bile ringed in hot pink, the ring of sigils
-/// where an enemy is about to spawn, and the Hearts of the Wizard's Health, full, half and empty.
+/// where an enemy is about to spawn, the Hearts of the Wizard's Health, full, half and empty, and the Coins a slain
+/// enemy drops, plain and glinting.
 /// </summary>
 internal static class CombatScripts
 {
@@ -16,6 +17,41 @@ internal static class CombatScripts
         yield return new Sprite(SpriteNames.HeartFull, Heart(7), 4, 4);
         yield return new Sprite(SpriteNames.HeartHalf, Heart(4), 4, 4);
         yield return new Sprite(SpriteNames.HeartEmpty, Heart(0), 4, 4);
+        for (var f = 0; f < SpriteNames.CoinFrames; f++)
+        {
+            yield return new Sprite(SpriteNames.Coin(f), Coin(glint: f > 0), 4, 6);
+        }
+    }
+
+    /// <summary>A gold Coin seen from above at a slant, lit from the top left round a dark stamp; glinting, a white star catches its rim.</summary>
+    private static Canvas Coin(bool glint)
+    {
+        string[] rows =
+        [
+            ".hhL.",
+            "hLLLM",
+            "hLdLM",
+            "LLLMM",
+            ".MMM.",
+        ];
+        var c = new Canvas(9, 8);
+        c.Stamp(2, 2, rows, ch => ch switch
+        {
+            'h' => Palette.Gold[4],
+            'L' => Palette.Gold[3],
+            'd' => Palette.Gold[1],
+            _ => Palette.Gold[2],
+        });
+        c.Outline(Palette.Outline);
+        if (glint)
+        {
+            foreach (var (x, y) in ((int, int)[])[(3, 1), (2, 2), (3, 2), (4, 2), (3, 3)])
+            {
+                c.Set(x, y, x == 3 && y == 2 ? Palette.Flash[^1] : Palette.Gold[4]);
+            }
+        }
+
+        return c;
     }
 
     /// <summary>A glob of bile, outlined dark, then ringed in hot pink so it never reads as a Spell.</summary>

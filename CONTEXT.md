@@ -64,8 +64,8 @@ Anything in the world that is not a Cell, such as the Wizard, enemies and Projec
 _Avoid_: Actor, object
 
 **Wizard**:
-The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
-_Avoid_: Hero, player (when meaning the Entity), avatar
+The character the player controls; there is one player. The dungeon's old master, the Dreadlord, beaten by the Hero. The player moves the Wizard, aims its Wand and casts.
+_Avoid_: player (when meaning the Entity), avatar
 
 **Blink**:
 The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it, but it crosses a Chasm it does not end over.
@@ -192,7 +192,7 @@ A Spell lying in the world, on a Pedestal or where the Wizard dropped it. Walkin
 _Avoid_: Pickup
 
 **Breakable**:
-An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood. Nothing collides with it, and no Chain or Homing seeks it.
+An urn, a stack of crates or a barrel standing by the walls of a Room. A Projectile passing by it, or a Blast reaching it, breaks it and flies on; a barrel spills oil where it stood, and one now and then drops Gold. Nothing collides with it, and no Chain or Homing seeks it.
 _Avoid_: Destructible, pot
 
 **Training Dummy**:
@@ -263,6 +263,9 @@ Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brims
 **Rime Hollows**:
 Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen and charged water and marsh gas under a cold blue light, and Enemy Kinds of its own.
 
+**Sunken Tombs**:
+Floor 4: Rooms of masonry over sand, of many sizes, with glass, oil, ash, pyres, spark coils and incense under a gold light, and Enemy Kinds of its own.
+
 **Storm Foundry**:
 Floor 5: masonry Rooms of many sizes over flagstone and sand, with spark coils that glaze the sand, light oil and gas and charge the water, under an electric blue light, and Enemy Kinds of its own.
 
@@ -270,7 +273,7 @@ Floor 5: masonry Rooms of many sizes over flagstone and sand, with spark coils t
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum or the Dynamo Hall.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault or the Dynamo Hall.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
@@ -281,6 +284,9 @@ The Cinder Colossus's Arena: a hall as large as the view, with square pillars to
 **Rime Sanctum**:
 The Rime Lich's Arena: a hall as large as the view, with square pillars to shelter behind from its spirals, pools of deep water rimmed in ice toward its corners to boil into steam, and a ring of glass round the middle.
 
+**Pharaoh's Vault**:
+The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls of Shots, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
+
 **Dynamo Hall**:
 The Tempest Engine's Arena: a hall as large as the view, with square pillars to shelter behind from its streams and a circuit of shallow water round them that spark coils charge in turn, to lure it into.
 
@@ -288,12 +294,44 @@ The Tempest Engine's Arena: a hall as large as the view, with square pillars to 
 A stone stand in some Rooms of a Floor holding a Spell to be found.
 _Avoid_: Altar, chest
 
+**Shop**:
+The one Room of every Floor, neither its start nor its exit, where no enemies fight and Wares are sold for Gold.
+
+**Stall**:
+The Shop's counter, draped in crimson, that its Wares lie on.
+
+**Shopkeeper**:
+The keeper of the Shop, cowering behind its Stall. It neither fights nor moves.
+_Avoid_: Merchant, vendor
+
+**Ware**:
+What the Shop sells, lying on its Stall, for its Price in Gold: a Spell, or a Heart of Health. Walking up to it with Gold enough buys it.
+
+**Price**:
+The Gold a Ware costs.
+
 **Minimap**:
 The small map in the corner of the screen showing the Rooms of the Floor discovered so far and where the Wizard is.
 
 **Travel Map**:
 The Floor's map drawn large, opened where the Wizard has Haste, on which picking a cleared Room takes the Wizard there at once.
 _Avoid_: Fast travel, teleport
+
+**Hub**:
+The Wizard's throne hall, where the Hero beat it. The game starts there, and a run over returns there. The Wizard sets off down after what it lost by the Trapdoor.
+_Avoid_: Lobby, town
+
+**Hero**:
+The knight who beat the Wizard in its throne hall, drained its power, took its hoard and went down into the dungeon through the Trapdoor. Seen in the Prologue.
+_Avoid_: Adventurer, knight (as a name)
+
+**Prologue**:
+The game's opening, played in the Hub before the player takes the Wizard: the Hero strikes it down, drains its power, plunders its hoards and leaves by the Trapdoor, and the Wizard rises alone.
+_Avoid_: Cutscene
+
+**Trapdoor**:
+The hatch in the floor of the Hub. The Wizard hops down through it to begin a run.
+_Avoid_: Hatch
 
 ### Combat
 
@@ -317,6 +355,12 @@ The Boss of Floor 2: a hunched stone giant with a furnace in its belly that take
 **Rime Lich**:
 The Boss of Floor 3: a skeletal lich in robes fraying into frost that takes turns at spinning spirals of Shots, lobbing ice and summoning its Adds.
 
+**Hollow Pharaoh**:
+The Boss of Floor 4: a wrapped king under a gold death mask that takes turns at firing Walls of Shots, sinking into the sand to erupt under the Wizard, and summoning its Adds, and is Unbound at half its Health.
+
+**Unbound**:
+Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and more at once.
+
 **Tempest Engine**:
 The Boss of Floor 5: a walking dynamo of iron and brass that takes turns at wheeling two streams of Shots round it, calling bolts of lightning down round the Wizard, dragging the Wizard in to burst rings of Shots, and summoning its Adds.
 
@@ -325,7 +369,7 @@ The time a Boss stands stunned after slamming into a wall at the end of a charge
 _Avoid_: Daze
 
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Tempest Engine is struck down onto its sigils by a storm of bolts) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge; the Tempest Engine is struck down onto its sigils by a storm of bolts) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
@@ -348,6 +392,17 @@ One group of the enemies a Calamity sends into its Room, each spawning once the 
 **Barrage**:
 The Lobs a Calamity drops on the Wizard from its Room's ceiling, time after time, while the fight lasts.
 
+**Gold**:
+What the Wizard gathers from slain enemies and broken Breakables and spends in the Shop. It is kept from Floor to Floor for the run, in the Wizard's Purse. The Adds of a Boss drop none.
+_Avoid_: Money, currency
+
+**Coin**:
+Gold lying where an enemy was slain or a Breakable broken. It drifts to the Wizard once near and goes into the Purse.
+
+**Purse**:
+The Gold the Wizard carries.
+_Avoid_: Wallet
+
 **Health**:
 What the Wizard and each enemy have left before they die. Hits and touching an enemy take it, and Burning takes an enemy's. The Wizard's shows as Hearts, two points each.
 _Avoid_: HP, hit points
@@ -360,11 +415,17 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall of Shots about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
 _Avoid_: Bullet, enemy projectile
+
+**Wall of Shots**:
+A row of Shots an enemy fires side by side, all flying the same way, with a gap left open to slip through.
+
+**Buried**:
+Said of an enemy swimming under sand or ash, out of reach of the Wizard's Spells, only its wake showing, until it surfaces; anything but sand or ash stops it.
 
 **Lob**:
 A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. A Lob of Sparks falls as a bolt of lightning. What a Spell puts into the world is a Projectile, never a Lob.
@@ -384,7 +445,7 @@ An enemy dragging the Wizard toward it as it winds up, slower than the Wizard wa
 _Avoid_: Tractor beam
 
 **Game Over**:
-The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
+The screen shown when the Wizard's Health runs out. The run is over; the Wizard returns to the Hub, on a new seed, when the player asks.
 
 **Victory**:
 The screen shown when the Wizard reaches the foot of the last Floor's Exit Stairs. The run is won; the next begins, on a new seed, when the player asks.

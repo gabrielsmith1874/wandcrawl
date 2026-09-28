@@ -14,7 +14,8 @@ public readonly record struct RoomKindId(int Index) : IHandle<RoomKindId>
 /// <see cref="Quiet"/> kind holds no hazard, so a Floor may start and end in it. Its
 /// <see cref="Mood"/> is the ambient light the view settles into inside it. A kind with an
 /// <see cref="Inside"/> is built to that size, such as a <see cref="RoomMap"/>. A Floor rolls only
-/// the kinds of its own <see cref="Floor"/>.
+/// the kinds of its own <see cref="Floor"/>; a kind excluded from random pools, such as an Arena or the
+/// Shop, is built only where a Floor asks for it, and its Floor means nothing.
 /// </summary>
 public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build) : IDefinition
 {
@@ -26,6 +27,12 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
 
     /// <summary>The Rime Lich's arena, never rolled, as the Brood Nest.</summary>
     public const string RimeSanctum = "rime-sanctum";
+
+    /// <summary>The Shop, never rolled: every Floor builds one Room of it, in place of a kind it rolled.</summary>
+    public const string Shop = "shop";
+
+    /// <summary>The Hollow Pharaoh's arena, never rolled, as the Brood Nest.</summary>
+    public const string PharaohsVault = "pharaohs-vault";
 
     /// <summary>The Tempest Engine's arena, never rolled, as the Brood Nest.</summary>
     public const string DynamoHall = "dynamo-hall";
@@ -50,7 +57,7 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
     /// <summary>The size of the Inside every Room of this kind is built to, in the middle of its bay; null for a size the Floor rolls.</summary>
     public (int Width, int Height)? Inside { get; init; }
 
-    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible, the Rime Sanctum and the Dynamo Hall.</summary>
+    /// <summary>The base game's Room kinds: its Room Maps, then the Brood Nest, the Crucible, the Rime Sanctum, the Pharaoh's Vault, the Shop and the Dynamo Hall.</summary>
     internal static void Register(ModBuilder builder)
     {
         var kinds = builder.Content.RoomKinds;
@@ -70,6 +77,14 @@ public sealed record RoomKind(NamespacedId Id, Func<RoomShape, RoomScript> Build
         // The Rime Sanctum a cold still blue.
         kinds.Register(new RoomKind(NamespacedId.Of(RimeSanctum), s => new RimeSanctumScript(s)) { Floor = 3, Mood = AmbientLight.Even(new(76, 92, 132), new(188, 204, 232)), Drips = 20 });
         kinds.Exclude(NamespacedId.Of(RimeSanctum));
+
+        // The Pharaoh's Vault a deep lamplit gold.
+        kinds.Register(new RoomKind(NamespacedId.Of(PharaohsVault), s => new PharaohsVaultScript(s)) { Floor = 4, Name = "PHARAOH'S VAULT", Mood = AmbientLight.Even(new(120, 96, 70), new(214, 198, 168)) });
+        kinds.Exclude(NamespacedId.Of(PharaohsVault));
+
+        // The Shop a warm lamplit gold, quiet, so it holds no hazard.
+        kinds.Register(new RoomKind(NamespacedId.Of(Shop), s => new ShopScript(s)) { Quiet = true, Inside = ShopScript.Size, Mood = AmbientLight.Even(new(128, 108, 84), new(226, 208, 178)) });
+        kinds.Exclude(NamespacedId.Of(Shop));
 
         // The Dynamo Hall a dim electric blue.
         kinds.Register(new RoomKind(NamespacedId.Of(DynamoHall), s => new DynamoHallScript(s)) { Floor = 5, Mood = AmbientLight.Even(new(80, 86, 132), new(192, 198, 236)), Drips = 10 });

@@ -2,6 +2,7 @@ using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Floors;
 using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Mods;
 using Wandcrawl.Core.Movement;
@@ -24,13 +25,37 @@ public class StormFoundryTests
     }
 
     [Fact]
-    public void A_run_goes_down_only_through_floors_with_room_kinds_so_floor_five_waits_past_a_gap()
+    public void A_run_goes_down_only_through_floors_with_room_kinds_and_reaches_floor_five()
     {
         var content = Content.Base;
 
         Assert.All(Enumerable.Range(1, content.LastFloor), d => Assert.True(content.HasFloor(d)));
         Assert.False(content.HasFloor(content.LastFloor + 1));
-        Assert.Contains(5, content.Floors);
+        Assert.True(content.LastFloor >= 5);
+    }
+
+    [Fact]
+    public void A_run_stops_above_a_floor_with_no_room_kinds_and_builds_its_stretch_as_rock()
+    {
+        var content = new ContentBuilder().Add("no-floor-four", new NoFloor(4)).Build();
+
+        Assert.Equal(3, content.LastFloor);
+        Assert.True(content.HasFloor(5));
+        Assert.Throws<InvalidOperationException>(() => new FloorChunks(1, content).Plan(4));
+        Assert.Equal(5, new FloorChunks(1, content).Plan(5).Rooms.Select(r => content.RoomKinds[r.Kind].Floor).Where(f => f != 1).Distinct().Single());
+    }
+
+    /// <summary>The base game with every Room kind of Floor <paramref name="depth"/> excluded.</summary>
+    private sealed class NoFloor(int depth) : IMod
+    {
+        public void Register(ModBuilder builder)
+        {
+            var kinds = builder.Content.RoomKinds;
+            foreach (var kind in kinds.All.Where(k => k.Floor == depth).ToList())
+            {
+                kinds.Exclude(kind.Id);
+            }
+        }
     }
 
     [Fact]

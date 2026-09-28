@@ -1,4 +1,5 @@
 using Arch.Core;
+using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Generation;
 using Wandcrawl.Core.Materials;
@@ -25,6 +26,7 @@ internal sealed class Range : IDisposable
         Run.Register<Projectile>();
         Run.Register<Dummy>();
         Run.Register<Breakable>();
+        Run.Register<Coin>();
         _system = new ProjectileSystem(Layer, braziers);
         Run.Add(_system);
     }
@@ -53,7 +55,7 @@ internal sealed class Range : IDisposable
 
     public Entity Dummy(int x, int y) => World.Create(Position.FromCells(x, y), default(Dummy));
 
-    public Entity Breakable(int x, int y, MaterialId spill = MaterialId.None) => World.Create(Position.FromCells(x, y), new Breakable(PropKind.Urn, spill));
+    public Entity Breakable(int x, int y, MaterialId spill = MaterialId.None, int gold = 0) => World.Create(Position.FromCells(x, y), new Breakable(PropKind.Urn, spill) { Gold = gold });
 
     public void Step(int ticks = 1)
     {

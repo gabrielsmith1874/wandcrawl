@@ -65,17 +65,8 @@ public class FloorCommandTests
         Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--log", "x.log"]));
 
     [Fact]
-    public void A_depth_with_no_room_kinds_is_a_usage_error() =>
+    public void A_depth_past_the_last_floor_is_a_usage_error() =>
         Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--depth", $"{Content.Base.LastFloor + 1}"]));
-
-    [Fact]
-    public void A_depth_past_the_run_is_looked_at_but_never_logged()
-    {
-        var past = Content.Base.Floors.Last();
-        Assert.True(past > Content.Base.LastFloor);
-        Assert.Equal(past, FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--depth", $"{past}"]).Depth);
-        Assert.Throws<UsageException>(() => FloorCommand.Parse(["--seed", "1", "--out", "x.png", "--depth", $"{past}", "--room", "0", "--log", "x.log"]));
-    }
 
     [Fact]
     public void A_walk_on_a_deeper_floor_fights_down_to_it_first()

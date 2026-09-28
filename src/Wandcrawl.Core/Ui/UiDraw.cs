@@ -78,6 +78,23 @@ public static class UiDraw
         }
     }
 
+    /// <summary>Turns <paramref name="dark"/>/256 of the pixels black in an ordered dither, all of them at 256.</summary>
+    public static void Fade(Framebuffer target, int dark)
+    {
+        var level = dark * Bayer.Thresholds / 256;
+        for (var y = 0; level > 0 && y < target.Height; y++)
+        {
+            var row = target.Row(y);
+            for (var x = 0; x < target.Width; x++)
+            {
+                if (Bayer.Threshold(x, y) < level)
+                {
+                    row[x] = Shadow;
+                }
+            }
+        }
+    }
+
     /// <summary>A run time in ticks as minutes and seconds, such as 4:05.</summary>
     public static string Clock(long ticks)
     {

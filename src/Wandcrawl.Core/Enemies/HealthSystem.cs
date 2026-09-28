@@ -13,6 +13,7 @@ public enum BodyEvent : byte
     Quenched,
     Shocked,
     Slain,
+    Downed,
 }
 
 /// <summary>
@@ -21,7 +22,9 @@ public enum BodyEvent : byte
 /// sets it Burning, as does the flame of a lit brazier an enemy touches (never the Wizard); Burning hurts
 /// an enemy now and then, never the Wizard, and sets alight whatever burns underfoot, until it burns out
 /// or water puts it out. An enemy of an Aflame kind burns always, unhurt, but in water. Charged water shocks an enemy standing in it now and then, never the Wizard. An enemy with no
-/// Health left is slain and taken out of the world.
+/// Health left is slain, drops its Gold as Coins where it fell, and is taken out of the world, unless its brain lies it
+/// down to rise again; fire catching one lying so slays it for good. A Run that holds enemies worth Gold registers
+/// <see cref="Coin"/>, so the Coins are hashed.
 /// </summary>
 /// <param name="braziers">The foot of every lit brazier, which the scene may refill between Floors.</param>
 public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyList<(int X, int Y)>? braziers = null) : ISystem
@@ -49,6 +52,7 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
     private static readonly QueryDescription Enemies = new QueryDescription().WithAll<Enemy, Health, Position>();
 
     private readonly List<Entity> _slain = [];
+    private readonly List<(int X, int Y, int Gold)> _drops = [];
     private readonly List<(BodyEvent What, int X, int Y, EnemyKindId? Kind)> _events = [];
     private readonly List<(int X, int Y, int Damage)> _wounds = [];
     private readonly IReadOnlyList<(int X, int Y)> _braziers = braziers ?? [];
@@ -87,10 +91,24 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
                 var kind = enemies[i].Kind;
                 var def = run.Content.Enemies[kind];
                 Tend(run.Tick, ref healths[i], ref positions[i], def.Radius, kind, EnemyBurnTicks, EnemyBurnEvery, def.Aflame ? 0 : EnemyBurnDamage, 0, def.Aflame);
+                if (def.Brain.Downed(enemies[i]) && healths[i].Burning > 0)
+                {
+                    healths[i].Points = 0;
+                }
+                else if (healths[i].Dead && def.Brain.Fall(ref enemies[i], healths[i]) is > 0 and var rise)
+                {
+                    (healths[i].Points, healths[i].Burning, healths[i].KnockX, healths[i].KnockY) = (rise, 0, 0, 0);
+                    _events.Add((BodyEvent.Downed, positions[i].CellX, positions[i].CellY, kind));
+                }
+
                 if (healths[i].Dead)
                 {
                     _slain.Add(chunk.Entities[i]);
                     _events.Add((BodyEvent.Slain, positions[i].CellX, positions[i].CellY, kind));
+                    if (enemies[i].Gold > 0)
+                    {
+                        _drops.Add((positions[i].CellX, positions[i].CellY, enemies[i].Gold));
+                    }
                 }
             }
         }
@@ -101,6 +119,12 @@ public sealed class HealthSystem(Entity wizard, MaterialLayer layer, IReadOnlyLi
         }
 
         _slain.Clear();
+        foreach (var (x, y, gold) in _drops)
+        {
+            CoinSystem.Drop(world, layer, x, y, gold);
+        }
+
+        _drops.Clear();
     }
 
     /// <summary>Whether world Cell (<paramref name="x"/>, <paramref name="y"/>) is within <paramref name="reach"/> Cells of one of <paramref name="braziers"/>, across and down alike.</summary>

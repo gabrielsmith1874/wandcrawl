@@ -16,6 +16,7 @@ public class GoldenTests
     [InlineData(RoomScene.Name, 1UL, 600)]
     [InlineData(CryptScene.Name, 1UL, 600)]
     [InlineData(FloorScene.Name, 1UL, 600)]
+    [InlineData(HubScene.Name, 1UL, 600)]
     public void State_hash_matches_golden(string scene, ulong seed, int ticks)
     {
         var hash = DeterminismAssert.Stable(scene, seed, Idle(scene, ticks));
@@ -38,6 +39,8 @@ public class GoldenTests
     [InlineData(CryptScene.Name, 1UL, 120)]
     [InlineData(FloorScene.Name, 1UL, 120)]
     [InlineData(EffectsScene.Name, 1UL, 132)]
+    [InlineData(HubScene.Name, 1UL, 120)]
+    [InlineData(HubScene.PrologueName, 1UL, 165)]
     public void World_render_matches_golden(string scene, ulong seed, int ticks)
     {
         using var host = new SimulationHost(Content.Base.CreateScene(scene, seed, TestArt.Atlas));
