@@ -21,8 +21,11 @@ namespace Wandcrawl.Core.Scenes;
 /// drops through its Boss Intro on a thread of silk over its sigils, lands in a cloud of dust and rears
 /// with a roar; one that emerges glows up through its sigils, bursts out of the floor in fire and rubble
 /// and rears with a roar; one that gathers condenses out of a swirl of frost and mist over its sigils and
-/// rears with a roar. A charging body slams into a wall in a ring of dust and chips, and one stunned
-/// sags and sways, sparks circling over it. Presentation only.
+/// rears with a roar; one struck down is hammered out of a storm of bolts onto its sigils, lands in a last
+/// great bolt, white-hot, and rears with a roar. A charging body slams into a wall in a ring of dust and
+/// chips, and one stunned sags and sways, sparks circling over it. A body dragging the Wizard toward it
+/// draws a line of marching sparks from the Wizard to it, a body shocked spits sparks, and a Lob of Sparks
+/// falls as a bolt of lightning onto its ring. Presentation only.
 /// </summary>
 internal sealed class EnemyView
 {
@@ -69,6 +72,10 @@ internal sealed class EnemyView
 
     // Ticks a gathering Boss takes to swell to its full size once it has formed.
     private const int GatherTicks = 12;
+
+    // Ticks a Boss struck down shows white-hot as it lands, and how far above the ground a bolt falls from, in Cells.
+    private const int StrikeFlash = 6;
+    private const int BoltDrop = 90;
     private static readonly EffectLook Oil = EffectLook.Of(new Rgba32(150, 110, 60));
     private static readonly EffectLook Slag = EffectLook.Of(new Rgba32(255, 130, 50));
     private static readonly QueryDescription Lobs = new QueryDescription().WithAll<Lob, Position>();
@@ -133,6 +140,13 @@ internal sealed class EnemyView
         foreach (var (x, y, material) in splashes ?? [])
         {
             var (sx, sy) = ((x * Sub) + (Sub / 2), (y * Sub) + (Sub / 2));
+            if (material == MaterialId.Spark)
+            {
+                _effects.Arc(EffectLook.Storm, x, y - BoltDrop, x, y, 0, 10);
+                _effects.Burst(EffectLook.Storm, sx, sy, Sub, 12, 12, BurstParts.Core | BurstParts.Ring, 30, 260);
+                continue;
+            }
+
             var look = material switch
             {
                 MaterialId.Fire => Slag,
@@ -169,6 +183,10 @@ internal sealed class EnemyView
                 break;
             case BodyEvent.Quenched:
                 _effects.Spray(MoteKind.Smoke, EffectLook.Steam, sx, sy, Sub * 3, 10, 90, 0, Turns.Whole, 36, lift: 70, size: 3);
+                break;
+            case BodyEvent.Shocked:
+                _effects.Spray(MoteKind.Spark, EffectLook.Storm, sx, sy, Torso * Sub, 8, 180, 0, Turns.Whole, 12, lift: 80);
+                _effects.Burst(EffectLook.Storm, sx, sy, Torso * Sub, 4, 8, BurstParts.Core, 22, 220);
                 break;
         }
     }
@@ -226,6 +244,10 @@ internal sealed class EnemyView
                     else if (kind.Arrival == Arrival.Gather)
                     {
                         Gather(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
+                    }
+                    else if (kind.Arrival == Arrival.Strike)
+                    {
+                        Strike(sprites, lights, kind, look, enemy.Timer, x, y, flip, tick);
                     }
                     else if (enemy.Timer < RiseTicks)
                     {
@@ -290,6 +312,12 @@ internal sealed class EnemyView
             var positions = chunk.GetSpan<Position>();
             for (var i = 0; i < chunk.Count; i++)
             {
+                // A Lob of Sparks is a bolt yet to fall: only its ring on the ground shows.
+                if (lobs[i].Material == MaterialId.Spark)
+                {
+                    continue;
+                }
+
                 var at = motion.At(chunk.Entities[i], positions[i], blend);
                 QueueLob(renderer, at.CellX, at.CellY, lobs[i].Height);
             }
@@ -379,6 +407,29 @@ internal sealed class EnemyView
         }
     }
 
+    /// <summary>
+    /// A Boss struck down, with <paramref name="left"/> ticks of its rise left: light flickering over its sigils as
+    /// the bolts fall, faster as the storm gathers, then its body there at once, white-hot, then rearing as it roars.
+    /// </summary>
+    private static void Strike(SpriteBatch sprites, LightList lights, EnemyKind kind, int[] look, int left, int x, int y, bool flip, long tick)
+    {
+        if (left > BossIntro.Land)
+        {
+            var storm = Math.Clamp((kind.RiseTicks - left) * 256 / Math.Max(1, kind.RiseTicks - BossIntro.Land), 0, 256);
+            lights.Add(x, y - 4, 10 + (storm / 10), kind.Telegraph, 40 + (storm / 2) + (int)(tick * 53 % 60));
+            return;
+        }
+
+        var roaring = left <= BossIntro.Roar && left > BossIntro.Outro && look[Windup] >= 0;
+        var frame = BossIntro.Land - left < StrikeFlash ? look[Hit] : roaring ? look[Windup] : look[(int)(tick / 12 % 2)];
+        var shake = roaring && (tick & 2) == 0 ? 1 : 0;
+        sprites.Add(frame, x + shake, y, flip, SpriteBatch.FullScale, SpriteBatch.FullScale);
+        if (roaring)
+        {
+            lights.Add(x, y - 8, 34, kind.Telegraph, 200);
+        }
+    }
+
     /// <summary>A body of <paramref name="kind"/> slamming into a wall at <paramref name="at"/>: a ring of dust and flying chips of stone.</summary>
     internal void Slam(Position at, EnemyKindId kind)
     {
@@ -408,6 +459,11 @@ internal sealed class EnemyView
                 if (!enemy.Active && kind.Arrival == Arrival.Descend)
                 {
                     Thread(target, camera, at, kind.RiseTicks, enemy.Timer, blend);
+                }
+
+                if (enemy.Active && kind.Brain.Pulling(enemy))
+                {
+                    Tether(target, camera, at, motion.At(wizard, world.Get<Position>(wizard), blend), kind.Telegraph, tick);
                 }
 
                 if (enemy.Active && kind.Brain.RingAhead(enemy) is { } ring)
@@ -567,16 +623,18 @@ internal sealed class EnemyView
     }
 
     /// <summary>
-    /// What a descending, emerging or gathering Boss stirs with <paramref name="left"/> ticks of its rise left: grit
-    /// sifting down its thread as it drops, embers welling up through its sigils before it bursts out, or frost
-    /// and mist swirling up as it gathers; a ring of dust and flying chips as it lands (with a gout of fire as it
-    /// bursts out), or a burst of ice as it forms, and a flare as it roars.
+    /// What a descending, emerging, gathering or struck-down Boss stirs with <paramref name="left"/> ticks of its rise
+    /// left: grit sifting down its thread as it drops, embers welling up through its sigils before it bursts out,
+    /// frost and mist swirling up as it gathers, or bolts hammering down round its sigils; a ring of dust and flying
+    /// chips as it lands (with a gout of fire as it bursts out), a burst of ice as it forms, or a last great bolt
+    /// and a spray of sparks as it is struck down, and a flare as it roars.
     /// </summary>
     private void Stir(EnemyKindId id, int left, Position p, long beat)
     {
         var kind = _kinds[id];
         var emerges = kind.Arrival == Arrival.Emerge;
         var gathers = kind.Arrival == Arrival.Gather;
+        var strikes = kind.Arrival == Arrival.Strike;
         var height = BossIntro.Height(kind.RiseTicks, left);
         if (kind.Arrival == Arrival.Descend && left > BossIntro.Land && height < BossIntro.DropHeight && beat % 3 == 0)
         {
@@ -596,7 +654,21 @@ internal sealed class EnemyView
             _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 1, 40, 0, Turns.Whole, 40, lift: 30, size: 3);
         }
 
-        if (left == BossIntro.Land && gathers)
+        // Bolts hammer down round the sigils, faster as the landing nears.
+        if (strikes && left > BossIntro.Land && beat % Math.Clamp((left - BossIntro.Land) / 12, 3, 12) == 0)
+        {
+            var (bx, by) = (p.CellX + (int)(beat * 37 % 25) - 12, p.CellY + (int)(beat * 23 % 13) - 6);
+            _effects.Arc(EffectLook.Storm, bx, by - BoltDrop, bx, by, 0, 6);
+        }
+
+        if (left == BossIntro.Land && strikes)
+        {
+            _effects.Arc(EffectLook.Storm, p.CellX, p.CellY - BoltDrop, p.CellX, p.CellY, 0, 14);
+            _effects.Burst(EffectLook.Storm, p.X, p.Y, Torso * Sub, 30, 24, BurstParts.Core | BurstParts.Ring | BurstParts.Flat, 50, 320);
+            _effects.Spray(MoteKind.Spark, EffectLook.Storm, p.X, p.Y, Torso * Sub, 30, 260, 0, Turns.Whole, 20, lift: 140);
+            _effects.Spray(MoteKind.Smoke, EffectLook.Dust, p.X, p.Y, Sub, 14, 100, 0, Turns.Whole, 40, lift: 30, size: 3);
+        }
+        else if (left == BossIntro.Land && gathers)
         {
             _effects.Burst(EffectLook.Crystal, p.X, p.Y, Torso * Sub, 24, 22, BurstParts.Core | BurstParts.Ring, 40, 220);
             _effects.Spray(MoteKind.Smoke, EffectLook.Steam, p.X, p.Y, Sub, 18, 110, 0, Turns.Whole, 40, lift: 30, size: 3);
@@ -619,6 +691,20 @@ internal sealed class EnemyView
             var look = _blasts[id.Index];
             _effects.Burst(look, p.X, p.Y, Torso * Sub, 40, 26, BurstParts.Ring, 50, 180);
             _effects.Spray(MoteKind.Glint, look, p.X, p.Y, Torso * Sub * 2, 12, 120, 0, Turns.Whole, 30, lift: 90, size: 2);
+        }
+    }
+
+    /// <summary>Sparks marching along the ground from the Wizard at <paramref name="wizard"/> to the body at <paramref name="at"/> dragging it in.</summary>
+    private static void Tether(Framebuffer target, Camera camera, Position at, Position wizard, Rgba32 color, long tick)
+    {
+        var (x0, y0) = (camera.ScreenX(wizard.CellX), camera.ScreenY(wizard.CellY) - 4);
+        var (x1, y1) = (camera.ScreenX(at.CellX), camera.ScreenY(at.CellY) - 6);
+        var length = Math.Max(1, Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0)));
+        for (var d = (int)(tick % 6); d < length; d += 6)
+        {
+            var (x, y) = (x0 + ((x1 - x0) * d / length), y0 + ((y1 - y0) * d / length));
+            target.Blend(x, y, color, 220);
+            target.Blend(x, y - 1, color, 110);
         }
     }
 

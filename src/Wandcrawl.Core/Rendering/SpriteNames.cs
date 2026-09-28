@@ -76,10 +76,10 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich", "spark-mite", "coil-sentry", "lodestone-brute", "tempest-engine"];
 
     /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
-    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich"];
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich", "tempest-engine"];
 
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
