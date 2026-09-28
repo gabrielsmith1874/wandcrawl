@@ -18,14 +18,19 @@ namespace Wandcrawl.Art.Scripts;
 /// also rearing and fallen; the Rime Hollows' own: the shardling, a skittering shard of living ice on blade
 /// legs; the frost wisp, a drifting flame of pale frost round a burning-cold core; the rime hurler, a hunched
 /// hulk of frost-rimed stone hefting a boulder of ice; and the Rime Lich, a Boss, a gaunt skeletal lich in
-/// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen.
+/// tattered robes under a crown of ice, a staff of ice in its hand, drawn also rearing and fallen;
+/// the Storm Foundry's own: the spark mite, a scuttling beetle of iron with lightning in the glass bulb of its back;
+/// the coil sentry, an iron turret on three legs under a copper coil and a crackling brass ball; the lodestone
+/// brute, a hunched hulk of lodestone holding out a copper horseshoe magnet; and the Tempest Engine, a Boss, a
+/// towering walking dynamo of iron and brass with a globe of lightning in its chest and coils on its shoulders,
+/// drawn also rearing and fallen.
 /// </summary>
 internal static class EnemyScripts
 {
     public static IEnumerable<Sprite> Draw(ulong seed)
     {
         var rng = Rng.Stream(seed, "art.enemies");
-        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20), ("shardling", (f, _) => Shardling(f), 6, 11), ("frost-wisp", (f, _) => FrostWisp(f), 7, 18), ("rime-hurler", (f, _) => RimeHurler(f), 10, 19)];
+        (string Name, Func<int, Rng, Canvas> Draw, int PivotX, int PivotY)[] enemies = [("chaser", (f, _) => Chaser(f), 7, 20), ("runner", (f, _) => Runner(f), 10, 11), ("spitter", Spitter, 7, 11), ("cinderling", (f, _) => Cinderling(f), 6, 11), ("slag-brute", (f, _) => SlagBrute(f), 10, 19), ("ash-wraith", (f, _) => AshWraith(f), 7, 20), ("shardling", (f, _) => Shardling(f), 6, 11), ("frost-wisp", (f, _) => FrostWisp(f), 7, 18), ("rime-hurler", (f, _) => RimeHurler(f), 10, 19), ("spark-mite", (f, _) => SparkMite(f), 6, 11), ("coil-sentry", (f, _) => CoilSentry(f), 7, 19), ("lodestone-brute", (f, _) => LodestoneBrute(f), 9, 19)];
         foreach (var (name, draw, px, py) in enemies)
         {
             Canvas? first = null;
@@ -83,6 +88,20 @@ internal static class EnemyScripts
         yield return new Sprite(SpriteNames.EnemyHit(Lich), hover!.Flash(Palette.Outline), LichX, LichY);
         yield return new Sprite(SpriteNames.EnemyWindup(Lich), Finished(RimeLich(Pose.Rear)), LichX, LichY);
         yield return new Sprite(SpriteNames.EnemyDead(Lich), Finished(RimeLich(Pose.Fallen)), LichX, LichY);
+
+        const string Engine = "tempest-engine";
+        const int EngineX = 22, EngineY = 39;
+        Canvas? idle = null;
+        for (var f = 0; f < SpriteNames.EnemyFrames; f++)
+        {
+            var canvas = Finished(TempestEngine(f == 1 ? Pose.Swell : Pose.Rest));
+            idle ??= canvas;
+            yield return new Sprite(SpriteNames.Enemy(Engine, f), canvas, EngineX, EngineY);
+        }
+
+        yield return new Sprite(SpriteNames.EnemyHit(Engine), idle!.Flash(Palette.Outline), EngineX, EngineY);
+        yield return new Sprite(SpriteNames.EnemyWindup(Engine), Finished(TempestEngine(Pose.Rear)), EngineX, EngineY);
+        yield return new Sprite(SpriteNames.EnemyDead(Engine), Finished(TempestEngine(Pose.Fallen)), EngineX, EngineY);
     }
 
     private enum Pose
@@ -641,6 +660,209 @@ internal static class EnemyScripts
         c.Line(13, 8 + bob, 12, 4 - bob, Palette.Stone[3]);
         c.Ball(9.5, 3 - bob, 4, 2.6, Palette.Frost, ambient: 0.35, bias: 0.1);
         c.Set(8, 2 - bob, Palette.Frost[5]);
+        return c;
+    }
+
+    /// <summary>A scuttling spark mite, 13x12, facing right: a beetle of blackened iron, lightning crackling in the glass bulb of its back, copper feelers tipped with sparks.</summary>
+    private static Canvas SparkMite(int frame)
+    {
+        var c = new Canvas(13, 12);
+        var step = frame == 0 ? 1 : -1;
+
+        Limb(c, (4, 8), (3 + step, 9), (2 + step, 11), Palette.Stone[1]);
+        Limb(c, (8, 8), (9 - step, 9), (10 - step, 11), Palette.Stone[1]);
+
+        // The glass bulb of its back, lightning forking through it, banded in brass.
+        c.Ball(5, 6, 4.4, 3.4, Palette.Storm, ambient: 0.2, bias: 0.05);
+        c.Line(3 + frame, 4, 5, 6, Palette.Storm[5]);
+        c.Line(5, 6, 4, 8 - frame, Palette.Storm[4]);
+        c.Line(5, 6, 7, 5, Palette.Storm[4]);
+        c.Line(1, 8, 9, 8, Palette.Gold[2]);
+
+        // The iron head, one cold blue eye.
+        c.Ball(9.5, 7.5, 2.4, 2, Palette.Stone, ambient: 0.14, bias: 0.02);
+        c.Set(10, 7, Palette.Storm[5]);
+
+        // Copper feelers, sparks at their tips.
+        c.Line(9, 5, 11, 2 + frame, Palette.Rust[3]);
+        c.Line(10, 6, 12, 4 - frame, Palette.Rust[2]);
+        c.Set(11, 1 + frame, Palette.Storm[5]);
+        c.Set(12, 3 - frame, Palette.Storm[4]);
+
+        Limb(c, (5, 9), (4 - step, 10), (3 - step, 11), Palette.Stone[2]);
+        Limb(c, (9, 9), (10 + step, 10), (11 + step, 11), Palette.Stone[2]);
+        return c;
+    }
+
+    /// <summary>A coil sentry, 15x20, facing right: an iron turret on three legs, a copper coil wound up its mast to a brass ball crackling blue, one blue eye slit.</summary>
+    private static Canvas CoilSentry(int frame)
+    {
+        var c = new Canvas(15, 20);
+
+        // Three splayed legs, feet of brass.
+        c.Line(5, 13, 2, 18, Palette.Stone[2]);
+        c.Line(9, 13, 12, 18, Palette.Stone[3]);
+        c.Line(7, 14, 7, 18, Palette.Stone[1]);
+        foreach (var x in (ReadOnlySpan<int>)[2, 7, 12])
+        {
+            c.Line(x - 1, 19, x + 1, 19, Palette.Gold[1]);
+        }
+
+        // The squat iron body, riveted in brass, its eye slit glowing.
+        c.Ball(7, 11, 4.6, 3.2, Palette.Stone, ambient: 0.14, bias: 0.02);
+        c.Line(9, 11, 11, 11, Palette.Storm[frame == 1 ? 5 : 4]);
+        c.Set(4, 10, Palette.Gold[3]);
+        c.Set(7, 13, Palette.Gold[2]);
+
+        // The copper coil wound up the mast, band on band.
+        for (var y = 3; y <= 8; y++)
+        {
+            c.Line(5, y, 9, y, Palette.Rust[y % 2 == 0 ? 3 : 2]);
+            c.Set(5, y, Palette.Rust[1]);
+        }
+
+        // The brass ball at its crown, its charge crackling.
+        c.Ball(7, 1.6, 1.8, 1.6, Palette.Gold, ambient: 0.3, bias: 0.05);
+        c.Set(frame == 0 ? 5 : 9, 1, Palette.Storm[4]);
+        c.Set(7, 1, Palette.Storm[5]);
+        return c;
+    }
+
+    /// <summary>A lodestone brute, 21x20, facing right: a hunched hulk of dark lodestone, a great copper horseshoe magnet held out before it in both fists, its tips glowing blue.</summary>
+    private static Canvas LodestoneBrute(int frame)
+    {
+        var c = new Canvas(21, 20);
+        var bob = frame == 1 ? 1 : 0;
+
+        c.Rect(4, 15, 4, 4 + bob, Palette.Stone[1]);
+        c.Rect(10, 15 + bob, 4, 4 - bob, Palette.Stone[2]);
+
+        // The hunched body of lodestone, heaped in lumps, heaviest at the shoulders.
+        c.Ball(8.5, 10 + bob, 7.4, 6, Palette.Stone, ambient: 0.06, bias: -0.24);
+        c.Ball(6, 5 + bob, 3.4, 2.6, Palette.Stone, ambient: 0.08, bias: -0.18);
+        c.Ball(11, 4.5 + bob, 3, 2.4, Palette.Stone, ambient: 0.08, bias: -0.16);
+
+        // A small head sunk between the shoulders, one blue eye.
+        c.Ball(13.5, 7 + bob, 2.4, 2.2, Palette.Stone, ambient: 0.1, bias: -0.14);
+        c.Set(14, 7 + bob, Palette.Storm[4]);
+
+        // The horseshoe magnet held out before it, copper, its tips blue.
+        c.Rect(11, 8 + bob, 3, 9, Palette.Rust[2]);
+        c.Line(11, 8 + bob, 11, 16 + bob, Palette.Rust[4]);
+        c.Rect(11, 8 + bob, 7, 3, Palette.Rust[3]);
+        c.Line(11, 8 + bob, 17, 8 + bob, Palette.Rust[5]);
+        c.Rect(11, 14 + bob, 7, 3, Palette.Rust[2]);
+        c.Line(11, 14 + bob, 17, 14 + bob, Palette.Rust[4]);
+        c.Rect(18, 8 + bob, 3, 3, Palette.Storm[frame == 0 ? 4 : 5]);
+        c.Rect(18, 14 + bob, 3, 3, Palette.Storm[frame == 0 ? 5 : 4]);
+
+        // Its fist round the magnet's bend.
+        c.Ball(10.5, 12 + bob, 2.4, 2.2, Palette.Stone, ambient: 0.12, bias: -0.08);
+        return c;
+    }
+
+    /// <summary>
+    /// The Tempest Engine, 44x40, facing right: a towering walking dynamo of iron banded in brass, a globe of
+    /// lightning in its chest, a copper coil rising from each shoulder to a brass ball, smokestacks on its back,
+    /// piston arms down to iron fists and short thick legs.
+    /// </summary>
+    private static Canvas TempestEngine(Pose pose)
+    {
+        var c = new Canvas(44, 40);
+        var (lift, charge, rear) = pose switch
+        {
+            Pose.Swell => (-1, 0.1, false),
+            Pose.Rear => (-2, 0.3, true),
+            _ => (0, 0.0, false),
+        };
+
+        if (pose == Pose.Fallen)
+        {
+            // Toppled on its back, the globe cracked and dark, a coil snapped off beside it.
+            c.Ball(22, 33, 15, 6, Palette.Stone, ambient: 0.1, bias: -0.08);
+            c.Ball(24, 31, 5, 3.6, Palette.Storm, ambient: 0.1, bias: -0.4);
+            c.Line(21, 29, 27, 33, Palette.Night[3]);
+            c.Line(8, 36, 36, 36, Palette.Gold[1]);
+            for (var x = 34; x <= 41; x++)
+            {
+                c.Set(x, 34 - ((x - 34) / 3), Palette.Rust[x % 2 == 0 ? 3 : 2]);
+            }
+
+            c.Ball(42, 31.5, 1.6, 1.6, Palette.Gold, ambient: 0.2, bias: -0.1);
+            c.Ball(9, 35, 4, 3, Palette.Stone, ambient: 0.12, bias: -0.04);
+            return c;
+        }
+
+        // Smokestacks on its back, embers in their mouths.
+        foreach (var (x, top) in (ReadOnlySpan<(int, int)>)[(8, 7), (12, 5)])
+        {
+            c.Rect(x - 1, top + lift, 3, 9, Palette.Stone[1]);
+            c.Set(x, top + lift, Palette.Fire[4]);
+        }
+
+        // The coils rising from its shoulders, copper band on band, a brass ball on each, crackling as it charges.
+        foreach (var (x, top) in (ReadOnlySpan<(int, int)>)[(15, 0), (32, 2)])
+        {
+            for (var y = top + 3; y <= top + 12; y++)
+            {
+                c.Line(x - 2, y + lift, x + 2, y + lift, Palette.Rust[y % 2 == 0 ? 4 : 2]);
+                c.Set(x - 2, y + lift, Palette.Rust[1]);
+            }
+
+            c.Ball(x, top + 1.5 + lift, 2, 1.8, Palette.Gold, ambient: 0.3, bias: 0.05);
+            if (pose != Pose.Rest)
+            {
+                c.Set(x - 2, top + lift, Palette.Storm[5]);
+                c.Set(x + 2, top - 1 + lift, Palette.Storm[4]);
+            }
+        }
+
+        // Short thick legs, brass at the knee.
+        c.Ball(16, 34, 4.4, 5, Palette.Stone, ambient: 0.05, bias: -0.3);
+        c.Ball(27, 34, 4.8, 5.2, Palette.Stone, ambient: 0.08, bias: -0.2);
+        c.Line(11, 39, 20, 39, Palette.Stone[1]);
+        c.Line(22, 39, 32, 39, Palette.Stone[2]);
+        c.Set(27, 32, Palette.Gold[3]);
+
+        // The far arm behind the body: a piston down to a fist, or raised as it rears.
+        var farFist = rear ? (8.0, 8.0) : (7.0, 30.0);
+        c.Line(12, 16 + lift, (int)farFist.Item1, (int)farFist.Item2, Palette.Stone[2]);
+        c.Ball(farFist.Item1, farFist.Item2, 4, 3.6, Palette.Stone, ambient: 0.05, bias: -0.3);
+
+        // The barrel of its body, iron banded in brass.
+        c.Ball(22, 20 + lift, 13, 11, Palette.Stone, ambient: 0.08, bias: -0.22);
+        foreach (var dy in (ReadOnlySpan<int>)[-7, 8])
+        {
+            for (var x = 10; x <= 34; x++)
+            {
+                if (c.Filled(x, 20 + lift + dy))
+                {
+                    c.Put(x, 20 + lift + dy, Palette.Gold, x % 4 == 0 ? 0.7 : 0.45);
+                }
+            }
+        }
+
+        // The globe in its chest, ringed in brass, lightning forking through it, blazing as it charges.
+        c.Ball(26, 20 + lift, 6.6, 6.6, Palette.Gold, ambient: 0.2, bias: 0);
+        c.Ball(26, 20 + lift, 5.4, 5.4, Palette.Storm, ambient: 0.25 + charge, bias: -0.05 + charge);
+        c.Line(23, 16 + lift, 26, 20 + lift, Palette.Storm[5]);
+        c.Line(26, 20 + lift, 24, 24 + lift, Palette.Storm[4]);
+        c.Line(26, 20 + lift, 29, 18 + lift, Palette.Storm[5]);
+        c.Line(29, 18 + lift, 30, 22 + lift, Palette.Storm[4]);
+
+        // The small head: a helm of iron with a slit of blue light.
+        c.Ball(24, 8 + lift, 4, 3.4, Palette.Stone, ambient: 0.1, bias: -0.14);
+        c.Line(24, 8 + lift, 27, 8 + lift, Palette.Storm[rear ? 5 : 4]);
+        c.Line(21, 5 + lift, 27, 5 + lift, Palette.Gold[2]);
+
+        // The near arm: a piston from the shoulder down to a great iron fist, or thrust up as it rears.
+        var (elbow, fist) = rear ? ((38.0, 12.0), (40.0, 5.0)) : ((37.0, 22.0), (38.0, 30.0));
+        c.Ball(33, 14 + lift, 4.6, 4.2, Palette.Stone, ambient: 0.1, bias: -0.12);
+        c.Line(33, 14 + lift, (int)elbow.Item1, (int)elbow.Item2, Palette.Stone[4]);
+        c.Line(34, 15 + lift, (int)elbow.Item1 + 1, (int)elbow.Item2 + 1, Palette.Stone[3]);
+        c.Line((int)elbow.Item1, (int)elbow.Item2, (int)fist.Item1, (int)fist.Item2, Palette.Gold[3]);
+        c.Ball(fist.Item1, fist.Item2, 4.4, 4, Palette.Stone, ambient: 0.1, bias: -0.1);
+        c.Set((int)fist.Item1, (int)fist.Item2 - 3, Palette.Gold[3]);
         return c;
     }
 

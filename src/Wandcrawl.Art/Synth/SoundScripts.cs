@@ -288,6 +288,15 @@ public static class SoundScripts
         {
             Reverb = new(0.45, 0.85),
         },
+        // The Tempest Engine: a dynamo spinning up into a rising electric whine, its coils buzzing and crackling, a brass bell struck in it.
+        SoundCue.EngineWhine => new(
+            -25,
+            new Layer { Osc = Osc.Saw, Pitch = Near(r, 90, 0.05), PitchEnd = 360, Glide = 0.8, Unison = 3, Detune = 14, Filter = FilterMode.BandPass, Cutoff = Near(r, 900, 0.1), CutoffEnd = 3200, Sweep = 0.8, Resonance = 1.3, Attack = 0.1, Hold = 0.45, Decay = 0.4, Tremolo = 0.5, TremoloRate = 50, Drive = 0.7, Gain = 0.7 },
+            new Layer { Osc = Osc.Crackle, Pitch = Near(r, 1200, 0.1), Filter = FilterMode.BandPass, Cutoff = 5000, Attack = 0.2, Hold = 0.4, Decay = 0.3, Gain = 0.4 },
+            Bell(0.05, Near(r, 660, 0.03), 0.8, 0.2, 2.7, 1.1))
+        {
+            Reverb = new(0.35, 0.75),
+        },
         // A charging body slamming into stone: a heavy thud, an iron clang ringing off and chips skittering.
         SoundCue.Slam => new(
             -23,

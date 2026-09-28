@@ -285,7 +285,7 @@ public class EnemyTests
         {
             arena.Step();
             var at = arena.World.Get<Position>(enemy);
-            foreach (var (x, y, damage) in arena.Bodies.Burns)
+            foreach (var (x, y, damage) in arena.Bodies.Wounds)
             {
                 Assert.Equal((at.CellX, at.CellY), (x, y));
                 reported += damage;
@@ -307,7 +307,7 @@ public class EnemyTests
             var at = arena.World.Get<Position>(arena.TheWizard);
             arena.Layer.Place(at.CellX, at.CellY, MaterialId.Fire);
             arena.Step();
-            Assert.Empty(arena.Bodies.Burns);
+            Assert.Empty(arena.Bodies.Wounds);
             wizardBurned |= arena.WizardHealth.Burning > 0;
             cinderlingBurned |= arena.World.Get<Health>(cinderling).Burning > 0;
         }

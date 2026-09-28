@@ -40,6 +40,9 @@ public static class Palette
     /// <summary>Cinder and ash: the warm charcoal of the Ember Depths' dead, from burnt black to pale ash.</summary>
     public static readonly Ramp Cinder = Ramp.Of(0x140e10, 0x261a1a, 0x3a2a28, 0x544038, 0x76604e, 0x9e8a76, 0xc8b8a4);
 
+    /// <summary>Lightning: the electric blue of the Storm Foundry, from a deep night blue to a blue-white arc.</summary>
+    public static readonly Ramp Storm = Ramp.Of(0x10183a, 0x1e3070, 0x3656b8, 0x6a8cf0, 0xa8c4ff, 0xe0ecff);
+
     public static readonly Ramp Panel = Ramp.Of(0x0c0a14, 0x14101e, 0x1c1628, 0x282036, 0x3a3048, 0x564866);
 
     /// <summary>The two colors of a hit flash, shade then light: tinted near-whites, so pure white stays for tiny sparks.</summary>
@@ -49,7 +52,7 @@ public static class Palette
     public static IReadOnlyList<Rgba32> Colors { get; } =
     [
         Outline,
-        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Grave, Cinder, Arcane, Panel, Flash, Bile, Threat }
+        .. new[] { Night, Robe, Hat, Gold, Skin, Bone, Wood, Fire, Frost, Stone, Moss, Blood, Rust, Grave, Cinder, Storm, Arcane, Panel, Flash, Bile, Threat }
             .SelectMany(r => Enumerable.Range(0, r.Count).Select(i => r[i])),
     ];
 }
