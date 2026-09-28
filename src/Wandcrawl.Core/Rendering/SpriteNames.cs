@@ -23,6 +23,54 @@ public static class SpriteNames
     public const int EnemyFrames = 2;
     public const int BrazierFrames = 2;
 
+    /// <summary>Frames of the Trapdoor, from shut to swung up open.</summary>
+    public const int TrapdoorFrames = 4;
+
+    /// <summary>Frames of the Hero facing each way: standing, then the four of its walk.</summary>
+    public const int HeroFrames = 1 + WizardWalkFrames;
+
+    /// <summary>The Hero from behind with its sword raised for the blow that fells the Wizard.</summary>
+    public const string HeroStrike = "hero-strike";
+
+    /// <summary>The Wizard struck down, lying on its back.</summary>
+    public const string WizardFallen = "fallen-wizard";
+
+    /// <summary>The Wizard still lying struck down, its eyes burning again as it wakes.</summary>
+    public const string WizardWaking = "waking-wizard";
+
+    /// <summary>The Hero from behind at the end of its blow, the sword swung down across it.</summary>
+    public const string HeroSwing = "hero-swing";
+
+    /// <summary>The Wizard's throne of black stone, horned, on the dais of the Hub.</summary>
+    public const string Throne = "throne";
+
+    /// <summary>Stages of the Wizard's hoard as the Hero takes it: whole, half gone, a scatter, and what the Hero left.</summary>
+    public const int HoardStages = 4;
+
+    /// <summary>A square pillar of dark stone standing over its block.</summary>
+    public const string Pillar = "pillar";
+
+    /// <summary>Stage <paramref name="stage"/> of the Wizard's hoard, from 0 whole to <see cref="HoardStages"/> - 1 looted.</summary>
+    public static string Hoard(int stage) => string.Create(CultureInfo.InvariantCulture, $"hoard-{stage}");
+
+    /// <summary>The Wizard kneeling, pushing up from the floor as it rises.</summary>
+    public const string WizardKneeling = "kneeling-wizard";
+
+    /// <summary>A hooded, horned guardian carved in dark stone on its plinth, flanking the throne.</summary>
+    public const string HornedStatue = "horned-statue";
+
+    /// <summary>The ritual seal set in the floor before the throne, lying flat.</summary>
+    public const string Seal = "seal";
+
+    /// <summary>A length of the crimson runner down the aisle, lying flat; lengths meet end to end.</summary>
+    public const string Runner = "runner";
+
+    /// <summary>A stained-glass window high in a north wall.</summary>
+    public const string HallWindow = "hall-window";
+
+    /// <summary>Flat on the ground: a splash of dried blood.</summary>
+    public const string Blood = "blood";
+
     /// <summary>Projectile Sprites face one of eight directions, clockwise from east (y grows downward).</summary>
     public const int ProjectileDirections = 8;
 
@@ -79,10 +127,16 @@ public static class SpriteNames
     public static IReadOnlyList<string> ProjectileLooks { get; } = [SparkLook, BurstLook, LightningLook, FireballLook];
 
     /// <summary>The Sprite names of the enemies, each drawn in <see cref="EnemyFrames"/> walk frames and a hit flash.</summary>
-    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich"];
+    public static IReadOnlyList<string> Enemies { get; } = ["chaser", "runner", "spitter", "brood-mother", "cinderling", "slag-brute", "ash-wraith", "cinder-colossus", "shardling", "frost-wisp", "rime-hurler", "rime-lich", "tomb-shroud", "dune-lurker", "sand-seer", "hollow-pharaoh"];
 
-    /// <summary>The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>): the Bosses.</summary>
-    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich"];
+    /// <summary>The Bosses' Sprites.</summary>
+    public static IReadOnlyList<string> Bosses { get; } = ["brood-mother", "cinder-colossus", "rime-lich", "hollow-pharaoh"];
+
+    /// <summary>
+    /// The enemies also drawn rearing for an attack (<see cref="EnemyWindup"/>) and fallen (<see cref="EnemyDead"/>):
+    /// the Bosses, and the Sunken Tombs' own, whose fallen frame is a heap of wrappings or a back showing above the sand.
+    /// </summary>
+    public static IReadOnlyList<string> Posed { get; } = [.. Bosses, "tomb-shroud", "dune-lurker", "sand-seer"];
 
     /// <summary>Frames of the flame of a wall torch and of a cluster of candles.</summary>
     public const int FlameFrames = 2;
@@ -217,6 +271,19 @@ public static class SpriteNames
             Enumerable.Range(0, WizardIdleFrames).Select(f => Wizard(facing, false, f))
                 .Concat(Enumerable.Range(0, WizardWalkFrames).Select(f => Wizard(facing, true, f))));
 
+    /// <summary>Frame <paramref name="frame"/> of a bronze bowl of fire on a stone pedestal.</summary>
+    public static string FireBowl(int frame) => string.Create(CultureInfo.InvariantCulture, $"fire-bowl-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of an iron candelabra of three candles.</summary>
+    public static string Candelabra(int frame) => string.Create(CultureInfo.InvariantCulture, $"candelabra-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of the Hero facing <paramref name="facing"/>: 0 standing, 1 to 4 its walk.</summary>
+    public static string Hero(WizardFacing facing, int frame) =>
+        string.Create(CultureInfo.InvariantCulture, $"hero-{Kebab(facing.ToString())}-{frame}");
+
+    /// <summary>Frame <paramref name="frame"/> of the Trapdoor in the floor of the Wizard's throne hall; frame 0 is shut.</summary>
+    public static string Trapdoor(int frame) => string.Create(CultureInfo.InvariantCulture, $"trapdoor-{frame}");
+
     /// <summary>The pale flash of a Wizard frame, with its silhouette, shown for a moment after the Wizard is hurt.</summary>
     public static string WizardHit(WizardFacing facing, bool walking, int frame) => Wizard(facing, walking, frame) + "-hit";
 
@@ -339,7 +406,7 @@ public static class SpriteNames
             }
 
             names.Add(EnemyHit(enemy));
-            if (Bosses.Contains(enemy))
+            if (Posed.Contains(enemy))
             {
                 names.AddRange([EnemyWindup(enemy), EnemyDead(enemy)]);
             }
@@ -388,6 +455,31 @@ public static class SpriteNames
         }
 
         names.Add(DoorSeal);
+        names.AddRange([WizardFallen, WizardWaking, WizardKneeling, HeroStrike, HeroSwing, Throne, HornedStatue, Seal, Runner, HallWindow, Blood, Pillar]);
+        for (var stage = 0; stage < HoardStages; stage++)
+        {
+            names.Add(Hoard(stage));
+        }
+
+        for (var f = 0; f < FlameFrames; f++)
+        {
+            names.Add(FireBowl(f));
+            names.Add(Candelabra(f));
+        }
+
+        foreach (var facing in Enum.GetValues<WizardFacing>())
+        {
+            for (var f = 0; f < HeroFrames; f++)
+            {
+                names.Add(Hero(facing, f));
+            }
+        }
+
+        for (var f = 0; f < TrapdoorFrames; f++)
+        {
+            names.Add(Trapdoor(f));
+        }
+
         names.AddRange([StairWell, StairRim, StairWard, StairPost, StairPostDark]);
         for (var f = 0; f < StairSigilFrames; f++)
         {

@@ -3,7 +3,7 @@ using Wandcrawl.Core.Rendering;
 
 namespace Wandcrawl.Core.Floors;
 
-/// <summary>The base game's Room Maps, the Room kinds a Floor rolls, each built by hand around one idea (see <see cref="RoomMap"/> for the glyphs): Floor 1's, then the Ember Depths of Floor 2, then the Rime Hollows of Floor 3.</summary>
+/// <summary>The base game's Room Maps, the Room kinds a Floor rolls, each built by hand around one idea (see <see cref="RoomMap"/> for the glyphs): Floor 1's, then the Ember Depths of Floor 2, the Rime Hollows of Floor 3 and the Sunken Tombs of Floor 4 (<see cref="SunkenTombMaps"/>).</summary>
 internal static class RoomMaps
 {
     public static IEnumerable<RoomMap> All()
@@ -1837,5 +1837,10 @@ internal static class RoomMaps
             Mood = AmbientLight.Even(new(70, 100, 128), new(180, 208, 224)),
             Drips = 90,
         };
+
+        foreach (var map in SunkenTombMaps.All())
+        {
+            yield return map;
+        }
     }
 }

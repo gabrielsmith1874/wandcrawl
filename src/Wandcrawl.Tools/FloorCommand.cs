@@ -103,7 +103,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
             host.Step(TickInput.Idle with { Actions = InputActions.Confirm });
         }
 
-        var down = new FloorPilot();
+        var down = new FloorPilot(kinds: Content.Base.Enemies);
         while ((scene.Floor.Depth < Depth || scene.Cleared > 0) && !scene.Over)
         {
             if (host.Tick >= MostTicks * Depth)
@@ -121,7 +121,7 @@ public sealed record FloorCommand(ulong Seed, string Out, int Depth, int Room, i
         }
 
         var route = FloorRoute.Between(plan, plan.Start, Room);
-        var pilot = new FloorPilot(Room);
+        var pilot = new FloorPilot(Room, Content.Base.Enemies);
         var frame = Framebuffer.CreateWorld();
         while ((Fight ? !pilot.Done : !route.Done || Locked(scene.Floor)) && scene.Cleared == 0 && !scene.Over)
         {

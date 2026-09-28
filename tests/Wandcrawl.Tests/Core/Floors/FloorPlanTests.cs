@@ -13,7 +13,7 @@ public class FloorPlanTests
 {
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
 
-    public static TheoryData<ulong, int, string> Arenas => [.. ((ulong[])[1, 2, 3, 17, 99]).SelectMany(s => (IEnumerable<(ulong, int, string)>)[(s, 1, RoomKind.BroodNest), (s, 2, RoomKind.Crucible), (s, 3, RoomKind.RimeSanctum)])];
+    public static TheoryData<ulong, int, string> Arenas => [.. ((ulong[])[1, 2, 3, 17, 99]).SelectMany(s => (IEnumerable<(ulong, int, string)>)[(s, 1, RoomKind.BroodNest), (s, 2, RoomKind.Crucible), (s, 3, RoomKind.RimeSanctum), (s, 4, RoomKind.PharaohsVault)])];
 
     [Theory]
     [MemberData(nameof(Seeds))]
@@ -148,11 +148,26 @@ public class FloorPlanTests
         Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 1000, "The sanctum has too few pillars.");
     }
 
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_pharaohs_vault_is_sand_to_swim_through_with_obelisks_a_ring_of_glass_pools_of_oil_and_spark_coils(ulong seed)
+    {
+        var vault = new FloorChunks(seed, Content.Base).Structures(4).OfType<PharaohsVaultScript>().Single();
+        var inside = vault.Shape.Inside;
+        var cells = Enumerable.Range(inside.Top, inside.Height).SelectMany(y => Enumerable.Range(inside.Left, inside.Width).Select(x => vault.CellAt(x, y, default))).ToList();
+
+        Assert.True(cells.Count(c => c.Material == MaterialId.Sand) * 2 > cells.Count, "The vault is not mostly sand.");
+        Assert.True(cells.Count(c => c.Material == MaterialId.Glass) >= 500, "The vault's ring of glass is too small.");
+        Assert.True(cells.Count(c => c.Material == MaterialId.Oil) >= 1500, "The vault has too little oil.");
+        Assert.True(cells.Count(c => FootingCatalog.Of(c).Impassable) >= 800, "The vault has too few obelisks.");
+        Assert.InRange(vault.Vents.Count(v => v.Material == MaterialId.Spark), 1, 2);
+    }
+
     [Fact]
     public void Every_floor_rolls_every_room_kind_of_its_own_and_none_of_another_floors()
     {
         var kinds = Content.Base.RoomKinds;
-        Assert.Equal(3, Content.Base.LastFloor);
+        Assert.Equal(4, Content.Base.LastFloor);
         for (var depth = 1; depth <= Content.Base.LastFloor; depth++)
         {
             var seen = Enumerable.Range(1, 16).SelectMany(s => FloorPlan.Generate((ulong)s, Content.Base, depth).Rooms.Select(r => r.Kind)).ToHashSet();

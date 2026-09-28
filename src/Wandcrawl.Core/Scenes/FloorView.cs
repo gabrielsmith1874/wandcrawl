@@ -94,13 +94,14 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
     public Box IntroTitle { get; private set; } = new(0, 0, -1, -1);
 
     /// <summary>
-    /// A Boss Intro: letterbox bars <paramref name="shown"/>/256 of the way in, and the Boss's
-    /// <paramref name="name"/> large over the lower bar with its <paramref name="epithet"/> in it, at
-    /// <paramref name="title"/>/256, a violet rule between them drawn out as the name comes in.
+    /// A Boss Intro: letterbox bars <paramref name="bars"/> rows deep, <paramref name="shown"/>/256 of the way in, and the
+    /// Boss's <paramref name="name"/> large over the lower bar with its <paramref name="epithet"/> in it, typed out to
+    /// <paramref name="title"/>/256 of their letters at full value (a dither would break the small letters up), a
+    /// violet rule between them drawn out as the name comes in.
     /// </summary>
-    public void DrawIntro(Framebuffer target, string name, string epithet, Rgba32 rule, int shown, int title)
+    public void DrawIntro(Framebuffer target, string name, string epithet, Rgba32 rule, int shown, int title, int bars = BossIntro.Bars)
     {
-        IntroRows = BossIntro.Bars * shown / 256;
+        IntroRows = bars * shown / 256;
         target.FillRect(0, 0, target.Width, IntroRows, UiDraw.Shadow);
         target.FillRect(0, target.Height - IntroRows, target.Width, IntroRows, UiDraw.Shadow);
         IntroTitle = new Box(0, 0, -1, -1);
@@ -111,23 +112,26 @@ internal sealed class FloorView(UiArt art, Registry<RoomKindId, RoomKind> kinds)
 
         const int Scale = 3;
         var middle = target.Width / 2;
-        var top = target.Height - BossIntro.Bars - (TinyFont.Height * Scale) - 6;
+        var top = target.Height - bars - (TinyFont.Height * Scale) - 6;
         var width = TinyFont.Width(name, Scale);
         // A dark band under the name joins the lower bar, so the Room's clutter never shows between its letters.
-        for (var y = top - 4; y < target.Height - IntroRows; y++)
+        // Dark at once, so no letter ever floats without its plate.
+        for (var y = top - 10; y < target.Height - IntroRows; y++)
         {
             for (var x = middle - (width / 2) - 8; x < middle + (width / 2) + 8; x++)
             {
-                target.Blend(x, y, UiDraw.Shadow, title * 200 / 256);
+                target.Blend(x, y, UiDraw.Shadow, Math.Min(200, title * 4 * 200 / 256));
             }
         }
 
-        TinyFont.Draw(target, name, middle - (width / 2) + Scale, top + Scale, UiDraw.Shadow, Scale, title);
-        TinyFont.Draw(target, name, middle - (width / 2), top, UiDraw.Gold, Scale, title);
+        var typed = name.AsSpan(0, (name.Length * title + 255) / 256);
+        TinyFont.Draw(target, typed, middle - (width / 2) + Scale, top + Scale, UiDraw.Shadow, Scale);
+        TinyFont.Draw(target, typed, middle - (width / 2), top, UiDraw.Gold, Scale);
         var half = width * title / 512;
         target.FillRect(middle - half, top + (TinyFont.Height * Scale) + 3, 2 * half, 1, rule);
-        TinyFont.DrawCentered(target, epithet, middle, target.Height - BossIntro.Bars + 9, UiDraw.Ink, 1, title);
-        IntroTitle = new Box(middle - (width / 2) - 8, top - 4, middle + (width / 2) + 8, target.Height - 1);
+        var line = TinyFont.Width(epithet);
+        TinyFont.Draw(target, epithet.AsSpan(0, (epithet.Length * title + 255) / 256), middle - (line / 2), target.Height - bars + ((bars - TinyFont.Height) / 2), UiDraw.Ink);
+        IntroTitle = new Box(middle - (width / 2) - 8, top - 10, middle + (width / 2) + 8, target.Height - 1);
     }
 
     /// <summary>

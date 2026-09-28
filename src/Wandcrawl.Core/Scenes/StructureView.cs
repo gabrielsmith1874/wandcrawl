@@ -47,6 +47,16 @@ internal sealed class StructureView
         _looks[(int)PropKind.Stalagmite] = new(One(SpriteNames.Stalagmite), -1, SpriteLayer.Standing, 3, Shade.Tall, default);
         _looks[(int)PropKind.Mushrooms] = new(One(SpriteNames.Mushrooms), -1, SpriteLayer.Standing, 0, none, new(22, new(80, 190, 220), 150, -3, 0));
         _looks[(int)PropKind.Reeds] = new(One(SpriteNames.Reeds), -1, SpriteLayer.Standing, 0, none, default);
+        // The throne glows warm in its own light, so the dais is the brightest part of the hall.
+        _looks[(int)PropKind.Throne] = new(One(SpriteNames.Throne), -1, SpriteLayer.Standing, 12, Shade.Tall, new(44, fire, 170, 6, 0));
+        _looks[(int)PropKind.Pillar] = new(One(SpriteNames.Pillar), -1, SpriteLayer.Standing, 8, Shade.Tall, default);
+        _looks[(int)PropKind.HornedStatue] = new(One(SpriteNames.HornedStatue), -1, SpriteLayer.Standing, 10, Shade.Tall, default);
+        _looks[(int)PropKind.FireBowl] = new(Frames(SpriteNames.FireBowl, SpriteNames.FlameFrames), -1, SpriteLayer.Standing, 6, Shade.Low, new(64, fire, 185, -2, 22));
+        _looks[(int)PropKind.Candelabra] = new(Frames(SpriteNames.Candelabra, SpriteNames.FlameFrames), -1, SpriteLayer.Standing, 0, none, new(40, LightColors.Dimmed(LightColors.Candle, 190), 200, -2, 18));
+        _looks[(int)PropKind.HallWindow] = new(One(SpriteNames.HallWindow), -1, SpriteLayer.Scenery, 0, none, new(52, LightColors.Dimmed(LightColors.Moon, 200), 160, 14, 0));
+        _looks[(int)PropKind.Seal] = new(One(SpriteNames.Seal), -1, SpriteLayer.Ground, 0, none, default);
+        _looks[(int)PropKind.Runner] = new(One(SpriteNames.Runner), -1, SpriteLayer.Ground, 0, none, default);
+        _looks[(int)PropKind.Blood] = new(One(SpriteNames.Blood), -1, SpriteLayer.Ground, 0, none, default);
         _looks[(int)PropKind.EggSac] = new(One(SpriteNames.EggSac), -1, SpriteLayer.Standing, 4, Shade.Low, default);
         _looks[(int)PropKind.Stall] = new(One(SpriteNames.Stall), -1, SpriteLayer.Standing, Shop.Apart + 16, Shade.Low, default);
         _looks[(int)PropKind.Shopkeeper] = new(Frames(SpriteNames.Shopkeeper, SpriteNames.ShopkeeperFrames), -1, SpriteLayer.Standing, 0, none, default);
