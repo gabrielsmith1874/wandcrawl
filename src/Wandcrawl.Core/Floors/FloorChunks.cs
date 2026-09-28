@@ -7,12 +7,11 @@ namespace Wandcrawl.Core.Floors;
 
 /// <summary>
 /// The Material Layer's source for a whole run of Floors: Floor n is laid out from its own seed, drawn
-/// from the run seed and n, and lies <see cref="Stride"/> Cells east of Floor n - 1, in solid rock (a Floor no
-/// Room kind is rolled on is all rock, and the run goes past it). A
+/// from the run seed and n, and lies <see cref="Stride"/> Cells east of Floor n - 1, in solid rock. A
 /// pure function of the run seed and the chunk, however far the run has gone, so a chunk regenerated
 /// later comes out the same. Plans are made on first use and kept. The chunks a Room or Passage
 /// touches are kept once generated, so walking into them, leaving them behind and opening Doors never
-/// builds them twice; <see cref="Prepare"/> builds them ahead of need.
+/// builds them twice; <see cref="Prepare"/> builds them ahead of need. The stretch of a Floor with no Room kinds is solid rock.
 /// </summary>
 public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
 {
@@ -20,7 +19,8 @@ public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
     public const int Stride = 64 * ChunkCoord.Size;
 
     private readonly RockChunks _rock = new();
-    private readonly Dictionary<int, Built> _floors = [];
+    // Null for a Floor with no Room kinds, whose stretch of the world is solid rock.
+    private readonly List<Built?> _floors = [];
 
     /// <summary>The seed Floor <paramref name="depth"/> of the run is laid out from.</summary>
     public static ulong SeedOf(ulong seed, int depth)
@@ -33,23 +33,27 @@ public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
     }
 
     /// <summary>The plan of Floor <paramref name="depth"/>, from 1.</summary>
-    public FloorPlan Plan(int depth) => Floor(depth).Plan;
+    public FloorPlan Plan(int depth) => Laid(depth).Plan;
 
     /// <summary>The Structures of Floor <paramref name="depth"/>: its Rooms and Passages.</summary>
-    public IReadOnlyList<StructureScript> Structures(int depth) => Floor(depth).Layout.Structures;
+    public IReadOnlyList<StructureScript> Structures(int depth) => Laid(depth).Layout.Structures;
 
     // Called only from the Material Layer's main thread (restores, aging and rewrites), so the cache needs no lock.
     public void Generate(ulong seed, ChunkCoord coord, Span<Cell> cells)
     {
         var depth = (coord.OriginX / Stride) + 1;
-        if (coord.OriginX < 0 || coord.OriginY < 0 || coord.OriginY >= FloorPlan.Rows * FloorPlan.BayHeight || coord.OriginX % Stride >= FloorPlan.Columns * FloorPlan.BayWidth
-            || !content.Floors.Contains(depth))
+        if (coord.OriginX < 0 || coord.OriginY < 0 || coord.OriginY >= FloorPlan.Rows * FloorPlan.BayHeight || coord.OriginX % Stride >= FloorPlan.Columns * FloorPlan.BayWidth)
         {
             _rock.Generate(seed, coord, cells);
             return;
         }
 
-        var floor = Floor(depth);
+        if (Floor(depth) is not { } floor)
+        {
+            _rock.Generate(seed, coord, cells);
+            return;
+        }
+
         if (floor.Kept.TryGetValue(coord, out var kept))
         {
             kept.CopyTo(cells);
@@ -69,7 +73,7 @@ public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
     /// </summary>
     public bool Prepare(int depth, int count)
     {
-        var floor = Floor(depth);
+        var floor = Laid(depth);
         for (; count > 0 && floor.Next < floor.Order.Length; floor.Next++)
         {
             var coord = floor.Order[floor.Next];
@@ -83,29 +87,35 @@ public sealed class FloorChunks(ulong runSeed, Content content) : IChunkSource
         return floor.Next == floor.Order.Length;
     }
 
-    /// <summary>Lets go of the chunks kept for every Floor above Floor <paramref name="depth"/>, once the run has left them; they would be built again if asked for.</summary>
-    public void ReleaseAbove(int depth)
+    /// <summary>Lets go of the chunks kept for Floor <paramref name="depth"/>, once the run has left it; they would be built again if asked for.</summary>
+    public void Release(int depth)
     {
-        foreach (var above in content.Floors.Where(f => f < depth))
+        if (depth >= 1 && depth <= _floors.Count && _floors[depth - 1] is { } floor)
         {
-            if (_floors.TryGetValue(above, out var floor))
-            {
-                floor.Kept.Clear();
-                floor.Next = 0;
-            }
+            floor.Kept.Clear();
+            floor.Next = 0;
         }
     }
 
-    private Built Floor(int depth)
+    private Built Laid(int depth) => Floor(depth) ?? throw new InvalidOperationException($"Floor {depth} has no Room kinds to build it from.");
+
+    private Built? Floor(int depth)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(depth, 1);
-        if (!_floors.TryGetValue(depth, out var floor))
+        while (_floors.Count < depth)
         {
-            var plan = FloorPlan.Generate(SeedOf(runSeed, depth), content, depth, (depth - 1) * Stride);
-            floor = _floors[depth] = new Built(plan, plan.Build(content));
+            var next = _floors.Count + 1;
+            if (!content.HasFloor(next))
+            {
+                _floors.Add(null);
+                continue;
+            }
+
+            var plan = FloorPlan.Generate(SeedOf(runSeed, next), content, next, _floors.Count * Stride);
+            _floors.Add(new Built(plan, plan.Build(content)));
         }
 
-        return floor;
+        return _floors[depth - 1];
     }
 
     private sealed class Built

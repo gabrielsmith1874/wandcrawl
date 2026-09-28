@@ -32,9 +32,10 @@ public readonly record struct EnemySense(Position At, Position Wizard, EnemyKind
 /// What an enemy does on a tick: its step, in sub-Cells before its Footing slows it, the Shot it fires,
 /// if any, and greater acts: a ring or a Wall of Shots, adds summoned, Lobs thrown, a move elsewhere in its
 /// Room. <see cref="Windup"/> marks the tick an attack's Telegraph starts, <see cref="Impact"/> the tick a
-/// charging body slams into a wall, <see cref="Surface"/> the tick a buried body bursts up out of the sand,
-/// <see cref="Vanish"/> the tick a body vanishes in a puff of dust and <see cref="Burst"/> the tick it bursts in
-/// its own attack and dies.
+/// charging body slams into a wall, <see cref="Surface"/> the tick a buried body bursts up out of the sand and
+/// <see cref="Vanish"/> the tick a body vanishes in a puff of dust, <see cref="Burst"/> the tick it bursts in
+/// its own attack and dies. <see cref="Pull"/> drags the Wizard toward it by that many sub-Cells, and <see cref="Sparks"/> sets
+/// Sparks on the open floor that many Cells round its feet, charging the water there.
 /// </summary>
 public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
 {
@@ -57,7 +58,12 @@ public readonly record struct EnemyAct(int MoveX, int MoveY, Shot? Fire = null)
     public bool Surface { get; init; }
 
     public bool Vanish { get; init; }
+
     public bool Burst { get; init; }
+
+    public int Pull { get; init; }
+
+    public int Sparks { get; init; }
 }
 
 /// <summary>
@@ -191,6 +197,20 @@ public abstract class EnemyBrain
     public static bool Burrowable(MaterialId material) => material is MaterialId.Sand or MaterialId.Ash;
     /// <summary>Whether <paramref name="self"/> is rooted where it stands: it neither walks nor is pushed by the enemies crowding it.</summary>
     public virtual bool Rooted(in Enemy self) => false;
+
+    /// <summary>Whether <paramref name="self"/> is dragging the Wizard toward it.</summary>
+    public virtual bool Pulling(in Enemy self) => false;
+
+    /// <summary>The Shot's velocity at <paramref name="angle"/> (in <see cref="Turns.Whole"/> units, 0 straight up, clockwise) and <paramref name="speed"/>.</summary>
+    protected static (int X, int Y) Along(int angle, int speed)
+    {
+        var (sin, cos) = IntMath.SinCos(((angle % Turns.Whole) + Turns.Whole) % Turns.Whole);
+        return ((int)IntMath.Scale(speed, sin), -(int)IntMath.Scale(speed, cos));
+    }
+
+    /// <summary>The ring of <paramref name="spokes"/> Shots round, left only with those within half of <paramref name="arc"/> of <paramref name="middle"/>: a fan to draw as a Telegraph.</summary>
+    protected static RingOfShots Fan(int middle, int arc, int spokes, int speed) =>
+        new(spokes, middle, middle + (Turns.Whole / 2), Turns.Whole - arc, speed, 1);
 
     /// <summary>A step of <paramref name="speed"/> along (dx, dy); blocked a while, a step aside, round the wall in the way.</summary>
     protected static EnemyAct Walk(ref Enemy self, in EnemySense sense, long dx, long dy, int speed)
@@ -639,6 +659,234 @@ public sealed class OrbitBrain : EnemyBrain
                 var lean = Math.Clamp((sense.Distance - (Orbit * Position.SubCells)) * 256L / (24 * Position.SubCells), -256, 256);
                 return Walk(ref self, sense, (-dy * self.Side * 256) + (dx * lean), (dx * self.Side * 256) + (dy * lean), sense.Kind.Speed);
         }
+    }
+}
+
+/// <summary>
+/// Hops at the Wizard like a forking bolt: it crackles in place <see cref="Between"/> ticks, then crouches
+/// <see cref="Windup"/> ticks (its Telegraph: the line of its hop drawn, following the Wizard until the last
+/// <see cref="Lock"/>) and hops <see cref="HopSpeed"/> a tick for <see cref="HopTicks"/> ticks, or until a wall
+/// stops it, an eighth of a turn to one side of the Wizard and the next hop to the other, straight at it once
+/// within <see cref="Straight"/> Cells; it trails Sparks as it hops. <see cref="Enemy.Side"/> is the side of
+/// its next hop, <see cref="Enemy.AimX"/> and <see cref="Enemy.AimY"/> the hop's velocity.
+/// </summary>
+public sealed class HopBrain : EnemyBrain
+{
+    public const byte Crackle = Start;
+    public const byte Crouch = 2;
+    public const byte Hop = 3;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to hop.</summary>
+    public int Reach { get; init; } = 220;
+
+    public int Windup { get; init; } = 16;
+
+    public int Lock { get; init; } = 6;
+
+    public int HopSpeed { get; init; } = Position.SubCells * 3;
+
+    public int HopTicks { get; init; } = 12;
+
+    public int Straight { get; init; } = 40;
+
+    public (int Least, int Most) Between { get; init; } = (40, 70);
+
+    public override (int Least, int Most) Opening => (30, 70);
+
+    public override int Telegraph(in Enemy self) => self.Phase == Crouch ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override bool Rushing(in Enemy self) => self.Phase == Hop;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        switch (self.Phase)
+        {
+            case Crouch:
+                if (self.Timer > Lock)
+                {
+                    var aside = sense.Distance <= Straight * Position.SubCells ? 0 : self.Side * Turns.Whole / 8;
+                    (self.AimX, self.AimY) = Along(IntMath.Angle(sense.ToWizardX, sense.ToWizardY) + aside, HopSpeed);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Timer, self.Stuck, self.Side) = (Hop, HopTicks, 0, -self.Side);
+                }
+
+                return EnemyAct.Still;
+            case Hop:
+                if (--self.Timer <= 0 || self.Stuck > 0)
+                {
+                    (self.Phase, self.Cooldown) = (Crackle, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+                    return EnemyAct.Still;
+                }
+
+                return new EnemyAct(self.AimX, self.AimY) { Sparks = 1 };
+            default:
+                if (self.Side == 0)
+                {
+                    self.Side = sense.Rng.NextBool() ? 1 : -1;
+                }
+
+                if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+                {
+                    (self.Phase, self.Timer) = (Crouch, Windup);
+                }
+
+                return EnemyAct.Still;
+        }
+    }
+}
+
+/// <summary>
+/// Keeps <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard, and when it may, charges for
+/// <see cref="Windup"/> ticks (its Telegraph: the fan of its sweep drawn, <see cref="Arc"/> wide round the
+/// Wizard, following it until the last <see cref="Lock"/>), then sweeps a stream of Shots across that fan,
+/// one every <see cref="Every"/> ticks for <see cref="SweepTicks"/>, from one edge to the other.
+/// <see cref="Enemy.AimX"/> holds the angle the sweep starts at, <see cref="Enemy.AimY"/> the way it turns.
+/// </summary>
+public sealed class SweepBrain : EnemyBrain
+{
+    public const byte Plant = Start;
+    public const byte Charge = 2;
+    public const byte Sweep = 3;
+
+    public int Near { get; init; } = 70;
+
+    public int Far { get; init; } = 140;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to charge.</summary>
+    public int Reach { get; init; } = 200;
+
+    public int Windup { get; init; } = 40;
+
+    public int Lock { get; init; } = 10;
+
+    /// <summary>How wide its sweep is, in <see cref="Turns.Whole"/> units.</summary>
+    public int Arc { get; init; } = Turns.Whole / 4;
+
+    public int SweepTicks { get; init; } = 64;
+
+    public int Every { get; init; } = 8;
+
+    public (int Least, int Most) Between { get; init; } = (100, 160);
+
+    public int ShotSpeed { get; init; } = Position.SubCells * 5 / 4;
+
+    public int ShotDamage { get; init; } = 1;
+
+    public override int Telegraph(in Enemy self) => self.Phase switch
+    {
+        Charge => (Windup - self.Timer) * 256 / Windup,
+        Sweep => 256,
+        _ => -1,
+    };
+
+    public override RingOfShots? RingAhead(in Enemy self) => self.Phase == Charge ? Fan(self.AimX + (self.AimY * Arc / 2), Arc, 16, ShotSpeed) : null;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        switch (self.Phase)
+        {
+            case Charge:
+                if (self.Timer > Lock)
+                {
+                    self.AimX = IntMath.Angle(sense.ToWizardX, sense.ToWizardY) - (self.AimY * Arc / 2);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Timer) = (Sweep, SweepTicks);
+                }
+
+                return EnemyAct.Still;
+            case Sweep:
+                var done = SweepTicks - self.Timer;
+                Shot? shot = null;
+                if (done % Every == 0)
+                {
+                    var (vx, vy) = Along(self.AimX + (self.AimY * Arc * done / SweepTicks), ShotSpeed);
+                    shot = new Shot(vx, vy, ShotDamage);
+                }
+
+                if (--self.Timer <= 0)
+                {
+                    (self.Phase, self.Cooldown) = (Plant, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+                }
+
+                return new(0, 0, shot);
+            default:
+                if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+                {
+                    (self.Phase, self.Timer, self.AimY) = (Charge, Windup, sense.Rng.NextBool() ? 1 : -1);
+                    self.AimX = IntMath.Angle(sense.ToWizardX, sense.ToWizardY) - (self.AimY * Arc / 2);
+                    return EnemyAct.Still;
+                }
+
+                return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
+        }
+    }
+}
+
+/// <summary>
+/// Keeps <see cref="Near"/> to <see cref="Far"/> Cells from the Wizard, and when it may, charges for
+/// <see cref="Windup"/> ticks (its Telegraph), over the last <see cref="PullTicks"/> of them dragging the
+/// Wizard toward it by <see cref="PullSpeed"/> a tick while within <see cref="Reach"/> Cells, then
+/// discharges: a ring of <see cref="Shots"/> Shots all round and Sparks <see cref="SparkRadius"/> Cells
+/// round its feet.
+/// </summary>
+public sealed class PullBrain : EnemyBrain
+{
+    public const byte Lumber = Start;
+    public const byte Charge = 2;
+
+    public int Near { get; init; } = 40;
+
+    public int Far { get; init; } = 90;
+
+    /// <summary>How near the Wizard must be, in Cells, for it to charge and to be dragged.</summary>
+    public int Reach { get; init; } = 120;
+
+    public int Windup { get; init; } = 60;
+
+    public int PullTicks { get; init; } = 44;
+
+    /// <summary>How hard it drags the Wizard, in sub-Cells a tick: under the Wizard's walk, so walking away escapes it.</summary>
+    public int PullSpeed { get; init; } = Position.SubCells * 3 / 10;
+
+    public int Shots { get; init; } = 12;
+
+    public int ShotSpeed { get; init; } = Position.SubCells;
+
+    public int SparkRadius { get; init; } = 12;
+
+    public (int Least, int Most) Between { get; init; } = (120, 180);
+
+    public override int Telegraph(in Enemy self) => self.Phase == Charge ? (Windup - self.Timer) * 256 / Windup : -1;
+
+    public override bool Pulling(in Enemy self) => self.Phase == Charge && self.Timer <= PullTicks;
+
+    public override EnemyAct Think(ref Enemy self, in EnemySense sense)
+    {
+        if (self.Phase == Charge)
+        {
+            var pull = Pulling(self) && sense.Distance <= Reach * Position.SubCells ? PullSpeed : 0;
+            if (--self.Timer > 0)
+            {
+                return EnemyAct.Still with { Pull = pull };
+            }
+
+            (self.Phase, self.Cooldown) = (Lumber, sense.Rng.NextInt(Between.Least, Between.Most + 1));
+            return EnemyAct.Still with { Ring = new RingOfShots(Shots, IntMath.Angle(sense.ToWizardX, sense.ToWizardY), 0, 0, ShotSpeed, 1), Sparks = SparkRadius };
+        }
+
+        if (--self.Cooldown <= 0 && sense.Distance <= Reach * Position.SubCells)
+        {
+            (self.Phase, self.Timer) = (Charge, Windup);
+            return EnemyAct.Still;
+        }
+
+        return Keep(ref self, sense, Near, Far, sense.Kind.Speed);
     }
 }
 
