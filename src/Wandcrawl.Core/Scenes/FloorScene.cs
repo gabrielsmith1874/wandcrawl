@@ -31,7 +31,7 @@ namespace Wandcrawl.Core.Scenes;
 /// run opens on the Spell Choice, which holds the world in a Standstill until the Wizard's Wand has its one
 /// Starting Spell. The Wizard casts its Wand along the Aim, takes the Spells on the Floor's Pedestals into it, and edits it
 /// on the Wand Editing Screen, which holds the world in a Standstill while it is open. When its Health
-/// runs out the run is over, and the Game Over screen waits for the player to ask for the next. Slain enemies drop
+/// runs out the run is over, and the Game Over screen waits for the player to go back to the Hub. Slain enemies drop
 /// Gold, which the Wizard keeps for the run and spends in the Shop of each Floor on its Spells and a Heart. The
 /// camera follows the Wizard everywhere, leaning toward the pointer; a minimap in the
 /// corner shows the Rooms discovered so far.
@@ -312,7 +312,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
     /// <summary>Enemies slain this run.</summary>
     public int Slain => _slain;
 
-    public bool RestartRequested { get; private set; }
+    public string? NextScene { get; private set; }
 
     /// <summary>The Floor's Encounters.</summary>
     public EncounterSystem Encounters => _encounters;
@@ -367,7 +367,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
             _advanced = false;
             _over = Math.Min(_over + 1, GameOverTicks);
             // A confirm that comes with a dodge is Space, mashed to blink in the fight just lost: only Enter, pad A or a click restarts.
-            RestartRequested = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
+            var asked = _over >= GameOverTicks && ((input.Has(InputActions.Confirm) && !input.Has(InputActions.Dodge)) || input.Has(InputActions.PointerPressed));
+            NextScene = asked ? HubScene.Name : null;
             _ticks++;
             _feel.Step(_ticks, input, false);
             return;
@@ -450,6 +451,14 @@ public sealed class FloorScene : IPlayScene, IDisposable
             if (what == EnemyEvent.Impact)
             {
                 _enemyView.Slam(where, kind);
+            }
+            else if (what == EnemyEvent.Surfaced)
+            {
+                _enemyView.Erupt(where, kind);
+            }
+            else if (what == EnemyEvent.Vanished)
+            {
+                _enemyView.Puff(where, kind);
             }
         }
 
@@ -803,7 +812,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         foreach (var (what, x, y, kind) in _health.Events)
         {
             var slain = kind is { } k ? _run.Content.Enemies[k].SlainCue : SoundCue.Slain;
-            Cues.Raise(what switch { BodyEvent.Slain => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
+            Cues.Raise(what switch { BodyEvent.Slain or BodyEvent.Downed => slain, BodyEvent.Ignited => SoundCue.Ignite, _ => SoundCue.Steam }, x - wizard.CellX, y - wizard.CellY);
         }
 
         foreach (var (what, at, id) in _enemies.Events)
@@ -815,6 +824,8 @@ public sealed class FloorScene : IPlayScene, IDisposable
                 EnemyEvent.Windup => kind.WindupCue,
                 EnemyEvent.Summoned => SoundCue.Spawn,
                 EnemyEvent.Impact => SoundCue.Slam,
+                EnemyEvent.Surfaced => SoundCue.BossLand,
+                EnemyEvent.Vanished => SoundCue.Blink,
                 _ => SoundCue.Spit,
             };
             if (cue is { } heard)

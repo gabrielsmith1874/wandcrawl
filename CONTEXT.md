@@ -64,8 +64,8 @@ Anything in the world that is not a Cell, such as the Wizard, enemies and Projec
 _Avoid_: Actor, object
 
 **Wizard**:
-The character the player controls; there is one player. The player moves the Wizard, aims its Wand and casts.
-_Avoid_: Hero, player (when meaning the Entity), avatar
+The character the player controls; there is one player. The dungeon's old master, the Dreadlord, beaten by the Hero. The player moves the Wizard, aims its Wand and casts.
+_Avoid_: player (when meaning the Entity), avatar
 
 **Blink**:
 The Wizard's vanishing leap along the way it moves, or along the Aim when standing. It vanishes for a moment, in which it cannot cast and nothing hurts it, then reappears a short way on; walls and shut Doors stop it, but it crosses a Chasm it does not end over.
@@ -263,11 +263,14 @@ Floor 2: Rooms of rough stone over ash and sand, with pits of burning oil, brims
 **Rime Hollows**:
 Floor 3: Rooms of rough stone over flagstone, with ice, glass crystals, frozen and charged water and marsh gas under a cold blue light, and Enemy Kinds of its own.
 
+**Sunken Tombs**:
+Floor 4: Rooms of masonry over sand, of many sizes, with glass, oil, ash, pyres, spark coils and incense under a gold light, and Enemy Kinds of its own.
+
 **Boss Room**:
 The exit Room of a Floor that has a Boss: the Boss fights there alone, and the Room locks like a guarded Room until it has fallen. A Boss may name its Arena, which the Boss Room is built as.
 
 **Arena**:
-The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible or the Rime Sanctum.
+The Room kind a Boss's Room is built as, made for its fight and never rolled for any other Room, such as the Brood Nest, the Crucible, the Rime Sanctum or the Pharaoh's Vault.
 
 **Brood Nest**:
 The Brood Mother's Arena: a nest as large as the view, with broken pillars to hide behind, pools of oil in its corners, and her eggs and silk everywhere.
@@ -277,6 +280,9 @@ The Cinder Colossus's Arena: a hall as large as the view, with square pillars to
 
 **Rime Sanctum**:
 The Rime Lich's Arena: a hall as large as the view, with square pillars to shelter behind from its spirals, pools of deep water rimmed in ice toward its corners to boil into steam, and a ring of glass round the middle.
+
+**Pharaoh's Vault**:
+The Hollow Pharaoh's Arena: a hall of sand as large as the view, with obelisks to shelter behind from its Walls of Shots, a ring of glass round the middle it cannot swim through, spark coils that glaze more of the sand as the fight goes on, and pools of oil toward its corners.
 
 **Pedestal**:
 A stone stand in some Rooms of a Floor holding a Spell to be found.
@@ -305,6 +311,22 @@ The small map in the corner of the screen showing the Rooms of the Floor discove
 The Floor's map drawn large, opened where the Wizard has Haste, on which picking a cleared Room takes the Wizard there at once.
 _Avoid_: Fast travel, teleport
 
+**Hub**:
+The Wizard's throne hall, where the Hero beat it. The game starts there, and a run over returns there. The Wizard sets off down after what it lost by the Trapdoor.
+_Avoid_: Lobby, town
+
+**Hero**:
+The knight who beat the Wizard in its throne hall, drained its power, took its hoard and went down into the dungeon through the Trapdoor. Seen in the Prologue.
+_Avoid_: Adventurer, knight (as a name)
+
+**Prologue**:
+The game's opening, played in the Hub before the player takes the Wizard: the Hero strikes it down, drains its power, plunders its hoards and leaves by the Trapdoor, and the Wizard rises alone.
+_Avoid_: Cutscene
+
+**Trapdoor**:
+The hatch in the floor of the Hub. The Wizard hops down through it to begin a run.
+_Avoid_: Hatch
+
 ### Combat
 
 **Enemy**:
@@ -327,12 +349,18 @@ The Boss of Floor 2: a hunched stone giant with a furnace in its belly that take
 **Rime Lich**:
 The Boss of Floor 3: a skeletal lich in robes fraying into frost that takes turns at spinning spirals of Shots, lobbing ice and summoning its Adds.
 
+**Hollow Pharaoh**:
+The Boss of Floor 4: a wrapped king under a gold death mask that takes turns at firing Walls of Shots, sinking into the sand to erupt under the Wizard, and summoning its Adds, and is Unbound at half its Health.
+
+**Unbound**:
+Said of a Boss past half its Health that has torn free and fights harder: its attacks come sooner and more at once.
+
 **Stagger**:
 The time a Boss stands stunned after slamming into a wall at the end of a charge, open to the Wizard.
 _Avoid_: Daze
 
 **Boss Intro**:
-The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
+The short scene that plays as a Boss rises in its Room: the view settles on the Room between black bars, the Boss arrives (the Brood Mother drops from the ceiling on a thread of silk and lands with a roar; the Cinder Colossus bursts up through the floor in fire and roars; the Rime Lich gathers out of frost over its sigils and rears with a wail; the Hollow Pharaoh is unearthed as the sand drains away into its sigils and bursts up with a dirge) and its name shows. The Wizard is held meanwhile; a confirm or a click skips to the Boss landing.
 _Avoid_: Cutscene
 
 **Epithet**:
@@ -378,11 +406,17 @@ _Avoid_: I-frames, invincibility
 The shove a hit gives the Wizard or an enemy, away from what hit it, dying away over a few ticks.
 
 **Telegraph**:
-The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, and the ring on the ground where a Lob will land.
+The warning an enemy gives before it acts, so the player can answer it: the ring of sigils where it is about to spawn, the runner's crouch and the line it will dash along, the spitter's swelling and the line it will fire along, the slag brute's heave, the ash wraith's flare with the spokes of the ring of Shots it will burst, the frost wisp's glow and the line it will fire along, the rime hurler's heave, a Boss rearing with the spokes of the ring, fan or spiral of Shots it will fire, the Cinder Colossus bracing with the line it will charge along, the line of a Wall of Shots about to be fired, the ring of cracks where a Buried enemy is about to burst up, and the ring on the ground where a Lob will land.
 
 **Shot**:
 What an enemy fires at the Wizard, such as the spitter's glob of bile. Walls stop it and steam dissolves it. What a Spell puts into the world is a Projectile, never a Shot.
 _Avoid_: Bullet, enemy projectile
+
+**Wall of Shots**:
+A row of Shots an enemy fires side by side, all flying the same way, with a gap left open to slip through.
+
+**Buried**:
+Said of an enemy swimming under sand or ash, out of reach of the Wizard's Spells, only its wake showing, until it surfaces; anything but sand or ash stops it.
 
 **Lob**:
 A glob of a Material an enemy throws, or a Barrage drops, in an arc over everything, landing where it was aimed a moment later: it splashes the Material there as a Deposit and hurts the Wizard it lands on. What a Spell puts into the world is a Projectile, never a Lob.
@@ -394,7 +428,7 @@ Said of the Wizard or an enemy that fire has set alight, or an enemy that has to
 Said of an Enemy Kind that is always Burning yet never hurt by it, such as the cinderling, so it sets alight what burns under its feet. Water puts it out only while it stands in it.
 
 **Game Over**:
-The screen shown when the Wizard's Health runs out. The run is over; the next begins, on a new seed, when the player asks.
+The screen shown when the Wizard's Health runs out. The run is over; the Wizard returns to the Hub, on a new seed, when the player asks.
 
 **Victory**:
 The screen shown when the Wizard reaches the foot of the last Floor's Exit Stairs. The run is won; the next begins, on a new seed, when the player asks.

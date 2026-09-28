@@ -139,7 +139,7 @@ public class FloorSceneTests
     {
         using var host = new SimulationHost(new FloorScene(seed, Content.Base, deck: TestDecks.Fighting));
         var scene = (FloorScene)host.Scene;
-        var pilot = new FloorPilot();
+        var pilot = new FloorPilot(kinds: Content.Base.Enemies);
 
         while (!scene.Over)
         {
@@ -157,7 +157,7 @@ public class FloorSceneTests
             host.Step(press);
         }
 
-        Assert.True(scene.RestartRequested);
+        Assert.Equal(HubScene.Name, scene.NextScene);
         Assert.Equal((Content.Base.LastFloor, at), (scene.Floor.Depth, scene.WizardPosition));
     }
 

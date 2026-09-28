@@ -5,7 +5,7 @@ namespace Wandcrawl.Art.Scripts;
 
 /// <summary>
 /// The Wizard's frame (size and pivot), its <see cref="Gait"/>, the rim light
-/// and outline, the hit flash and the marker ring, run over its look (<see cref="EmberwrightScript"/>).
+/// and outline, the hit flash and the marker ring, run over its look (<see cref="DreadlordScript"/>).
 /// The Wizard faces down, up and to the side (left mirrors it at draw time), with two idle and four
 /// walk frames each. Every frame shares one size and pivot.
 /// </summary>
@@ -28,12 +28,25 @@ internal static class WizardScript
             {
                 var walking = f >= SpriteNames.WizardIdleFrames;
                 var frame = walking ? f - SpriteNames.WizardIdleFrames : f;
-                foreach (var sprite in Finished(SpriteNames.Wizard(facing, walking, frame), EmberwrightScript.Pose(facing, new Gait(walking, frame))))
+                foreach (var sprite in Finished(SpriteNames.Wizard(facing, walking, frame), DreadlordScript.Pose(facing, new Gait(walking, frame))))
                 {
                     yield return sprite;
                 }
             }
         }
+
+        foreach (var waking in (bool[])[false, true])
+        {
+            var fallen = DreadlordScript.Fallen(waking);
+            fallen.Rim(0.35);
+            fallen.Outline(Palette.Outline);
+            yield return new Sprite(waking ? SpriteNames.WizardWaking : SpriteNames.WizardFallen, fallen, 14, 12);
+        }
+
+        var kneeling = DreadlordScript.Kneeling();
+        kneeling.Rim(0.35);
+        kneeling.Outline(Palette.Outline);
+        yield return new Sprite(SpriteNames.WizardKneeling, kneeling, PivotX, PivotY);
 
         // The view queues the marker two Cells behind the feet, so its pivot is two rows above its middle.
         yield return new Sprite(SpriteNames.WizardMarker, Marker(), 9, 1);
