@@ -338,7 +338,7 @@ Every sound is a Sound Script played through the Mixer (ADR 0001). Loudness keep
 - C# on .NET. MonoGame DesktopGL for the shell only. Arch ECS for Entities.
 - Strict determinism: fixed 60 Hz tick, seeded Rng streams, no floating point in simulation, `IntMath` for trigonometry and square roots (ADR 0002).
 - Content is typed C# data in open Registries; the base game is the Mod `wandcrawl` (ADR 0008).
-- Rendering runs at display refresh within a render budget (ADR 0007). Its 2.5 ms p95 render of a new tick is not met with the lighting on; proposed ADR 0010 replaces it with the p95 simulation plus the p95 render of a new tick within 5.5 ms, with the measurements.
+- Rendering runs at display refresh within a render budget (ADR 0007). ADR 0010 holds the p95 simulation plus the p95 render of a new tick within 5.5 ms, 80% of a 144 Hz frame, with the measurements; ADR 0012 holds the Display frame cap to at most 144 Hz.
 
 | Project | Holds |
 |---|---|

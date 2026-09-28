@@ -35,7 +35,13 @@ public sealed class FramePacer
     /// <summary>Real time since the last call, in seconds, for device input that moves by time.</summary>
     public double FrameSeconds { get; private set; }
 
-    /// <summary>Sets the cap: a fixed rate, the display's refresh rate when vsync is off (vsync already paces to it), or none.</summary>
+    /// <summary>Most display frames a second the Display cap allows (ADR 0012), 2.4 renders per tick.</summary>
+    public const int DisplayCapHz = 144;
+
+    /// <summary>
+    /// Sets the cap: a fixed rate, the display's refresh rate at most <see cref="DisplayCapHz"/> for Display (ADR 0012),
+    /// or none. With vsync on, vsync paces Display up to that rate and the pacer holds a faster display to it.
+    /// </summary>
     public void Configure(FrameCap cap, bool vsync, int displayHz)
     {
         var rate = cap switch
@@ -44,7 +50,8 @@ public sealed class FramePacer
             FrameCap.Fps120 => 120,
             FrameCap.Fps144 => 144,
             FrameCap.Fps240 => 240,
-            FrameCap.Display when !vsync => displayHz,
+            FrameCap.Display when !vsync => Math.Min(displayHz, DisplayCapHz),
+            FrameCap.Display when displayHz > DisplayCapHz => DisplayCapHz,
             _ => 0,
         };
         FrameTicks = rate > 0 ? Stopwatch.Frequency / rate : 0;
