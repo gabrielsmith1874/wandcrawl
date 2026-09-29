@@ -79,10 +79,10 @@ internal sealed class LooseSpellView
                 }
 
                 var (x, y) = (camera.ScreenX(at.CellX), camera.ScreenY(at.CellY) - Lift(spells[i], tick) - 14);
-                var name = _spells[spells[i].Spell].Name;
+                var name = _spells[spells[i].Spell].NameAt(spells[i].Rank);
                 TinyFont.DrawCentered(target, name, x + 1, y + 1, UiDraw.Shadow);
                 TinyFont.DrawCentered(target, name, x, y, UiDraw.Gold);
-                if (spells[i].Armed && !wand.HasRoomFor(spells[i].Spell) && LooseSpellSystem.InReach(wizard, at))
+                if (spells[i].Armed && !wand.HasRoomFor(spells[i].Spell, spells[i].Rank) && LooseSpellSystem.InReach(wizard, at))
                 {
                     TinyFont.DrawCentered(target, "WAND FULL", x + 1, y - 7, UiDraw.Shadow);
                     TinyFont.DrawCentered(target, "WAND FULL", x, y - 8, UiDraw.Danger);

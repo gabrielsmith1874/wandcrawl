@@ -147,6 +147,7 @@ public sealed class MappedRoomScript : RoomScript
         'O' => Sunk(MaterialId.Oil, MaterialId.Rubble, 8),
         '*' => Sunk(MaterialId.Ice, MaterialId.Flagstone, 1),
         '_' => Cell.Bare(MaterialId.Stone, Raise(-ChasmDepth)),
+        '&' => Sunk(MaterialId.ManaPool, Map.Ground, 2),
         _ => throw new ArgumentException($"Room Map '{Map.Name}' uses a glyph '{glyph}' with no Cell."),
     };
 }

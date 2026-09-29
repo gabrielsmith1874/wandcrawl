@@ -286,7 +286,7 @@ internal static class DressingScripts
 
     /// <summary>A crate with a smaller one in front of it, planked and nailed.</summary>
     // Half the Stall's width, as wide as its row of Wares with room at either end.
-    private const int StallHalf = Shop.Apart + 16;
+    private const int StallHalf = Shop.Span + 16;
 
     /// <summary>
     /// The Shop's Stall seen from above at a slant: a planked counter top lit from the top left, a gold

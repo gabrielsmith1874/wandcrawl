@@ -29,21 +29,19 @@ public static class BaseSpells
     public const string PiercePlus = "pierce-plus";
     public const string SpeedPlus = "speed-plus";
     public const string DurationPlus = "duration-plus";
+    public const string EfficiencyPlus = "efficiency-plus";
+    public const string MulticastPlus = "multicast-plus";
 
-    /// <summary>The Modifiers that combine, each into its stronger form (<see cref="Stronger"/>), in registration order.</summary>
-    public static IReadOnlyList<string> Combining { get; } = [ProjectilePlus, DamagePlus, AreaPlus, ChainPlus, RicochetPlus, ForkPlus, HomingPlus, ExplodePlus, PiercePlus, SpeedPlus, DurationPlus];
+    /// <summary>The Modifiers whose strength grows with their Rank, named with a "+", in registration order.</summary>
+    public static IReadOnlyList<string> RankedModifiers { get; } = [ProjectilePlus, DamagePlus, AreaPlus, ChainPlus, RicochetPlus, ForkPlus, HomingPlus, ExplodePlus, PiercePlus, SpeedPlus, DurationPlus, EfficiencyPlus, MulticastPlus];
 
     /// <summary>The base Spells' names, in registration order.</summary>
-    public static IReadOnlyList<string> Names { get; } =
-        [SparkBolt, BouncingBurst, Lightning, Fireball, Trigger, FireTrail, .. Combining.SelectMany(name => (string[])[name, Stronger(name)])];
-
-    /// <summary>The name of the Modifier two of <paramref name="name"/> combine into: "projectile-plus-plus" for "projectile-plus".</summary>
-    public static string Stronger(string name) => name + "-plus";
+    public static IReadOnlyList<string> Names { get; } = [SparkBolt, BouncingBurst, Lightning, Fireball, Trigger, FireTrail, .. RankedModifiers];
 
     private const int Sub = Position.SubCells;
 
     /// <summary>The starting Wand's Wand Stats.</summary>
-    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5), Sockets: 2);
+    public static WandStats StartingStats { get; } = new(Mana: 120, ManaChargeSpeed: 40, CastDelay: 8, RechargeTime: 24, SpellsPerCast: 1, Shuffle: false, Capacity: 5, Spread: WandStats.Degrees(5), Sockets: 1);
 
     /// <summary>The Starting Spells a run opens on the Spell Choice of, in the order its panels show.</summary>
     public static IReadOnlyList<string> StartingSpells { get; } = [Fireball, SparkBolt, Lightning];
@@ -56,34 +54,26 @@ public static class BaseSpells
 
     /// <summary>
     /// A Wand of <paramref name="stats"/> holding the places spelled by <paramref name="deck"/> in Wand order. A place is
-    /// its Projectile's key (or "-" for none), then "*" and how many Sockets it grew by when any, then each of
-    /// its Modifiers after a "+", a Trigger's Payload after a "/": "spark-bolt*1+damage-plus+fire-trail+trigger/bouncing-burst".
+    /// its Projectile's key (or "-" for none), then each of its Modifiers after a "+", a Trigger's Payload after a "/";
+    /// any Spell of a Rank above 1 is followed by a "*" and its Rank: "fireball*2+damage-plus*3+fire-trail+trigger/bouncing-burst".
     /// </summary>
     public static Wand Make(Content content, WandStats stats, IEnumerable<string> deck, Rng rng)
     {
         var places = deck.ToList();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(places.Count, stats.Capacity, nameof(deck));
         var slots = new SpellId?[Wand.SlotCount(stats)];
-        var grown = new int[places.Count];
-        var pitch = stats.Sockets + Wand.MaxGrown;
+        var ranks = new int[slots.Length];
         for (var place = 0; place < places.Count; place++)
         {
             var parts = places[place].Split('+');
-            var (projectile, growth) = parts[0].Split('*') switch
+            var (projectile, rank) = Ranked(parts[0]);
+            var sockets = Math.Min(Wand.MaxSockets, stats.Sockets + (projectile is "-" or "" ? 0 : rank - 1));
+            if (parts.Length - 1 > sockets)
             {
-                [var p] => (p, "0"),
-                [var p, var n] => (p, n),
-                _ => throw new ArgumentException($"'{parts[0]}' has more than one '*'.", nameof(deck)),
-            };
-            grown[place] = int.TryParse(growth, NumberStyles.None, CultureInfo.InvariantCulture, out var g) && g <= Wand.MaxGrown
-                ? g
-                : throw new ArgumentException($"'{parts[0]}' grows by more than {Wand.MaxGrown} Sockets or not by a number.", nameof(deck));
-            if (parts.Length - 1 > stats.Sockets + grown[place])
-            {
-                throw new ArgumentException($"'{places[place]}' has more Modifiers than its {stats.Sockets + grown[place]} Sockets.", nameof(deck));
+                throw new ArgumentException($"'{places[place]}' has more Modifiers than its {sockets} Sockets.", nameof(deck));
             }
 
-            slots[place] = projectile is "-" or "" ? null : Find(content, projectile, SpellKind.Projectile);
+            (slots[place], ranks[place]) = projectile is "-" or "" ? ((SpellId?)null, 0) : (Find(content, projectile, SpellKind.Projectile), rank);
             for (var s = 1; s < parts.Length; s++)
             {
                 var (modifier, payload) = parts[s].Split('/') switch
@@ -92,31 +82,36 @@ public static class BaseSpells
                     [var m, var p] => (m, p),
                     _ => throw new ArgumentException($"'{parts[s]}' has more than one Payload.", nameof(deck)),
                 };
-                slots[stats.Capacity + (place * pitch) + s - 1] = Find(content, modifier, SpellKind.Modifier);
+                var socket = stats.Capacity + (place * Wand.MaxSockets) + s - 1;
+                var (key, strength) = Ranked(modifier);
+                (slots[socket], ranks[socket]) = (Find(content, key, SpellKind.Modifier), strength);
                 if (payload is not null)
                 {
-                    slots[stats.Capacity + ((stats.Capacity + place) * pitch) + s - 1] = Find(content, payload, SpellKind.Projectile);
+                    var (released, level) = Ranked(payload);
+                    var slot = stats.Capacity + ((stats.Capacity + place) * Wand.MaxSockets) + s - 1;
+                    (slots[slot], ranks[slot]) = (Find(content, released, SpellKind.Projectile), level);
                 }
             }
         }
 
-        return new Wand(content.Spells, stats, slots, rng, grown);
+        return new Wand(content.Spells, stats, slots, rng, ranks);
     }
 
     /// <summary>Each place of <paramref name="wand"/> spelled as <see cref="Make"/> reads it, empty trailing places left out.</summary>
     public static IReadOnlyList<string> Spell(Registry<SpellId, SpellDef> spells, Wand wand)
     {
+        string Of(int slot) => wand.Slots[slot] is { } id
+            ? spells[id].Id.Key + (wand.RankOf(slot) > 1 ? string.Create(CultureInfo.InvariantCulture, $"*{wand.RankOf(slot)}") : "")
+            : "-";
         var places = new List<string>();
         for (var place = 0; place < wand.Places.Count; place++)
         {
-            var text = wand.Places[place] is { } id ? spells[id].Id.Key : "-";
-            var grown = wand.SocketsOf(place) - wand.Stats.Sockets;
-            text += grown > 0 ? string.Create(CultureInfo.InvariantCulture, $"*{grown}") : "";
+            var text = Of(place);
             for (var s = 0; s < wand.SocketsOf(place); s++)
             {
-                if (wand.Slots[wand.SocketSlot(place, s)] is { } modifier)
+                if (wand.Slots[wand.SocketSlot(place, s)] is not null)
                 {
-                    text += "+" + spells[modifier].Id.Key + (wand.Slots[wand.PayloadSlot(place, s)] is { } payload ? "/" + spells[payload].Id.Key : "");
+                    text += "+" + Of(wand.SocketSlot(place, s)) + (wand.Slots[wand.PayloadSlot(place, s)] is not null ? "/" + Of(wand.PayloadSlot(place, s)) : "");
                 }
             }
 
@@ -130,6 +125,14 @@ public static class BaseSpells
 
         return places;
     }
+
+    /// <summary>A Spell's key and its Rank from how a Deck spells it: "fireball*2" is Fireball of Rank 2, "fireball" of Rank 1.</summary>
+    private static (string Key, int Rank) Ranked(string text) => text.Split('*') switch
+    {
+        [var key] => (key, 1),
+        [var key, var n] when int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out var rank) && rank >= 1 => (key, rank),
+        _ => throw new ArgumentException($"'{text}' has a Rank that is not a whole number from 1, or more than one '*'.", nameof(text)),
+    };
 
     internal static SpellId Find(Content content, string key, SpellKind kind)
     {
@@ -149,7 +152,7 @@ public static class BaseSpells
     {
         var spells = builder.Content.Spells;
         void Add(SpellDef def) => spells.Register(def with { Icon = SpriteNames.SpellIcon(def.Id.Name) });
-        var spark = new ProjectileStats(Damage: 3, Speed: Sub * 7 / 2, Lifetime: 50);
+        var spark = new ProjectileStats(Damage: 9, Speed: Sub * 7 / 2, Lifetime: 50);
 
         Add(new(builder.Id(SparkBolt), SpellKind.Projectile)
         {
@@ -159,6 +162,7 @@ public static class BaseSpells
             CastDelay = 3,
             Spread = WandStats.Degrees(-1),
             Projectile = spark,
+            Tags = SpellTags.Bolt,
             Look = SpriteNames.SparkLook,
             Effect = new(EffectLook.Arcane) { Trail = MoteKind.Glint, TrailEvery = 2, Sparks = 6 },
         });
@@ -168,7 +172,8 @@ public static class BaseSpells
             Description = "A SLOW GOLDEN BURST THAT BOUNCES OFF WALLS UP TO 10 TIMES.",
             Mana = 5,
             CastDelay = -2,
-            Projectile = new(Damage: 3, Speed: Sub * 5 / 2, Lifetime: 120, Bounces: 10),
+            Projectile = new(Damage: 9, Speed: Sub * 5 / 2, Lifetime: 120, Bounces: 10),
+            Tags = SpellTags.Burst,
             Look = SpriteNames.BurstLook,
             Impact = SoundCue.Bounce,
             Effect = new(EffectLook.Gold) { Trail = MoteKind.Ember, TrailEvery = 1, Sparks = 8 },
@@ -179,7 +184,8 @@ public static class BaseSpells
             Description = "A FAST BOLT THAT ARCS ON FROM WHAT IT HITS TO 3 MORE ENEMIES.",
             Mana = 10,
             CastDelay = 6,
-            Projectile = new(Damage: 4, Speed: Sub * 6, Lifetime: 24) { Chains = 3 },
+            Projectile = new(Damage: 12, Speed: Sub * 6, Lifetime: 24) { Chains = 3 },
+            Tags = SpellTags.Bolt,
             Look = SpriteNames.LightningLook,
             Impact = SoundCue.Zap,
             Effect = new(EffectLook.Storm) { Trail = MoteKind.Glint, TrailEvery = 1, Sparks = 8 },
@@ -190,7 +196,8 @@ public static class BaseSpells
             Description = "A SLOW BALL OF FIRE THAT EXPLODES WHERE IT HITS, SETTING ALL NEAR IT ALIGHT.",
             Mana = 15,
             CastDelay = 12,
-            Projectile = new(Damage: 5, Speed: Sub * 2, Lifetime: 100) { Blast = 12, Ignites = true },
+            Projectile = new(Damage: 15, Speed: Sub * 2, Lifetime: 100) { Blast = 12, Ignites = true },
+            Tags = SpellTags.Blast,
             Look = SpriteNames.FireballLook,
             Impact = SoundCue.Explosion,
             Effect = new(EffectLook.Fire) { Trail = MoteKind.Flame, TrailEvery = 1, Sparks = 10 },
@@ -201,35 +208,49 @@ public static class BaseSpells
             Description = "WHERE THE PROJECTILE HITS, IT RELEASES THE PROJECTILE IN THIS SOCKET'S PAYLOAD, WITH THE SAME MODIFIERS.",
             ManaMultiplier = 110,
             Trigger = true,
+            Combines = false,
         });
         Add(new(builder.Id(FireTrail), SpellKind.Modifier)
         {
             Name = "FIRE TRAIL",
             Description = "THE PROJECTILE SETS ALIGHT EVERY CELL IT CROSSES.",
             ManaMultiplier = 130,
-            Modify = p => p with { Trail = MaterialId.Fire },
+            Combines = false,
+            Modify = (p, _) => p with { Trail = MaterialId.Fire },
         });
 
-        // Each combining Modifier (strength 1) and its stronger form (strength 2); only the first lies on Pedestals.
-        void Pair(string key, string name, (int One, int Two) mana, (string One, string Two) description, Func<int, ProjectileStats, ProjectileStats>? modify, int castDelay = 0, int copies = 0)
-        {
-            var (id, into) = (builder.Id(key), builder.Id(Stronger(key)));
-            var modifier = new SpellDef(id, SpellKind.Modifier) { CastDelay = castDelay };
-            Add(modifier with { Name = name + "+", Description = description.One, ManaMultiplier = mana.One, CombinesInto = into, ExtraProjectiles = copies, Modify = modify is null ? null : p => modify(1, p) });
-            Add(modifier with { Id = into, Name = name + "++", Description = description.Two, ManaMultiplier = mana.Two, Family = id, ExtraProjectiles = copies * 2, Modify = modify is null ? null : p => modify(2, p) });
-            spells.Exclude(into);
-        }
+        // Each Modifier named with a "+": its strength at every Rank. Only Rank 1 lies on Pedestals; combining makes the rest.
+        void Plus(string key, string name, int mana, Func<int, string> describe, Func<int, ProjectileStats, ProjectileStats>? modify, int castDelay = 0, int copies = 0, int draws = 0, SpellTags supports = SpellTags.Any) =>
+            Add(new SpellDef(builder.Id(key), SpellKind.Modifier)
+            {
+                Name = name + "+",
+                Description = describe(1),
+                DescribeAt = describe,
+                ManaMultiplier = mana,
+                CastDelay = castDelay,
+                ExtraProjectiles = copies,
+                ExtraDraws = draws,
+                Supports = supports,
+                Modify = modify is null ? null : (p, rank) => modify(rank, p),
+            });
+        static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        static string Plural(int n, string one, string many) => N(n) + " " + (n == 1 ? one : many);
 
-        Pair(ProjectilePlus, "PROJECTILE", (170, 200), ("THE PROJECTILE FIRES ONE MORE COPY OF ITSELF.", "THE PROJECTILE FIRES TWO MORE COPIES OF ITSELF."), null, copies: 1);
-        Pair(DamagePlus, "DAMAGE", (140, 160), ("THE PROJECTILE DEALS 10 MORE DAMAGE.", "THE PROJECTILE DEALS 15 MORE DAMAGE."), (strength, p) => p with { Damage = p.Damage + 5 + (5 * strength) }, castDelay: 5);
-        Pair(AreaPlus, "AREA", (130, 145), ("THE PROJECTILE HITS FROM 50% FARTHER AND ITS BLAST REACHES 50% WIDER.", "THE PROJECTILE HITS FROM 75% FARTHER AND ITS BLAST REACHES 75% WIDER."), (strength, p) => p with { Area = p.Area + 25 + (25 * strength) });
-        Pair(ChainPlus, "CHAIN", (140, 160), ("WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 1 MORE ENEMY.", "WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO 2 MORE ENEMIES."), (strength, p) => p with { Chains = p.Chains + strength });
-        Pair(RicochetPlus, "RICOCHET", (115, 125), ("THE PROJECTILE BOUNCES OFF 2 MORE WALLS.", "THE PROJECTILE BOUNCES OFF 3 MORE WALLS."), (strength, p) => p with { Bounces = p.Bounces + 1 + strength });
-        Pair(ForkPlus, "FORK", (150, 170), ("WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 2.", "WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN 3."), (strength, p) => p with { Forks = Math.Max(p.Forks, 1 + strength) });
-        Pair(HomingPlus, "HOMING", (130, 145), ("THE PROJECTILE TURNS TOWARD THE NEAREST ENEMY.", "THE PROJECTILE TURNS HARD TOWARD THE NEAREST ENEMY."), (strength, p) => p with { Homing = p.Homing + (Turns.Whole * strength / 60) });
-        Pair(ExplodePlus, "EXPLODE", (150, 170), ("THE PROJECTILE EXPLODES WHERE IT HITS, HURTING ALL NEAR IT.", "THE PROJECTILE EXPLODES WIDER WHERE IT HITS, HURTING ALL NEAR IT."), (strength, p) => p with { Blast = p.Blast + 6 + (4 * strength) });
-        Pair(PiercePlus, "PIERCE", (120, 135), ("THE PROJECTILE PASSES THROUGH 1 ENEMY.", "THE PROJECTILE PASSES THROUGH 2 ENEMIES."), (strength, p) => p with { Pierces = p.Pierces + strength });
-        Pair(SpeedPlus, "SPEED", (110, 115), ("THE PROJECTILE FLIES 40% FASTER.", "THE PROJECTILE FLIES 60% FASTER."), (strength, p) => p with { Speed = p.Speed * (120 + (20 * strength)) / 100 });
-        Pair(DurationPlus, "DURATION", (110, 115), ("THE PROJECTILE FLIES 50% LONGER.", "THE PROJECTILE FLIES 75% LONGER."), (strength, p) => p with { Lifetime = p.Lifetime * (125 + (25 * strength)) / 100 });
+        Plus(ProjectilePlus, "PROJECTILE", 170, r => $"THE PROJECTILE FIRES {Plural(r, "MORE COPY", "MORE COPIES")} OF ITSELF.", null, copies: 1);
+        Plus(DamagePlus, "DAMAGE", 140, r => $"THE PROJECTILE DEALS {N(25 + (25 * r))}% MORE DAMAGE.", (r, p) => p with { Damage = p.Damage * (125 + (25 * r)) / 100 }, castDelay: 5);
+        Plus(AreaPlus, "AREA", 130, r => $"THE PROJECTILE HITS FROM {N(25 + (25 * r))}% FARTHER AND ITS BLAST REACHES {N(25 + (25 * r))}% WIDER. BLASTS AND BURSTS ONLY.", (r, p) => p with { Area = p.Area + 25 + (25 * r) }, supports: SpellTags.Blast | SpellTags.Burst);
+        Plus(ChainPlus, "CHAIN", 140, r => $"WHERE THE PROJECTILE FIRST HITS, IT ARCS ON TO {Plural(r, "MORE ENEMY", "MORE ENEMIES")}. BOLTS ONLY.", (r, p) => p with { Chains = p.Chains + r }, supports: SpellTags.Bolt);
+        Plus(RicochetPlus, "RICOCHET", 115, r => $"THE PROJECTILE BOUNCES OFF {N(1 + r)} MORE WALLS. BOLTS AND BLASTS ONLY.", (r, p) => p with { Bounces = p.Bounces + 1 + r }, supports: SpellTags.Bolt | SpellTags.Blast);
+        Plus(ForkPlus, "FORK", 150, r => $"WHERE AN ENEMY STOPS THE PROJECTILE, IT SPLITS IN {N(1 + r)}. BOLTS AND BURSTS ONLY.", (r, p) => p with { Forks = Math.Max(p.Forks, 1 + r) }, supports: SpellTags.Bolt | SpellTags.Burst);
+        Plus(HomingPlus, "HOMING", 130, r => r == 1 ? "THE PROJECTILE TURNS TOWARD THE NEAREST ENEMY." : "THE PROJECTILE TURNS HARDER TOWARD THE NEAREST ENEMY.", (r, p) => p with { Homing = p.Homing + Math.Min(Turns.Whole * r / 60, Turns.Whole / 12) });
+        Plus(ExplodePlus, "EXPLODE", 150, r => r == 1 ? "THE PROJECTILE EXPLODES WHERE IT HITS, HURTING ALL NEAR IT. BOLTS AND BURSTS ONLY." : "THE PROJECTILE EXPLODES WIDER WHERE IT HITS, HURTING ALL NEAR IT. BOLTS AND BURSTS ONLY.", (r, p) => p with { Blast = p.Blast + 6 + (4 * r) }, supports: SpellTags.Bolt | SpellTags.Burst);
+        Plus(PiercePlus, "PIERCE", 120, r => $"THE PROJECTILE PASSES THROUGH {Plural(r, "ENEMY", "ENEMIES")}. BOLTS ONLY.", (r, p) => p with { Pierces = p.Pierces + r }, supports: SpellTags.Bolt);
+        Plus(SpeedPlus, "SPEED", 110, r => $"THE PROJECTILE FLIES {N(SpeedPercent(r) - 100)}% FASTER.", (r, p) => p with { Speed = p.Speed * SpeedPercent(r) / 100 });
+        Plus(DurationPlus, "DURATION", 110, r => $"THE PROJECTILE FLIES {N(25 + (25 * r))}% LONGER.", (r, p) => p with { Lifetime = p.Lifetime * (125 + (25 * r)) / 100 });
+        Plus(EfficiencyPlus, "EFFICIENCY", 70, r => $"THE PROJECTILE AND ITS PAYLOADS COST {N(15 * (r + 1))}% LESS MANA.", null);
+        Plus(MulticastPlus, "MULTICAST", 130, r => $"THE WAND CASTS THE NEXT {Plural(r, "PROJECTILE", "PROJECTILES")} TOGETHER WITH THIS ONE.", null, draws: 1);
     }
+
+    /// <summary>How fast Speed+ of <paramref name="rank"/> makes its Projectile fly, a percent: 40% faster at Rank 1, 20% more for each Rank, at most three times as fast.</summary>
+    private static int SpeedPercent(int rank) => Math.Min(300, 120 + (20 * rank));
 }

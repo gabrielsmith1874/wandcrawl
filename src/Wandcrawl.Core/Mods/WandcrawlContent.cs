@@ -15,5 +15,6 @@ public sealed class WandcrawlContent : IMod
         RoomKind.Register(builder);
         EnemyKind.Register(builder);
         Calamity.Register(builder);
+        WandUpgrade.Register(builder);
     }
 }

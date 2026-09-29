@@ -18,8 +18,8 @@ public class WandEditorTests
     private static readonly TickInput Up = new(0, -TickInput.MoveMax, 0, 0, InputActions.None);
     private static readonly TickInput Confirm = new(0, 0, 0, 0, InputActions.Confirm);
 
-    // Eight places, five of them filled, most with Modifiers, so moves, swaps and the drop well have room to act.
-    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 8 };
+    // Eight places of two Sockets, five of them filled, most with Modifiers, so moves, swaps and the drop well have room to act.
+    private static readonly WandStats Stats = BaseSpells.StartingStats with { Capacity = 8, Sockets = 2 };
 
     private static Wand Filled() => BaseSpells.Make(
         Content.Base,
@@ -111,7 +111,7 @@ public class WandEditorTests
     }
 
     [Fact]
-    public void A_projectile_put_down_on_the_same_projectile_grows_its_place_by_a_socket_with_a_chime()
+    public void A_projectile_put_down_on_the_same_projectile_ranks_it_up_with_a_socket_more_and_a_chime()
     {
         var wand = Filled();
         var editor = Opened(wand);
@@ -122,7 +122,7 @@ public class WandEditorTests
         editor.Step(Pointer(wand, 2, InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
 
         Assert.Equal((-1, SoundCue.SpellFound), (editor.Held, editor.Sound));
-        Assert.Equal(["-+damage-plus", "bouncing-burst+trigger/spark-bolt", "spark-bolt*1+fire-trail", "bouncing-burst", "spark-bolt+projectile-plus"], Spelled(wand));
+        Assert.Equal(["-+damage-plus", "bouncing-burst+trigger/spark-bolt", "spark-bolt*2+fire-trail", "bouncing-burst", "spark-bolt+projectile-plus"], Spelled(wand));
         Assert.True(WandEditor.Shows(socket, wand));
         Assert.Equal(socket, WandEditor.SlotUnder(WandEditor.SlotCenter(socket, wand).X, WandEditor.SlotCenter(socket, wand).Y, wand));
     }
@@ -137,7 +137,7 @@ public class WandEditorTests
         editor.Step(Pointer(wand, wand.SocketSlot(1, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
 
         Assert.Equal((-1, SoundCue.SpellFound), (editor.Held, editor.Sound));
-        Assert.Equal(["spark-bolt", "bouncing-burst+projectile-plus-plus"], Spelled(wand));
+        Assert.Equal(["spark-bolt", "bouncing-burst+projectile-plus*2"], Spelled(wand));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class WandEditorTests
 
         editor.Step(Confirm, wand, EditRefusal.None);
 
-        Assert.Equal([BaseSpells.BouncingBurst], editor.Dropped.Select(s => Content.Base.Spells[s].Id.Key));
+        Assert.Equal([BaseSpells.BouncingBurst], editor.Dropped.Select(s => Content.Base.Spells[s.Spell].Id.Key));
         Assert.Equal("-+trigger/spark-bolt", Spelled(wand)[1]);
         editor.Step(default, wand, EditRefusal.None);
         Assert.Empty(editor.Dropped);
@@ -205,7 +205,7 @@ public class WandEditorTests
         editor.Step(Pointer(wand, wand.SocketSlot(1, 0), InputActions.PointerPressed | InputActions.PointerHeld), wand, EditRefusal.None);
         editor.Step(Pointer(wand, WandEditor.Well(wand), InputActions.PointerReleased), wand, EditRefusal.None);
 
-        Assert.Equal([BaseSpells.Trigger, BaseSpells.SparkBolt], editor.Dropped.Select(s => Content.Base.Spells[s].Id.Key));
+        Assert.Equal([BaseSpells.Trigger, BaseSpells.SparkBolt], editor.Dropped.Select(s => Content.Base.Spells[s.Spell].Id.Key));
         Assert.Equal("bouncing-burst", Spelled(wand)[1]);
     }
 
@@ -364,7 +364,7 @@ public class WandEditorTests
     public void Every_slot_shown_lies_inside_the_panel_and_apart_from_every_other(bool grown)
     {
         var wand = grown
-            ? BaseSpells.Make(Content.Base, Stats, ["spark-bolt*2+damage-plus+trigger/spark-bolt+fire-trail+projectile-plus", "bouncing-burst*2+damage-plus+fire-trail+trigger/spark-bolt+projectile-plus", "-*1"], new Rng(1))
+            ? BaseSpells.Make(Content.Base, Stats, ["spark-bolt*3+damage-plus+trigger/spark-bolt+fire-trail+projectile-plus", "bouncing-burst*3+damage-plus+fire-trail+trigger/spark-bolt+projectile-plus", "-"], new Rng(1))
             : Filled();
         var boxes = Enumerable.Range(0, WandEditor.Well(wand) + 1).Where(s => WandEditor.Shows(s, wand)).Select(s => WandEditor.SlotBox(s, wand)).ToList();
 
@@ -418,8 +418,10 @@ public class WandEditorTests
         Assert.Equal(("BOUNCING BURST", "PAYLOAD"), (payload.Title, payload.Kind));
         Assert.Contains(("DAMAGE", "13"), payload.Values);
 
-        // 5 x 140% x 110% = 7.7.
-        Assert.Contains(("MANA", "7.7"), payload.Values);
+        // 5 x (100% + 40% + 10%) = 7.5.
+        Assert.Contains(("MANA", "7.5"), payload.Values);
+        Assert.Contains(("TAGS", "BOLT"), bolt.Values);
+        Assert.Contains(("MANA", "+40%"), modifier.Values);
         Assert.Contains(("PROJECTILES", "2"), doubled.Values);
         Assert.All(Content.Base.Spells.All, s => Assert.All(UiDraw.Wrap(s.Description, 200), line => Assert.True(TinyFont.Width(line) <= 200)));
     }
@@ -432,7 +434,7 @@ public class WandEditorTests
         var modifiers = Content.Base.Spells.All.Where(s => s.Kind == SpellKind.Modifier).Select(s => s.Id.Key).ToList();
         foreach (var projectile in projectiles)
         {
-            foreach (var modifier in modifiers)
+            foreach (var modifier in modifiers.Where(m => (Content.Base.Spells.Get(NamespacedId.Of(m)).Supports & Content.Base.Spells.Get(NamespacedId.Of(projectile)).Tags) != 0))
             {
                 // A Projectile holds one Trigger: the Trigger's own place carries its Payload.
                 var place = modifier == BaseSpells.Trigger ? $"{projectile}+{modifier}/{projectile}" : $"{projectile}+{modifier}+{BaseSpells.Trigger}/{projectile}";

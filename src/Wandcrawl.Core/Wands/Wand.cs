@@ -12,28 +12,33 @@ public enum SlotKind : byte
 }
 
 /// <summary>
-/// A Wand and its casting, by the draw rule of docs/design/vision.md (ADR 0009, ADR 0013, ADR 0016): its slots
-/// (Capacity places of Projectiles, each with its Sockets of Modifiers and a Payload Socket for each
-/// Socket's Trigger), how many Sockets combining has added to each place, the Deck, Hand and Discard (places, Deck top first), its current Mana, the wait
-/// before it can cast again and the Recharge Time modifiers gathered since it last recharged. Shuffle
-/// and Spread roll from its own Rng stream. Simulation state: all of it is hashed.
+/// A Wand and its casting, by the draw rule of docs/design/vision.md (ADR 0009, ADR 0013, ADR 0017): its slots
+/// (Capacity places of Projectiles, each with <see cref="MaxSockets"/> Socket slots of Modifiers, of which its
+/// Projectile's Rank opens some, and a Payload Socket for each Socket's Trigger), the Rank of the Spell in each,
+/// the Deck, Hand and Discard (places, Deck top first), its current Mana, the wait before it can cast again and
+/// the Recharge Time modifiers gathered since it last recharged. Shuffle and Spread roll from its own Rng stream.
+/// Simulation state: all of it is hashed.
 /// </summary>
 public sealed class Wand : IStateHashed
 {
     /// <summary>Current Mana is held in 1/<see cref="ManaUnit"/> Mana, so Mana Charge Speed adds exactly per tick.</summary>
     public const int ManaUnit = 60;
 
-    /// <summary>How many Sockets combining adds to a place at most, one for each Projectile put on the same Projectile.</summary>
-    public const int MaxGrown = 2;
+    /// <summary>The most Sockets a place can have, however high its Projectile's Rank: as many as the Wand Editing Screen hangs under a gem.</summary>
+    public const int MaxSockets = 4;
 
-    private readonly SpellId?[] _slots;
-    private readonly int[] _grown;
-    private readonly IReadOnlyList<SpellId?> _places;
+    /// <summary>The least a place costs, a percent of its Mana, however much its Modifiers' Mana Multipliers take off.</summary>
+    public const int LeastCost = 10;
+
     private readonly List<int> _deck = [];
     private readonly List<int> _hand = [];
     private readonly List<int> _discard = [];
+    private readonly List<RankedSpell> _spilled = [];
     private readonly Registry<SpellId, SpellDef> _spells;
     private readonly Rng _rng;
+    private SpellId?[] _slots;
+    private int[] _ranks;
+    private IReadOnlyList<SpellId?> _places;
     private bool _wrapped;
 
     /// <param name="registry">Where each Spell is read from: the Content the Wand's scene was made with.</param>
@@ -41,33 +46,29 @@ public sealed class Wand : IStateHashed
     /// The Spells by slot, null for an empty one: the places in Wand order, then each place's Sockets, then
     /// their Payload Sockets (<see cref="SocketSlot"/>, <see cref="PayloadSlot"/>). A shorter list leaves the rest empty.
     /// </param>
-    /// <param name="grown">How many Sockets combining has added to each place, in Wand order; a shorter list or none adds none to the rest.</param>
-    public Wand(Registry<SpellId, SpellDef> registry, WandStats stats, IReadOnlyList<SpellId?> slots, Rng rng, IReadOnlyList<int>? grown = null)
+    /// <param name="ranks">The Rank of each slot's Spell; a shorter list or none leaves the rest at Rank 1.</param>
+    public Wand(Registry<SpellId, SpellDef> registry, WandStats stats, IReadOnlyList<SpellId?> slots, Rng rng, IReadOnlyList<int>? ranks = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(stats.SpellsPerCast, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(stats.Sockets);
+        Validate(stats);
         Stats = stats;
         _spells = registry;
         _slots = new SpellId?[SlotCount(stats)];
+        _ranks = new int[_slots.Length];
         ArgumentOutOfRangeException.ThrowIfGreaterThan(slots.Count, _slots.Length, nameof(slots));
-        grown ??= [];
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(grown.Count, stats.Capacity, nameof(grown));
-        _grown = new int[stats.Capacity];
-        for (var i = 0; i < grown.Count; i++)
-        {
-            _grown[i] = grown[i] is >= 0 and <= MaxGrown ? grown[i] : throw new ArgumentOutOfRangeException(nameof(grown), $"Place {i} cannot grow by {grown[i]} Sockets.");
-        }
-
+        ranks ??= [];
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ranks.Count, _slots.Length, nameof(ranks));
         for (var i = 0; i < slots.Count; i++)
         {
             _slots[i] = slots[i];
+            var rank = i < ranks.Count ? ranks[i] : 1;
+            _ranks[i] = slots[i] is null ? 0 : rank >= 1 ? rank : throw new ArgumentOutOfRangeException(nameof(ranks), $"Slot {i} cannot hold a Spell of Rank {rank}.");
         }
 
         for (var i = 0; i < slots.Count; i++)
         {
-            if (slots[i] is { } spell && !Fits(i, spell))
+            if (slots[i] is { } spell && !Fits(i, spell, _ranks[i], i))
             {
-                throw new ArgumentException($"Slot {i} cannot hold '{registry[spell].Id}'.", nameof(slots));
+                throw new ArgumentException($"Slot {i} cannot hold '{registry[spell].Id}' of Rank {_ranks[i]}.", nameof(slots));
             }
         }
 
@@ -77,13 +78,13 @@ public sealed class Wand : IStateHashed
         Refill();
     }
 
-    public WandStats Stats { get; }
-
-    /// <summary>The most Sockets a place can have: the Wand Stat Sockets and all combining adds. Every place has this many Socket slots, open or not.</summary>
-    public int MaxSockets => Stats.Sockets + MaxGrown;
+    public WandStats Stats { get; private set; }
 
     /// <summary>Every slot of the Wand; null where empty. See <see cref="KindOf"/>.</summary>
     public IReadOnlyList<SpellId?> Slots => _slots;
+
+    /// <summary>The Rank of each slot's Spell, 0 where empty.</summary>
+    public IReadOnlyList<int> Ranks => _ranks;
 
     /// <summary>Every place of the Wand, Capacity of them, in Wand order; null where empty. A place's slot is its index.</summary>
     public IReadOnlyList<SpellId?> Places => _places;
@@ -96,6 +97,9 @@ public sealed class Wand : IStateHashed
 
     /// <summary>The places cast, or skipped for want of Mana, since the Deck was last filled.</summary>
     public IReadOnlyList<int> Discard => _discard;
+
+    /// <summary>The Spells the last <see cref="Combine"/> or <see cref="Take"/> took out of Sockets it closed, with their Payloads, for the scene to lay at the Wizard's feet.</summary>
+    public IReadOnlyList<RankedSpell> Spilled => _spilled;
 
     /// <summary>Current Mana, in 1/<see cref="ManaUnit"/> Mana.</summary>
     public int Mana { get; private set; }
@@ -115,16 +119,19 @@ public sealed class Wand : IStateHashed
     public int PendingRechargeTime { get; private set; }
 
     /// <summary>How many slots a Wand of <paramref name="stats"/> has: its places, then <see cref="MaxSockets"/> Socket slots and as many Payload Sockets for each.</summary>
-    public static int SlotCount(WandStats stats) => stats.Capacity * (1 + (2 * (stats.Sockets + MaxGrown)));
+    public static int SlotCount(WandStats stats) => stats.Capacity * (1 + (2 * MaxSockets));
 
-    /// <summary>How many Sockets place <paramref name="place"/> has: the Wand Stat Sockets and what combining has added to it.</summary>
-    public int SocketsOf(int place) => Stats.Sockets + _grown[place];
+    /// <summary>The Rank of the Spell in <paramref name="slot"/>, 0 where empty.</summary>
+    public int RankOf(int slot) => _ranks[slot];
+
+    /// <summary>How many Sockets place <paramref name="place"/> has: the Wand Stat Sockets and one for each Rank of its Projectile above 1, at most <see cref="MaxSockets"/>.</summary>
+    public int SocketsOf(int place) => SocketsWith(_ranks[place]);
 
     /// <summary>The slot of Socket <paramref name="socket"/> of place <paramref name="place"/>.</summary>
-    public int SocketSlot(int place, int socket) => Stats.Capacity + (place * MaxSockets) + socket;
+    public int SocketSlot(int place, int socket) => SocketSlot(Stats.Capacity, place, socket);
 
     /// <summary>The slot of the Payload Socket of Socket <paramref name="socket"/> of place <paramref name="place"/>.</summary>
-    public int PayloadSlot(int place, int socket) => Stats.Capacity + ((Stats.Capacity + place) * MaxSockets) + socket;
+    public int PayloadSlot(int place, int socket) => PayloadSlot(Stats.Capacity, place, socket);
 
     public SlotKind KindOf(int slot) =>
         slot < Stats.Capacity ? SlotKind.Place : slot < Stats.Capacity * (1 + MaxSockets) ? SlotKind.Socket : SlotKind.Payload;
@@ -146,18 +153,26 @@ public sealed class Wand : IStateHashed
     {
         SlotKind.Place => true,
         SlotKind.Socket => SocketIndex(slot) < SocketsOf(PlaceOf(slot)),
-        _ => _slots[OwnerOf(slot)] is { } owner && _spells[owner].Trigger,
+        _ => IsOpen(OwnerOf(slot)) && _slots[OwnerOf(slot)] is { } owner && _spells[owner].Trigger,
     };
 
     /// <summary>
-    /// Whether <paramref name="slot"/> can hold <paramref name="spell"/> in place of what it holds: a Projectile in a place or an
-    /// open Payload Socket, a Modifier in a Socket whose place holds no other Modifier of its Family.
+    /// Whether <paramref name="slot"/> can hold <paramref name="spell"/> of <paramref name="rank"/> in place of what it holds: a
+    /// Projectile in an open Payload Socket, or in a place whose Modifiers all support its Tags and whose Sockets holding
+    /// one it keeps open; a Modifier in an open Socket whose Projectile it supports and whose place holds no other of its Family.
     /// </summary>
-    public bool Fits(int slot, SpellId spell) => Fits(slot, spell, slot);
+    public bool Fits(int slot, SpellId spell, int rank = 1) => Fits(slot, spell, rank, slot);
+
+    /// <summary>Whether Modifier <paramref name="modifier"/> supports Projectile <paramref name="projectile"/>: whether it supports one of its Tags.</summary>
+    public bool Supports(SpellId modifier, SpellId projectile)
+    {
+        var supports = _spells[modifier].Supports;
+        return supports == SpellTags.Any || (supports & _spells[projectile].Tags) != 0;
+    }
 
     /// <summary>
     /// What casting place <paramref name="place"/> costs, in 1/<see cref="ManaUnit"/> Mana: its Projectile's Mana and
-    /// its Payloads' together, times each of its Modifiers' Mana Multiplier in turn, rounded toward zero each time.
+    /// its Payloads' together, raised (or lowered) by its Modifiers' Mana Multipliers (<see cref="Multiplied"/>).
     /// </summary>
     public int Cost(int place)
     {
@@ -178,41 +193,56 @@ public sealed class Wand : IStateHashed
         return Multiplied(place, cost);
     }
 
-    /// <summary><paramref name="mana"/> times each Mana Multiplier of place <paramref name="place"/>'s Modifiers in turn, rounded toward zero each time.</summary>
+    /// <summary>What casting place <paramref name="place"/>'s Projectile bare costs, with no Modifier and no Payload: its own Mana.</summary>
+    public int BareCost(int place) => _slots[place] is { } id ? _spells[id].Mana * ManaUnit : 0;
+
+    /// <summary>
+    /// <paramref name="mana"/> times one plus what place <paramref name="place"/>'s Modifiers' Mana Multipliers add at their
+    /// Ranks together (ADR 0017), at least <see cref="LeastCost"/> percent of it, rounded toward zero.
+    /// </summary>
     public int Multiplied(int place, int mana)
     {
+        var percent = 100;
         for (var s = 0; s < SocketsOf(place); s++)
         {
-            if (_slots[SocketSlot(place, s)] is { } modifier)
+            var slot = SocketSlot(place, s);
+            if (_slots[slot] is { } modifier)
             {
-                mana = mana * _spells[modifier].ManaMultiplier / 100;
+                percent += _spells[modifier].ManaExtraAt(_ranks[slot]);
             }
         }
 
-        return mana;
+        return mana * Math.Max(LeastCost, percent) / 100;
     }
 
     /// <summary>
-    /// One tick: Mana regains its charge, the wait runs down, then the Wand casts if <paramref name="held"/>
-    /// and its wait has passed. Returns the cast, or null.
+    /// One tick: Mana regains its charge, <paramref name="chargePercent"/> percent of the Mana Charge Speed, the wait
+    /// runs down, then the Wand casts if <paramref name="held"/> and its wait has passed. Returns the cast, or null.
     /// </summary>
-    public CastResult? Step(bool held)
+    public CastResult? Step(bool held, int chargePercent = 100)
     {
-        Mana = Math.Min(Mana + Stats.ManaChargeSpeed, MaxMana);
+        Mana = Math.Min(Mana + (Stats.ManaChargeSpeed * chargePercent / 100), MaxMana);
         Wait = Math.Max(0, Wait - 1);
         Recharging &= Wait > 0;
         return held && Wait == 0 ? Cast() : null;
     }
 
-    /// <summary>Casts now, whatever the wait.</summary>
+    /// <summary>Gives back <paramref name="mana"/> whole Mana, up to the most the Wand holds.</summary>
+    public void Restore(int mana) => Mana = Math.Min(Mana + (mana * ManaUnit), MaxMana);
+
+    /// <summary>
+    /// Casts now, whatever the wait: Spells per Cast draws, and one more for each draw a Multicast among the places
+    /// drawn adds. A place is drawn at most once a cast, so the draws end.
+    /// </summary>
     public CastResult Cast()
     {
         _wrapped = false;
         var fired = new List<CastProjectile>();
         var delay = 0;
-        for (var i = 0; i < Stats.SpellsPerCast; i++)
+        var draws = Stats.SpellsPerCast;
+        for (var i = 0; i < draws; i++)
         {
-            Draw(fired, ref delay);
+            draws += Draw(fired, ref delay);
         }
 
         var castDelay = Math.Max(1, Stats.CastDelay + delay);
@@ -231,19 +261,46 @@ public sealed class Wand : IStateHashed
         return new CastResult(fired, castDelay, recharge, wait);
     }
 
+    /// <summary>
+    /// Takes the Wand Stats <paramref name="stats"/> whole (ADR 0018): the slots are laid out again for its Capacity, which
+    /// may only grow, every Spell and its Rank kept in its place, Socket and Payload Socket, and the Deck is filled again.
+    /// </summary>
+    public void Upgrade(WandStats stats)
+    {
+        Validate(stats);
+        ArgumentOutOfRangeException.ThrowIfLessThan(stats.Capacity, Stats.Capacity, nameof(stats));
+        ArgumentOutOfRangeException.ThrowIfLessThan(stats.Sockets, Stats.Sockets, nameof(stats));
+        var (slots, ranks) = (new SpellId?[SlotCount(stats)], new int[SlotCount(stats)]);
+        var (from, to) = (Stats.Capacity, stats.Capacity);
+        for (var place = 0; place < from; place++)
+        {
+            (slots[place], ranks[place]) = (_slots[place], _ranks[place]);
+            for (var s = 0; s < MaxSockets; s++)
+            {
+                (slots[SocketSlot(to, place, s)], ranks[SocketSlot(to, place, s)]) = (_slots[SocketSlot(from, place, s)], _ranks[SocketSlot(from, place, s)]);
+                (slots[PayloadSlot(to, place, s)], ranks[PayloadSlot(to, place, s)]) = (_slots[PayloadSlot(from, place, s)], _ranks[PayloadSlot(from, place, s)]);
+            }
+        }
+
+        (_slots, _ranks, Stats) = (slots, ranks, stats);
+        _places = new ArraySegment<SpellId?>(_slots, 0, stats.Capacity);
+        Mana = Math.Min(Mana, MaxMana);
+        Refill();
+    }
+
     /// <summary>Whether a Spell found could go into the Wand: an empty place for a Projectile, an empty Socket for a Modifier.</summary>
-    public bool HasRoomFor(SpellId spell) => RoomFor(spell) >= 0;
+    public bool HasRoomFor(SpellId spell, int rank = 1) => RoomFor(spell, rank) >= 0;
 
     /// <summary>
-    /// Puts <paramref name="spell"/> into the first empty place (a Projectile) or the first empty Socket of a place
-    /// holding a Projectile, then of any place (a Modifier), and returns its slot, or -1 when there is no room.
+    /// Puts <paramref name="spell"/> of <paramref name="rank"/> into the first empty place it fits (a Projectile) or the first
+    /// empty Socket it fits of a place holding a Projectile, then of any place (a Modifier), and returns its slot, or -1 when there is no room.
     /// </summary>
-    public int Put(SpellId spell)
+    public int Put(SpellId spell, int rank = 1)
     {
-        var slot = RoomFor(spell);
+        var slot = RoomFor(spell, rank);
         if (slot >= 0)
         {
-            _slots[slot] = spell;
+            (_slots[slot], _ranks[slot]) = (spell, rank);
             Refill();
         }
 
@@ -251,13 +308,40 @@ public sealed class Wand : IStateHashed
     }
 
     /// <summary>
-    /// Swaps the Spells of slots <paramref name="a"/> and <paramref name="b"/>, either of which may be empty, when each
-    /// fits where it goes. Two places swap whole, with their Sockets, Payloads and the Sockets they grew by; two Sockets
-    /// swap with their Payloads. Returns whether it swapped.
+    /// Whether slots <paramref name="a"/> and <paramref name="b"/> can swap their Spells, either of which may be empty: two places
+    /// swap whole; two Sockets when each Modifier fits the other; a place and a Payload Socket, or two Payload Sockets,
+    /// when each Projectile fits the other and the place keeps open every Socket holding a Modifier.
+    /// </summary>
+    public bool CanSwap(int a, int b)
+    {
+        if (a == b || !IsOpen(a) || !IsOpen(b))
+        {
+            return false;
+        }
+
+        var (ka, kb) = (KindOf(a), KindOf(b));
+        if (ka == SlotKind.Place && kb == SlotKind.Place)
+        {
+            return true;
+        }
+
+        if ((ka == SlotKind.Socket) != (kb == SlotKind.Socket))
+        {
+            return false;
+        }
+
+        return (_slots[a] is not { } x || Fits(b, x, _ranks[a], a)) && (_slots[b] is not { } y || Fits(a, y, _ranks[b], b))
+            && (ka != SlotKind.Place || _slots[b] is not null || !Closes(a, 0))
+            && (kb != SlotKind.Place || _slots[a] is not null || !Closes(b, 0));
+    }
+
+    /// <summary>
+    /// Swaps the Spells of slots <paramref name="a"/> and <paramref name="b"/>, with their Ranks, when <see cref="CanSwap"/>.
+    /// Two places swap whole, with their Sockets and Payloads; two Sockets swap with their Payloads. Returns whether it swapped.
     /// </summary>
     public bool Swap(int a, int b)
     {
-        if (a == b || (_slots[a] is { } x && !Fits(b, x, a)) || (_slots[b] is { } y && !Fits(a, y, b)))
+        if (!CanSwap(a, b))
         {
             return false;
         }
@@ -265,8 +349,6 @@ public sealed class Wand : IStateHashed
         var changed = Exchange(a, b);
         if (KindOf(a) == SlotKind.Place && KindOf(b) == SlotKind.Place)
         {
-            changed |= _grown[a] != _grown[b];
-            (_grown[a], _grown[b]) = (_grown[b], _grown[a]);
             for (var s = 0; s < MaxSockets; s++)
             {
                 changed |= Exchange(SocketSlot(a, s), SocketSlot(b, s));
@@ -287,55 +369,69 @@ public sealed class Wand : IStateHashed
     }
 
     /// <summary>
-    /// Combines the Spell in <paramref name="from"/> with the same Spell in <paramref name="to"/>, and empties <paramref name="from"/>.
-    /// A Modifier: <paramref name="to"/> then holds the Modifier two of them combine into, of its Family; a Trigger never combines,
-    /// so no Payload is left behind. A Projectile put on the same Projectile in a place grows that place by a Socket, up to
-    /// <see cref="MaxGrown"/>; the place it came from keeps its Modifiers and Sockets. Returns whether they combined.
+    /// Whether the Spell in <paramref name="from"/> combines with the one in <paramref name="to"/> (ADR 0017): the same Spell at
+    /// the same Rank, one that combines and is no Trigger (whose Payload would be left behind), both Modifiers in Sockets or
+    /// both Projectiles in places or Payload Sockets.
+    /// </summary>
+    public bool CanCombine(int from, int to)
+    {
+        if (from == to || _slots[from] is not { } spell || _slots[to] != spell || _ranks[from] != _ranks[to] || !_spells[spell].Combines || _spells[spell].Trigger)
+        {
+            return false;
+        }
+
+        return (KindOf(from) == SlotKind.Socket) == (KindOf(to) == SlotKind.Socket);
+    }
+
+    /// <summary>
+    /// Combines the Spell in <paramref name="from"/> with the same Spell of the same Rank in <paramref name="to"/>, when
+    /// <see cref="CanCombine"/>: <paramref name="to"/> holds it at the next Rank and <paramref name="from"/> is emptied. A
+    /// Projectile's place it came from keeps its Modifiers in the Sockets it still has; those in the Sockets it closes,
+    /// with their Payloads, are <see cref="Spilled"/>. Returns whether they combined.
     /// </summary>
     public bool Combine(int from, int to)
     {
-        if (from == to || _slots[from] is not { } spell || _slots[to] != spell)
+        _spilled.Clear();
+        if (!CanCombine(from, to))
         {
             return false;
         }
 
-        if (_spells[spell].Kind == SpellKind.Projectile)
+        _ranks[to]++;
+        (_slots[from], _ranks[from]) = (null, 0);
+        if (KindOf(from) == SlotKind.Place)
         {
-            if (KindOf(to) != SlotKind.Place || _grown[to] == MaxGrown)
-            {
-                return false;
-            }
-
-            (_grown[to], _slots[from]) = (_grown[to] + 1, null);
-        }
-        else if (_spells[spell].Trigger || _spells[spell].CombinesInto is not { } into || !_spells.TryGet(into, out var combined)
-            || _spells[combined].Kind != SpellKind.Modifier || _spells[combined].FamilyId != _spells[spell].FamilyId)
-        {
-            return false;
-        }
-        else
-        {
-            (_slots[to], _slots[from]) = (combined, null);
+            Spill(from);
         }
 
         Refill();
         return true;
     }
 
-    /// <summary>Empties <paramref name="slot"/> and returns what it held: its Spell and, for a Trigger, its Payload. A place's Modifiers stay.</summary>
-    public IReadOnlyList<SpellId> Take(int slot)
+    /// <summary>
+    /// Empties <paramref name="slot"/> and returns what it held: its Spell and, for a Trigger, its Payload; for a place's Projectile,
+    /// the Modifiers of the Sockets its Rank opened, with their Payloads, which it closes. The Modifiers in the place's own Sockets stay.
+    /// </summary>
+    public IReadOnlyList<RankedSpell> Take(int slot)
     {
+        _spilled.Clear();
         if (_slots[slot] is not { } spell)
         {
             return [];
         }
 
-        List<SpellId> taken = [spell];
-        _slots[slot] = null;
-        if (KindOf(slot) == SlotKind.Socket && _slots[slot + (Stats.Capacity * MaxSockets)] is { } payload)
+        List<RankedSpell> taken = [new(spell, _ranks[slot])];
+        (_slots[slot], _ranks[slot]) = (null, 0);
+        var payload = slot + (Stats.Capacity * MaxSockets);
+        if (KindOf(slot) == SlotKind.Socket && _slots[payload] is { } released)
         {
-            taken.Add(payload);
-            _slots[slot + (Stats.Capacity * MaxSockets)] = null;
+            taken.Add(new(released, _ranks[payload]));
+            (_slots[payload], _ranks[payload]) = (null, 0);
+        }
+        else if (KindOf(slot) == SlotKind.Place)
+        {
+            Spill(slot);
+            taken.AddRange(_spilled);
         }
 
         Refill();
@@ -345,14 +441,10 @@ public sealed class Wand : IStateHashed
     public void AddTo(StateHasher hasher)
     {
         Stats.AddTo(hasher);
-        foreach (var slot in _slots)
+        for (var i = 0; i < _slots.Length; i++)
         {
-            hasher.Add(slot?.Index ?? -1);
-        }
-
-        foreach (var grown in _grown)
-        {
-            hasher.Add(grown);
+            hasher.Add(_slots[i]?.Index ?? -1);
+            hasher.Add(_ranks[i]);
         }
 
         foreach (var pile in (List<int>[])[_deck, _hand, _discard])
@@ -372,10 +464,87 @@ public sealed class Wand : IStateHashed
         _rng.AddTo(hasher);
     }
 
+    /// <summary>What place <paramref name="place"/> fires: its Projectile at its Rank with each of its Modifiers applied at theirs, in Socket order.</summary>
+    public SupportedProjectile Supported(int place) => Supported(place, _slots[place]!.Value, _ranks[place]);
+
+    /// <summary>Projectile <paramref name="projectile"/> at <paramref name="rank"/> with each Modifier of place <paramref name="place"/> applied in Socket order, as the place fires it or a Payload of it.</summary>
+    public SupportedProjectile Supported(int place, SpellId projectile, int rank)
+    {
+        var spell = _spells[projectile];
+        var supported = new SupportedProjectile(spell.ProjectileAt(rank), 1, spell.CastDelay, spell.RechargeTime, Stats.Spread + spell.Spread);
+        for (var s = 0; s < SocketsOf(place); s++)
+        {
+            var slot = SocketSlot(place, s);
+            if (_slots[slot] is { } id)
+            {
+                var (modifier, strength) = (_spells[id], _ranks[slot]);
+                supported = new(
+                    modifier.Modify?.Invoke(supported.Stats, strength) ?? supported.Stats,
+                    supported.Copies + (modifier.ExtraProjectiles * strength),
+                    supported.CastDelay + modifier.CastDelay,
+                    supported.RechargeTime + modifier.RechargeTime,
+                    supported.Spread + modifier.Spread);
+            }
+        }
+
+        return supported;
+    }
+
+    /// <summary>What place <paramref name="place"/> fires bare, when the Wand cannot pay for its Modifiers: its Projectile at its Rank alone.</summary>
+    public SupportedProjectile Bare(int place)
+    {
+        var spell = _spells[_slots[place]!.Value];
+        return new(spell.ProjectileAt(_ranks[place]), 1, spell.CastDelay, spell.RechargeTime, Stats.Spread + spell.Spread);
+    }
+
+    private static int SocketSlot(int capacity, int place, int socket) => capacity + (place * MaxSockets) + socket;
+
+    private static int PayloadSlot(int capacity, int place, int socket) => capacity + ((capacity + place) * MaxSockets) + socket;
+
+    private static void Validate(WandStats stats)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(stats.SpellsPerCast, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(stats.Sockets);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stats.Sockets, MaxSockets);
+    }
+
+    /// <summary>How many Sockets a place has whose Projectile is of <paramref name="rank"/>, 0 for none.</summary>
+    private int SocketsWith(int rank) => Math.Min(MaxSockets, Stats.Sockets + Math.Max(0, rank - 1));
+
+    /// <summary>Whether a Projectile of <paramref name="rank"/> (0 for none) in place <paramref name="place"/> would close a Socket of it that holds a Modifier.</summary>
+    private bool Closes(int place, int rank)
+    {
+        for (var s = SocketsWith(rank); s < MaxSockets; s++)
+        {
+            if (_slots[SocketSlot(place, s)] is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Empties every Socket of place <paramref name="place"/> it no longer has, with their Payloads, into <see cref="Spilled"/>.</summary>
+    private void Spill(int place)
+    {
+        for (var s = SocketsOf(place); s < MaxSockets; s++)
+        {
+            foreach (var slot in (int[])[SocketSlot(place, s), PayloadSlot(place, s)])
+            {
+                if (_slots[slot] is { } spell)
+                {
+                    _spilled.Add(new(spell, _ranks[slot]));
+                    (_slots[slot], _ranks[slot]) = (null, 0);
+                }
+            }
+        }
+    }
+
     private int SocketOf(int slot) => (KindOf(slot) == SlotKind.Payload ? OwnerOf(slot) : slot) - Stats.Capacity;
 
-    /// <summary>Whether <paramref name="slot"/> could hold <paramref name="spell"/> once <paramref name="leaving"/> (and the slot itself) is emptied.</summary>
-    private bool Fits(int slot, SpellId spell, int leaving)
+    /// <summary>Whether <paramref name="slot"/> could hold <paramref name="spell"/> of <paramref name="rank"/> once <paramref name="leaving"/> (and the slot itself) is emptied.</summary>
+    private bool Fits(int slot, SpellId spell, int rank, int leaving)
     {
         var def = _spells[spell];
         if (!IsOpen(slot) || (def.Kind == SpellKind.Modifier) != (KindOf(slot) == SlotKind.Socket))
@@ -385,10 +554,28 @@ public sealed class Wand : IStateHashed
 
         if (def.Kind == SpellKind.Projectile)
         {
+            if (KindOf(slot) == SlotKind.Payload)
+            {
+                return true;
+            }
+
+            for (var s = 0; s < MaxSockets; s++)
+            {
+                if (_slots[SocketSlot(slot, s)] is { } modifier && (s >= SocketsWith(rank) || !Supports(modifier, spell)))
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
         var place = PlaceOf(slot);
+        if (_slots[place] is { } projectile && !Supports(spell, projectile))
+        {
+            return false;
+        }
+
         for (var s = 0; s < SocketsOf(place); s++)
         {
             var other = SocketSlot(place, s);
@@ -401,11 +588,19 @@ public sealed class Wand : IStateHashed
         return true;
     }
 
-    private int RoomFor(SpellId spell)
+    private int RoomFor(SpellId spell, int rank)
     {
         if (_spells[spell].Kind == SpellKind.Projectile)
         {
-            return Array.IndexOf(_slots, null, 0, Stats.Capacity);
+            for (var place = 0; place < Stats.Capacity; place++)
+            {
+                if (_slots[place] is null && Fits(place, spell, rank))
+                {
+                    return place;
+                }
+            }
+
+            return -1;
         }
 
         var any = -1;
@@ -414,7 +609,7 @@ public sealed class Wand : IStateHashed
             for (var s = 0; s < SocketsOf(place); s++)
             {
                 var slot = SocketSlot(place, s);
-                if (_slots[slot] is null && Fits(slot, spell))
+                if (_slots[slot] is null && Fits(slot, spell, rank))
                 {
                     if (_slots[place] is not null)
                     {
@@ -431,13 +626,17 @@ public sealed class Wand : IStateHashed
 
     private bool Exchange(int a, int b)
     {
-        var changed = _slots[a] != _slots[b];
+        var changed = _slots[a] != _slots[b] || _ranks[a] != _ranks[b];
         (_slots[a], _slots[b]) = (_slots[b], _slots[a]);
+        (_ranks[a], _ranks[b]) = (_ranks[b], _ranks[a]);
         return changed;
     }
 
-    /// <summary>One draw: the top place of the Deck, skipped when the Wand cannot pay for it, fired otherwise.</summary>
-    private void Draw(List<CastProjectile> fired, ref int delay)
+    /// <summary>
+    /// One draw: the top place of the Deck, fired whole when the Wand can pay for it, fired bare when it can pay only for its
+    /// Projectile, skipped otherwise. Returns how many more draws its Modifiers add to the cast.
+    /// </summary>
+    private int Draw(List<CastProjectile> fired, ref int delay)
     {
         while (true)
         {
@@ -446,7 +645,7 @@ public sealed class Wand : IStateHashed
                 // Every Spell is in the Hand: the draw fails.
                 if (_discard.Count == 0)
                 {
-                    return;
+                    return 0;
                 }
 
                 _discard.Sort();
@@ -458,14 +657,19 @@ public sealed class Wand : IStateHashed
 
             var place = _deck[0];
             _deck.RemoveAt(0);
-            var cost = Cost(place);
+            var (cost, bare) = (Cost(place), false);
+            if (cost > Mana && BareCost(place) <= Mana)
+            {
+                (cost, bare) = (BareCost(place), true);
+            }
+
             if (cost > Mana)
             {
                 // Skipped. The draw goes on, unless that was the last Spell of the Deck.
                 _discard.Add(place);
                 if (_deck.Count == 0)
                 {
-                    return;
+                    return 0;
                 }
 
                 continue;
@@ -473,56 +677,39 @@ public sealed class Wand : IStateHashed
 
             Mana = Math.Min(Mana - cost, MaxMana);
             _hand.Add(place);
-            Fire(place, fired, ref delay);
-            return;
+            return Fire(place, bare, fired, ref delay);
         }
-    }
-
-    /// <summary>What place <paramref name="place"/> fires: its Projectile with each of its Modifiers applied in Socket order.</summary>
-    public SupportedProjectile Supported(int place) => Supported(place, _slots[place]!.Value);
-
-    /// <summary>Projectile <paramref name="projectile"/> with each Modifier of place <paramref name="place"/> applied in Socket order, as the place fires it or a Payload of it.</summary>
-    public SupportedProjectile Supported(int place, SpellId projectile)
-    {
-        var spell = _spells[projectile];
-        var supported = new SupportedProjectile(spell.Projectile, 1, spell.CastDelay, spell.RechargeTime, Stats.Spread + spell.Spread);
-        for (var s = 0; s < SocketsOf(place); s++)
-        {
-            if (_slots[SocketSlot(place, s)] is { } id)
-            {
-                var modifier = _spells[id];
-                supported = new(
-                    modifier.Modify?.Invoke(supported.Stats) ?? supported.Stats,
-                    supported.Copies + modifier.ExtraProjectiles,
-                    supported.CastDelay + modifier.CastDelay,
-                    supported.RechargeTime + modifier.RechargeTime,
-                    supported.Spread + modifier.Spread);
-            }
-        }
-
-        return supported;
     }
 
     /// <summary>
     /// The copies of place <paramref name="place"/>'s supported Projectile, each carrying the Payloads of its Triggers
-    /// and rolled its Spread. A Payload is supported by the place's Modifiers too. The Payloads' rolls come first, in
-    /// Socket order, copy by copy.
+    /// and rolled its Spread, or of its bare Projectile alone. A Payload is supported by the place's Modifiers too. The
+    /// Payloads' rolls come first, in Socket order, copy by copy. Returns the draws its Modifiers add to the cast.
     /// </summary>
-    private void Fire(int place, List<CastProjectile> fired, ref int delay)
+    private int Fire(int place, bool bare, List<CastProjectile> fired, ref int delay)
     {
-        var supported = Supported(place);
+        var supported = bare ? Bare(place) : Supported(place);
         delay += supported.CastDelay;
         PendingRechargeTime += supported.RechargeTime;
         List<CastProjectile>? payload = null;
-        for (var s = 0; s < SocketsOf(place); s++)
+        var draws = 0;
+        for (var s = 0; s < SocketsOf(place) && !bare; s++)
         {
-            if (_slots[SocketSlot(place, s)] is { } id && _spells[id].Trigger)
+            var socket = SocketSlot(place, s);
+            if (_slots[socket] is not { } id)
+            {
+                continue;
+            }
+
+            draws += _spells[id].ExtraDraws * _ranks[socket];
+            if (_spells[id].Trigger)
             {
                 payload ??= [];
-                if (_slots[PayloadSlot(place, s)] is { } releasedId)
+                var slot = PayloadSlot(place, s);
+                if (_slots[slot] is { } releasedId)
                 {
                     // The Modifiers' Cast Delay and Recharge Time already count once, with the place.
-                    var released = Supported(place, releasedId);
+                    var released = Supported(place, releasedId, _ranks[slot]);
                     PendingRechargeTime += _spells[releasedId].RechargeTime;
                     for (var i = 0; i < released.Copies; i++)
                     {
@@ -536,6 +723,8 @@ public sealed class Wand : IStateHashed
         {
             fired.Add(new CastProjectile(_slots[place]!.Value, supported.Stats, Roll(supported.Spread), payload));
         }
+
+        return draws;
     }
 
     /// <summary>An angle off the aim within <paramref name="spread"/> either way; no roll when it is not above zero.</summary>

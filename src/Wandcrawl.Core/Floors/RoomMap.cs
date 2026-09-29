@@ -15,7 +15,7 @@ public readonly record struct VentPlan(char Mark, MaterialId Material, int Perio
 /// are laid round it as for any Room, of its <see cref="Wall"/>. The glyphs: <c>#</c> a wall of its <see cref="Wall"/>, <c>.</c> the map's
 /// <see cref="Ground"/>, <c>+</c> flagstone, <c>,</c> moss, <c>'</c> grass, <c>:</c> sand, <c>;</c> ash,
 /// <c>=</c> glass, <c>%</c> a low heap of rubble, <c>~</c> deep water over sand, <c>-</c> a shallow puddle,
-/// <c>o</c> a shallow slick of oil, <c>O</c> a deep pit of oil, <c>*</c> ice, <c>_</c> a chasm; and marks,
+/// <c>o</c> a shallow slick of oil, <c>O</c> a deep pit of oil, <c>*</c> ice, <c>_</c> a chasm, <c>&amp;</c> a Mana Pool; and marks,
 /// standing on the glyph most of their neighbors show: <c>B</c> a brazier, <c>S</c> a statue and a digit
 /// for the Vents of that mark.
 /// </summary>
@@ -25,7 +25,7 @@ public sealed record RoomMap(string Name, string Map, MaterialId Ground)
     public const int Glyph = 8;
 
     /// <summary>Every glyph but a Vent's digit, each once.</summary>
-    public const string Glyphs = "#.+,':;=%~-oO*_BS";
+    public const string Glyphs = "#.+,':;=%~-oO*_&BS";
 
     /// <summary>The glyphs of open, dry, solid floor, where a prop may stand.</summary>
     public const string DryGlyphs = ".+,':;=";

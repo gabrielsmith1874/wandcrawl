@@ -13,6 +13,9 @@ public class ProjectileHitTests
         return shot with { Stats = change(shot.Stats) };
     }
 
+    /// <summary>What a Spark Bolt deals, so a dummy's damage taken counts its hits.</summary>
+    private static readonly int Hit = Range.Shot(BaseSpells.SparkBolt).Stats.Damage;
+
     private static int Taken(Range range, Arch.Core.Entity dummy) => range.World.Get<Dummy>(dummy).Taken;
 
     [Fact]
@@ -24,7 +27,7 @@ public class ProjectileHitTests
 
         range.Step(10);
 
-        Assert.Equal((3, 3, 3, 0), (Taken(range, first), Taken(range, near), Taken(range, next), Taken(range, far)));
+        Assert.Equal((Hit, Hit, Hit, 0), (Taken(range, first), Taken(range, near), Taken(range, next), Taken(range, far)));
         var arcs = range.Impacts.Where(i => i.Kind == ImpactKind.Arc).Select(i => (i.FromX, i.FromY, i.X, i.Y));
         Assert.Equal([(20, 0, 20, 20), (20, 20, 20, 40)], arcs);
         Assert.Empty(range.Flying());
@@ -39,7 +42,7 @@ public class ProjectileHitTests
 
         range.Step(10);
 
-        Assert.Equal((3, 0), (Taken(range, first), Taken(range, behind)));
+        Assert.Equal((Hit, 0), (Taken(range, first), Taken(range, behind)));
         Assert.DoesNotContain(range.Impacts, i => i.Kind == ImpactKind.Arc);
     }
 
@@ -52,7 +55,7 @@ public class ProjectileHitTests
 
         range.Step(20);
 
-        Assert.Equal((3, 3, 0), (Taken(range, a), Taken(range, b), Taken(range, c)));
+        Assert.Equal((Hit, Hit, 0), (Taken(range, a), Taken(range, b), Taken(range, c)));
         Assert.Empty(range.Flying());
     }
 
@@ -65,7 +68,7 @@ public class ProjectileHitTests
 
         range.Step(20);
 
-        Assert.Equal((3, 3, 3), (Taken(range, a), Taken(range, b), Taken(range, c)));
+        Assert.Equal((Hit, Hit, Hit), (Taken(range, a), Taken(range, b), Taken(range, c)));
     }
 
     [Fact]
@@ -93,7 +96,7 @@ public class ProjectileHitTests
         Assert.All(forks, f => Assert.Equal((0, dummy), (f.Projectile.Stats.Forks, f.Projectile.Passing)));
         Assert.Equal(1, forks.Count(f => f.Projectile.Vy < 0));
         Assert.Equal(1, forks.Count(f => f.Projectile.Vy > 0));
-        Assert.Equal(3, Taken(range, dummy));
+        Assert.Equal(Hit, Taken(range, dummy));
     }
 
     [Fact]
@@ -105,7 +108,7 @@ public class ProjectileHitTests
 
         range.Step(10);
 
-        Assert.Equal((3, 3, 0), (Taken(range, hit), Taken(range, near), Taken(range, far)));
+        Assert.Equal((Hit, Hit, 0), (Taken(range, hit), Taken(range, near), Taken(range, far)));
         Assert.Equal(10, Assert.Single(range.Impacts, i => i.Kind == ImpactKind.Blast).Radius);
     }
 
@@ -122,7 +125,7 @@ public class ProjectileHitTests
         grown.Step(12);
 
         // The plain bolt misses and blasts on the wall, too far off; the grown one hits.
-        Assert.Equal((0, 3), (Taken(plain, missed), Taken(grown, struck)));
+        Assert.Equal((0, Hit), (Taken(plain, missed), Taken(grown, struck)));
         Assert.Equal(15, Assert.Single(grown.Impacts, i => i.Kind == ImpactKind.Blast).Radius);
     }
 

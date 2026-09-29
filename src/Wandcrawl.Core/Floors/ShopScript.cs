@@ -18,8 +18,8 @@ public sealed class ShopScript : RoomScript
     // How far crates, barrels and candles keep from a doorway.
     private const int DoorGap = 12;
 
-    // Where the Shopkeeper cowers from the middle of the Stall: between two Wares, and far enough behind it that its head shows over the counter.
-    private const int KeeperAside = Shop.Apart / 2;
+    // Where the Shopkeeper cowers from the middle of the Stall: in the gap between the middle two Wares (or beside the middle one), and far enough behind it that its head shows over the counter.
+    private const int KeeperAside = Shop.Wares % 2 == 0 ? 0 : Shop.Span / (Shop.Wares - 1);
     private const int KeeperBehind = 14;
 
     public ShopScript(RoomShape shape)

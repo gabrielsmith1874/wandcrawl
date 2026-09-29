@@ -38,6 +38,8 @@ internal static class WandScripts
             yield return new Sprite(SpriteNames.SpellIcon(name), icon, 4, 4);
         }
 
+        yield return new Sprite(SpriteNames.WandUpgrade, Glyph(Palette.Gold, ["....h.h", ".....L.", "....h.h", "...L...", "..LM...", ".LM....", "MM....."]), 4, 4);
+
         yield return new Sprite(SpriteNames.Reticle, Reticle(), 5, 5);
         var dummy = Dummy();
         yield return new Sprite(SpriteNames.Dummy, dummy, 7, 21);
@@ -145,15 +147,14 @@ internal static class WandScripts
         yield return (BaseSpells.Fireball, Glyph(Palette.Fire, ["...h.h.", "..hL.L.", ".hLLLh.", ".LLMMM.", ".LMMMM.", "..MMM.."]));
         yield return (BaseSpells.Trigger, Glyph(Palette.Frost, ["L..h..L", ".L.h.L.", "..hLh..", "hhLMLhh", "..hLh..", ".M.M.M.", "MMMMMMM"]));
         yield return (BaseSpells.FireTrail, Glyph(Palette.Fire, ["...h...", "..hL...", "..LL.h.", ".hLMML.", ".LMMMM.", "MMMMMMM"]));
-        foreach (var (name, ramp, rows) in Combining())
+        foreach (var (name, ramp, rows) in Ranked())
         {
             yield return (name, Glyph(ramp, rows));
-            yield return (BaseSpells.Stronger(name), Glyph(ramp, rows, stronger: true));
         }
     }
 
-    /// <summary>The glyph of each combining Modifier, which its stronger form shares.</summary>
-    private static IEnumerable<(string Name, Ramp Ramp, string[] Rows)> Combining()
+    /// <summary>The glyph of each Modifier named with a "+"; the interface shows its Rank beside it.</summary>
+    private static IEnumerable<(string Name, Ramp Ramp, string[] Rows)> Ranked()
     {
         yield return (BaseSpells.ProjectilePlus, Palette.Arcane, [".h...h.", "hLM.hLM", "LMM.LMM", ".M...M.", ".......", "hhhhhhh"]);
         yield return (BaseSpells.DamagePlus, Palette.Blood, ["..hL...", "..LM...", "hhLMMM.", "LLMMMM.", "..MM...", "..MM..."]);
@@ -166,31 +167,26 @@ internal static class WandScripts
         yield return (BaseSpells.PiercePlus, Palette.Bone, ["...h...", "..hLh..", "...L...", "MMMLMMM", "...M...", "...M...", "..M.M.."]);
         yield return (BaseSpells.SpeedPlus, Palette.Gold, ["h..h...", ".L..L..", "..L..L.", "...M..M", "..L..L.", ".L..L..", "M..M..."]);
         yield return (BaseSpells.DurationPlus, Palette.Bone, ["hhhhhhh", ".L...L.", "..LML..", "...M...", "..L.L..", ".LMMML.", "MMMMMMM"]);
+        yield return (BaseSpells.EfficiencyPlus, Palette.Frost, ["...h...", "..hL...", ".hLLM..", ".LLMM..", ".LMMM..", "..MM...", "hhhhhhh"]);
+        yield return (BaseSpells.MulticastPlus, Palette.Gold, ["..h.h..", ".hLhLL.", "hLMLMML", ".LMLMM.", "..M.M..", ".......", "MMMMMMM"]);
     }
 
     /// <summary>
-    /// A 9x9 icon from a 7-wide glyph: h the highlight, L light, M the middle of <paramref name="ramp"/>, outlined;
-    /// a stronger form wears a gold cross in its top right corner.
+    /// A 9x9 icon from a glyph at most 7 wide and 7 high: h the highlight, L light, M the middle of <paramref name="ramp"/>,
+    /// outlined; its drawn pixels are centered in the icon, so it sits in the middle of whatever holds it.
     /// </summary>
-    private static Canvas Glyph(Ramp ramp, string[] rows, bool stronger = false)
+    private static Canvas Glyph(Ramp ramp, string[] rows)
     {
         var c = new Canvas(9, 9);
-        c.Stamp(1, 1, rows, ch => ch switch
+        var marked = rows.SelectMany((row, y) => row.Select((ch, x) => (x, y, ch))).Where(p => p.ch != '.').ToList();
+        var (left, right) = (marked.Min(p => p.x), marked.Max(p => p.x));
+        var (top, bottom) = (marked.Min(p => p.y), marked.Max(p => p.y));
+        c.Stamp(((c.Width - (right - left + 1)) / 2) - left, ((c.Height - (bottom - top + 1)) / 2) - top, rows, ch => ch switch
         {
             'h' => ramp[^1],
             'L' => ramp[^2],
             _ => ramp[^3],
         });
-        if (stronger)
-        {
-            foreach (var (x, y) in ((int, int)[])[(7, 0), (6, 1), (8, 1), (7, 2)])
-            {
-                c.Set(x, y, Palette.Gold[^2]);
-            }
-
-            c.Set(7, 1, Palette.Gold[^1]);
-        }
-
         c.Outline(Palette.Outline);
         return c;
     }

@@ -26,6 +26,7 @@ public static class MaterialCatalog
         new(MaterialId.Rubble, MaterialPhase.Solid, Ramp.Of(0x221e26, 0x322c34, 0x463e44, 0x5c5256, 0x766a6a, 0x928480)) { CanBeGround = true, Raised = true },
         new(MaterialId.Moss, MaterialPhase.Solid, Ramp.Of(0x14221a, 0x1c3022, 0x263f28, 0x33522e, 0x436838, 0x587e44)) { CanBeGround = true, BurnTicks = 20, BurnsTo = MaterialId.Ash, Face = MaterialId.Flagstone, Tufted = true },
         new(MaterialId.ChargedWater, MaterialPhase.Liquid, Ramp.Of(0x0c2244, 0x123260, 0x1a4278, 0x245690, 0x3068a8, 0x4a86c8, 0xa8c8ff, 0xf0f4ff)) { Lifetime = 40, DecaysTo = MaterialId.Water, MovePercent = 90, Glossy = true, Conducts = true, Light = new(120, 140, 230) },
+        new(MaterialId.ManaPool, MaterialPhase.Liquid, Ramp.Of(0x1a0e30, 0x24123e, 0x341a5a, 0x3e2070, 0x52308c, 0x6236a8, 0xbc92f4, 0xe6d6ff)) { MovePercent = 15, Glossy = true, Light = new(90, 60, 150) },
     ];
 
     public static IReadOnlyList<ReactionRule> Reactions { get; } =

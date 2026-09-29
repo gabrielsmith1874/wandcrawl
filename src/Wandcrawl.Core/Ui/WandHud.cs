@@ -75,8 +75,9 @@ public sealed class WandHud
 
         if (next >= 0 && wand.Places[next] is { } spell)
         {
-            UiDraw.Text(target, _spells[spell].Name, left + 2, top - 6, UiDraw.Shadow);
-            UiDraw.Text(target, _spells[spell].Name, left + 1, top - 7, UiDraw.Ink);
+            var name = _spells[spell].NameAt(wand.RankOf(next));
+            UiDraw.Text(target, name, left + 2, top - 6, UiDraw.Shadow);
+            UiDraw.Text(target, name, left + 1, top - 7, UiDraw.Ink);
         }
     }
 
@@ -104,7 +105,7 @@ public sealed class WandHud
         target.FillRect(x + 1, y + 1, 1, Size - 2, kind);
         if (_icons[id.Index] is var icon and >= 0)
         {
-            _art.DrawAt(target, icon, x + 5, y + 5);
+            _art.DrawCentered(target, icon, x, y, Size, Size);
         }
 
         if (!wand.Deck.Contains(place))

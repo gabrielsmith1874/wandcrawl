@@ -216,11 +216,11 @@ public class ProjectileTests
         range.Launch(Range.Shot(BaseSpells.SparkBolt), x: -4);
 
         range.Step(10);
-        Assert.Equal(6, range.World.Get<Dummy>(dummy).Shown);
+        Assert.Equal(18, range.World.Get<Dummy>(dummy).Shown);
 
         range.Step(Dummy.ShowTicks);
         Assert.Equal(0, range.World.Get<Dummy>(dummy).ShownTicks);
-        Assert.Equal(6, range.World.Get<Dummy>(dummy).Taken);
+        Assert.Equal(18, range.World.Get<Dummy>(dummy).Taken);
     }
 
     [Fact]
@@ -251,8 +251,8 @@ public class ProjectileTests
 
         range.Step(12);
 
-        Assert.Equal(3, range.World.Get<Dummy>(first).Taken);
-        Assert.Equal(3, range.World.Get<Dummy>(second).Taken);
+        Assert.Equal(9, range.World.Get<Dummy>(first).Taken);
+        Assert.Equal(9, range.World.Get<Dummy>(second).Taken);
         Assert.Equal([(ImpactKind.Dummy, true), (ImpactKind.Dummy, false)], range.Impacts.Select(i => (i.Kind, i.Released)));
     }
 
@@ -265,7 +265,7 @@ public class ProjectileTests
 
         range.Step(20);
 
-        Assert.Equal(6, range.World.Get<Dummy>(dummy).Taken);
+        Assert.Equal(18, range.World.Get<Dummy>(dummy).Taken);
         Assert.Equal([ImpactKind.Dummy, ImpactKind.Bounce, ImpactKind.Dummy], range.Impacts.Select(i => i.Kind));
     }
 

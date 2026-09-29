@@ -228,6 +228,9 @@ public static class SpriteNames
     /// <summary>The gem at the head of the Wand's Mana bar.</summary>
     public const string ManaGem = "mana-gem";
 
+    /// <summary>The icon of a Wand Upgrade: a Wand under a rising star.</summary>
+    public const string WandUpgrade = "wand-upgrade";
+
     /// <summary>The Wand Editing Screen's carved staff: a length of it that repeats, its pommel and its head holding the orb.</summary>
     public const string Staff = "ui-staff";
 
@@ -428,6 +431,7 @@ public static class SpriteNames
         }
 
         names.AddRange(Wands.BaseSpells.Names.Select(SpellIcon));
+        names.Add(WandUpgrade);
         names.AddRange([Reticle, Dummy, DummyHit]);
         names.Add(Pedestal);
         for (var f = 0; f < CoinFrames; f++)

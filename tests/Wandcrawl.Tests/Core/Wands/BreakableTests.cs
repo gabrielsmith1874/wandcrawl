@@ -28,7 +28,7 @@ public class BreakableTests
 
         Assert.False(range.World.IsAlive(urn));
         Assert.Equal([(PropKind.Urn, 12, 0)], range.Broken);
-        Assert.Equal(3, range.World.Get<Dummy>(dummy).Taken);
+        Assert.Equal(9, range.World.Get<Dummy>(dummy).Taken);
         Assert.DoesNotContain(range.Impacts, i => i.X is > 8 and < 16 && i.Kind != ImpactKind.Dummy);
     }
 
@@ -97,7 +97,7 @@ public class BreakableTests
 
         range.Step(10);
 
-        Assert.Equal((3, 3), (range.World.Get<Dummy>(first).Taken, range.World.Get<Dummy>(next).Taken));
+        Assert.Equal((9, 9), (range.World.Get<Dummy>(first).Taken, range.World.Get<Dummy>(next).Taken));
         Assert.True(range.World.IsAlive(urn));
     }
 

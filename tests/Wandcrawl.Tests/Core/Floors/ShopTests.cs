@@ -1,5 +1,6 @@
 using Arch.Core;
 using Wandcrawl.Core.Audio;
+using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Enemies;
 using Wandcrawl.Core.Entities;
 using Wandcrawl.Core.Floors;
@@ -13,7 +14,7 @@ using static Wandcrawl.Tests.Core.Wands.ExampleSpells;
 
 namespace Wandcrawl.Tests.Core.Floors;
 
-/// <summary>The Shop: one quiet Room of every Floor, selling two Spells and a Heart for Gold.</summary>
+/// <summary>The Shop: one quiet Room of every Floor, selling two Spells, a Wand Upgrade and a Heart for Gold.</summary>
 public sealed class ShopTests : IDisposable
 {
     public static TheoryData<ulong> Seeds => [1, 2, 3, 17, 99];
@@ -59,13 +60,17 @@ public sealed class ShopTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void The_shop_stocks_two_spells_and_a_heart_in_its_clear_middle(ulong seed)
+    public void The_shop_stocks_two_spells_a_wand_upgrade_and_a_heart_in_its_clear_middle(ulong seed)
     {
         var plan = FloorPlan.Generate(seed, Content.Base, depth: 1);
 
-        var stock = Shop.Of(plan, Content.Base.Spells);
+        var stock = Shop.Of(plan, Content.Base.Spells, Content.Base.WandUpgrades, BaseSpells.StartingStats);
 
         Assert.Equal(Shop.Spells, stock.Count(s => s.Ware is { Spell: not null, Heal: 0 }));
+        Assert.Single(stock, s => s.Ware is { Upgrade: not null, Spell: null, Heal: 0, Price: Shop.UpgradePrice });
+        Ware[] without = [.. Shop.Of(plan, Content.Base.Spells).Select(s => s.Ware)];
+        Ware[] with = [.. stock.Select(s => s.Ware).Where(w => w.Upgrade is null)];
+        Assert.Equal(without, with);
         Assert.Single(stock, s => s.Ware is { Spell: null, Heal: Shop.HeartPoints });
         Assert.All(stock, s => Assert.True(s.Ware.Price > 0));
         var (cx, cy) = plan.ShapeOf(plan.Shop).Center;
@@ -75,7 +80,7 @@ public sealed class ShopTests : IDisposable
             Assert.InRange(s.Y, cy - RoomShape.MiddleHalf, cy + RoomShape.MiddleHalf);
         });
         Assert.Equal(stock.Count, stock.Select(s => s.X).Distinct().Count());
-        Assert.Equal(stock, Shop.Of(FloorPlan.Generate(seed, Content.Base, depth: 1), Content.Base.Spells));
+        Assert.Equal(stock, Shop.Of(FloorPlan.Generate(seed, Content.Base, depth: 1), Content.Base.Spells, Content.Base.WandUpgrades, BaseSpells.StartingStats));
     }
 
     [Theory]
@@ -87,16 +92,18 @@ public sealed class ShopTests : IDisposable
         var shop = Assert.Single(chunks.Structures(1).OfType<ShopScript>());
         var stall = Assert.Single(shop.Props, p => p.Kind == PropKind.Stall);
         var keeper = Assert.Single(shop.Props, p => p.Kind == PropKind.Shopkeeper);
-        var wares = Shop.Of(plan, Content.Base.Spells);
+        var wares = Shop.Of(plan, Content.Base.Spells, Content.Base.WandUpgrades, BaseSpells.StartingStats);
+
+        Assert.Equal(Shop.Wares, wares.Count);
 
         Assert.Equal(plan.ShapeOf(plan.Shop).Center.X, stall.X);
         Assert.All(wares, w =>
         {
             Assert.Equal(stall.Y, w.Y);
-            Assert.InRange(w.X, stall.X - Shop.Apart - 8, stall.X + Shop.Apart + 8);
+            Assert.InRange(w.X, stall.X - Shop.Span, stall.X + Shop.Span);
         });
         Assert.True(keeper.Y < stall.Y, "The Shopkeeper is not behind the Stall.");
-        Assert.DoesNotContain(wares, w => Math.Abs(w.X - keeper.X) < Shop.Apart / 4);
+        Assert.DoesNotContain(wares, w => Math.Abs(w.X - keeper.X) < 8);
     }
 
     [Fact]
@@ -180,7 +187,7 @@ public sealed class ShopTests : IDisposable
         Assert.False(scene.Floor.IsGuarded(plan.Shop));
         Assert.Empty(scene.Encounters.Roster(plan.Shop));
 
-        var (x, y, ware) = Shop.Of(plan, Content.Base.Spells).First(s => s.Ware.Spell is not null);
+        var (x, y, ware) = Shop.Of(plan, Content.Base.Spells, Content.Base.WandUpgrades, scene.Wand.Stats).First(s => s.Ware.Spell is not null);
         var wizard = EncounterTests.Wizard(scene.World);
         scene.World.Get<Purse>(wizard) = new Purse(ware.Price + 5);
         scene.Layer.SetFocus(x, y);
@@ -193,6 +200,52 @@ public sealed class ShopTests : IDisposable
         Assert.Equal(held + 1, scene.Wand.Slots.Count(s => s == ware.Spell));
         Assert.Equal(5, scene.Gold);
         Assert.Contains(heard, e => e.Cue == SoundCue.Buy);
+    }
+
+    [Fact]
+    public void A_wand_upgrade_bought_changes_the_wand_stats_and_one_that_changes_nothing_is_refused()
+    {
+        using var run = new Run(1, Content.Base);
+        run.Register<Position>();
+        run.Register<Purse>();
+        run.Register<Health>();
+        run.Register<Ware>();
+        var wizard = run.World.Create(Position.FromCells(0, 0), new Purse(100), new Health(10, 10));
+        var wand = BaseSpells.StartingWand(Content.Base, new Rng(1));
+        var shop = new ShopSystem(wizard, wand);
+        run.Add(shop);
+        var upgrades = Content.Base.WandUpgrades;
+        var socket = upgrades.HandleOf(NamespacedId.Of(WandUpgrade.SocketPlus));
+        var capacity = upgrades.HandleOf(NamespacedId.Of(WandUpgrade.CapacityPlus));
+        ShopSystem.Lay(run.World, Position.FromCells(0, 0), new Ware(null, 0, Shop.UpgradePrice) { Upgrade = socket });
+        ShopSystem.Lay(run.World, Position.FromCells(2, 0), new Ware(null, 0, 0) { Upgrade = capacity });
+
+        run.Step(0, default);
+
+        Assert.Equal(BaseSpells.StartingStats with { Sockets = 2, Capacity = 6 }, wand.Stats);
+        Assert.Equal(6, wand.Places.Count);
+        Assert.Equal(100 - Shop.UpgradePrice, run.World.Get<Purse>(wizard).Gold);
+        Assert.Equal(2, shop.Bought.Count);
+
+        wand.Upgrade(wand.Stats with { Sockets = global::Wandcrawl.Core.Wands.Wand.MaxSockets });
+        ShopSystem.Lay(run.World, Position.FromCells(0, 0), new Ware(null, 0, 0) { Upgrade = socket });
+        run.Step(1, default);
+        Assert.True(shop.Refused);
+        Assert.Equal(1, run.World.CountEntities(ShopSystem.Stocked));
+    }
+
+    [Fact]
+    public void A_wand_upgrade_is_rolled_only_from_those_that_still_change_the_wand()
+    {
+        var upgrades = Content.Base.WandUpgrades;
+        var most = BaseSpells.StartingStats with { Sockets = global::Wandcrawl.Core.Wands.Wand.MaxSockets, Capacity = WandUpgrade.MostCapacity, SpellsPerCast = WandUpgrade.MostSpellsPerCast, RechargeTime = 0 };
+
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var rolled = Shop.Roll(upgrades, most, new Rng(seed));
+            Assert.NotNull(rolled);
+            Assert.Contains(upgrades[rolled.Value].Id.Name, (string[])[WandUpgrade.ManaPlus, WandUpgrade.ChargePlus]);
+        }
     }
 
     private ShopSystem Start(Wand wand)

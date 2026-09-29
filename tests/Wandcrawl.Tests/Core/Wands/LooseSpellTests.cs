@@ -50,7 +50,7 @@ public sealed class LooseSpellTests : IDisposable
 
         Assert.Equal(0, Lying());
         Assert.Equal(Spell("free-bolt"), wand.Places[1]);
-        Assert.Equal([Spell("free-bolt")], system.Taken);
+        Assert.Equal([new RankedSpell(Spell("free-bolt"))], system.Taken);
     }
 
     [Fact]

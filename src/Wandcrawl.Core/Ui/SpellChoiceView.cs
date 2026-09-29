@@ -39,7 +39,7 @@ public sealed class SpellChoiceView
             var (x, y) = (panel.Center.X, panel.Top + 26);
             if (_icons[choices[i].Index] is var icon and >= 0)
             {
-                _art.DrawScaled(target, icon, x + 1, y + 1, IconScale);
+                _art.DrawCentered(target, icon, panel.Left, y - 11, panel.Width, 9 * IconScale, IconScale);
             }
 
             y += 24;

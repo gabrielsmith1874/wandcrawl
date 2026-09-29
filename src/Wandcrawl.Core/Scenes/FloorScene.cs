@@ -60,6 +60,9 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
     public const int HurtHitstop = 6;
 
+    /// <summary>The Mana the Wand gets back for each enemy slain.</summary>
+    public const int ManaPerSlain = 10;
+
     /// <summary>Ticks of slow motion when a Room is cleared, the Time Scale climbing back to full from <see cref="ClearSlowPercent"/>.</summary>
     public const int ClearSlowTicks = 30;
 
@@ -228,7 +231,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _run.Register<Breakable>();
         var rng = _run.Stream("wand.wizard");
         _projectiles = new ProjectileSystem(_layer, _braziers);
-        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? [], rng), _projectiles);
+        _wand = new WandSystem(_wizard, BaseSpells.Make(content, BaseSpells.StartingStats, deck ?? [], rng), _projectiles, _layer);
         _starting = [.. BaseSpells.StartingSpells.Select(key => BaseSpells.Find(content, key, SpellKind.Projectile))];
         _choice = new SpellChoice(_starting.Length, open: deck is null);
         _loose = new LooseSpellSystem(_wizard, _wand.Wand);
@@ -266,7 +269,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
         _feel = new FeelView(_wandView);
         _hud = new WandHud(_ui, content.Spells);
         _looseView = new LooseSpellView(atlas, content.Spells);
-        _goldView = new GoldView(_ui, content.Spells);
+        _goldView = new GoldView(_ui, content.Spells, content.WandUpgrades);
         _editorView = new WandEditorView(_ui, content.Spells);
         _choiceView = new SpellChoiceView(_ui, content.Spells);
         _enemyView = new EnemyView(atlas, content.Enemies, _effects);
@@ -471,6 +474,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
 
         var slain = _health.Events.Count(e => e.What == BodyEvent.Slain);
         _slain += slain;
+        Reward(slain);
         var knocked = Health.Points < health && (Health.KnockX != 0 || Health.KnockY != 0);
         _hitstop = knocked ? HurtHitstop : slain > 0 ? KillHitstop : 0;
         _slow = _encounters.Cleared >= 0 ? ClearSlowTicks : Math.Max(0, _slow - 1);
@@ -616,7 +620,7 @@ public sealed class FloorScene : IPlayScene, IDisposable
             LooseSpellSystem.Lay(_run.World, Position.FromCells(pedestal.X, pedestal.Y), pedestal.Spell, onPedestal: true);
         }
 
-        foreach (var (wx, wy, ware) in Shop.Of(Floor.Plan, _run.Content.Spells))
+        foreach (var (wx, wy, ware) in Shop.Of(Floor.Plan, _run.Content.Spells, _run.Content.WandUpgrades, Wand.Stats))
         {
             ShopSystem.Lay(_run.World, Position.FromCells(wx, wy), ware);
         }
@@ -763,6 +767,24 @@ public sealed class FloorScene : IPlayScene, IDisposable
         if (Boss() is { Enemy.Active: false } boss)
         {
             _feel.Shake(boss.Enemy.Timer == BossIntro.Land ? 80 : boss.Enemy.Timer == BossIntro.Roar ? 50 : 0);
+        }
+    }
+
+    /// <summary>
+    /// Gives the Wand back <see cref="ManaPerSlain"/> Mana for each of the <paramref name="slain"/> enemies slain this tick,
+    /// and lays a Wand Upgrade with no Price where a Boss fell, drawn from the Floor's own stream among those that still
+    /// change the Wand (ADR 0018).
+    /// </summary>
+    private void Reward(int slain)
+    {
+        Wand.Restore(slain * ManaPerSlain);
+        foreach (var (what, x, y, kind) in _health.Events)
+        {
+            if (what == BodyEvent.Slain && kind is { } k && _run.Content.Enemies[k].IsBoss
+                && Shop.Roll(_run.Content.WandUpgrades, Wand.Stats, Rng.Stream(Floor.Plan.Seed, "floor.boss-upgrade")) is { } upgrade)
+            {
+                ShopSystem.Lay(_run.World, Position.FromCells(x, y), new Ware(null, 0, 0) { Upgrade = upgrade });
+            }
         }
     }
 

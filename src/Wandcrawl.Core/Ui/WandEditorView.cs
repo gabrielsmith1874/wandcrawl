@@ -8,8 +8,8 @@ namespace Wandcrawl.Core.Ui;
 
 /// <summary>
 /// Draws the Wand editing screen over the held world: the Wand Stats, the Wand as a carved staff with each
-/// place's Projectile set in it as a cut gem, its Sockets hanging below on gold chains (those it grew by
-/// in a column beside them, a Trigger's Payload Socket just below it), the drop well, and a tooltip
+/// place's Projectile set in it as a cut gem, its Sockets hanging below on gold chains (two to a column, a second column
+/// beside the first, a Trigger's Payload Socket just below it), each Spell's Rank on its gem, the drop well, and a tooltip
 /// explaining whatever is under the pointer (a Wand Stat, the Mana, a slot) or highlighted, or the Spell picked up, carried at the pointer while dragged. A refusal
 /// shows alone, fading, over the world. Presentation only: drawn from state.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed class WandEditorView
         ("RECHARGE TIME", w => Seconds(w.Stats.RechargeTime), "THE WAIT ONCE THE LAST PROJECTILE IS CAST, WHILE EVERY SPELL RETURNS TO THE WAND."),
         ("SPREAD", w => Degrees(w.Stats.Spread), "HOW FAR EACH PROJECTILE MAY STRAY FROM THE AIM, EITHER WAY."),
         ("CAPACITY", w => Invariant($"{w.Places.Count(p => p is not null)} / {w.Stats.Capacity}"), "HOW MANY PROJECTILES THE WAND HOLDS, ONE IN EACH GEM SETTING."),
-        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. PUT A PROJECTILE ON THE SAME ONE TO ADD A SOCKET THERE, TWICE AT MOST."),
+        ("SOCKETS", w => Invariant($"{w.Stats.Sockets}"), "HOW MANY MODIFIERS HANG BELOW EACH PROJECTILE. EACH RANK OF A PROJECTILE ABOVE THE FIRST ADDS ONE THERE, UP TO 4."),
         ("SHUFFLE", w => w.Stats.Shuffle ? "YES" : "NO", "WHETHER THE WAND DRAWS ITS PROJECTILES IN A RANDOM ORDER INSTEAD OF LEFT TO RIGHT."),
     ];
 
@@ -85,7 +85,7 @@ public sealed class WandEditorView
         _art.Bar(target, barLeft, top + 12, barRight - barLeft, 5, wand.Mana, wand.MaxMana, ManaBlue);
         UiDraw.TextRight(target, Invariant($"{wand.Mana / Wand.ManaUnit}/{wand.Stats.Mana}"), right, top + 12, UiDraw.Ink);
         string? hovered = pointerY >= top + 9 && pointerY < top + 20 && pointerX >= barLeft - 24 && pointerX <= right
-            ? "MANA NOW|THE MANA THE WAND HOLDS RIGHT NOW. A PROJECTILE THAT COSTS MORE THAN THIS IS SKIPPED."
+            ? "MANA NOW|THE MANA THE WAND HOLDS RIGHT NOW. A PROJECTILE THAT COSTS MORE THAN THIS FIRES WITHOUT ITS MODIFIERS, OR IS SKIPPED."
             : null;
 
         for (var i = 0; i < StatRows.Length; i++)
@@ -122,7 +122,7 @@ public sealed class WandEditorView
         if (editor.Held >= 0 && wand.Slots[editor.Held] is { } held)
         {
             var (x, y) = editor.Dragging ? (pointerX, pointerY) : Lifted(wand, editor.Highlight);
-            DrawCarried(target, held, x, y);
+            DrawCarried(target, held, wand.RankOf(editor.Held), x, y);
         }
 
         _art.Cursor(target, pointerX, pointerY);
@@ -172,6 +172,8 @@ public sealed class WandEditorView
 
         var spell = _spells[id];
         var place = wand.PlaceOf(slot);
+        var rank = wand.RankOf(slot);
+        var (name, description) = (spell.NameAt(rank), spell.DescriptionAt(rank));
         List<(string, string)> values = [];
         if (kind == SlotKind.Place)
         {
@@ -192,12 +194,13 @@ public sealed class WandEditorView
 
             var modifiers = Enumerable.Range(0, wand.SocketsOf(place)).Count(s => wand.Slots[wand.SocketSlot(place, s)] is not null);
             values.Add(("MODIFIERS", Invariant($"{modifiers} / {wand.SocketsOf(place)}")));
-            return new(spell.Name, "PROJECTILE", WandHud.KindColor(SpellKind.Projectile), spell.Description, values);
+            values.Add(("TAGS", TagNames(spell.Tags)));
+            return new(name, "PROJECTILE", WandHud.KindColor(SpellKind.Projectile), description, values);
         }
 
         if (kind == SlotKind.Payload)
         {
-            var supported = wand.Supported(place, id);
+            var supported = wand.Supported(place, id, rank);
             values.Add(("MANA", Mana(wand.Multiplied(place, spell.Mana * Wand.ManaUnit))));
             values.Add(("DAMAGE", Invariant($"{supported.Stats.Damage}")));
             values.Add(("SPREAD", Degrees(Math.Max(0, supported.Spread))));
@@ -206,10 +209,11 @@ public sealed class WandEditorView
                 values.Add(("PROJECTILES", Invariant($"{supported.Copies}")));
             }
 
-            return new(spell.Name, "PAYLOAD", WandHud.KindColor(SpellKind.Projectile), spell.Description + " RELEASED WHERE THE TRIGGER'S PROJECTILE HITS, WITH EVERY MODIFIER OF THAT PROJECTILE.", values);
+            return new(name, "PAYLOAD", WandHud.KindColor(SpellKind.Projectile), description + " RELEASED WHERE THE TRIGGER'S PROJECTILE HITS, WITH EVERY MODIFIER OF THAT PROJECTILE.", values);
         }
 
-        values.Add(("MANA", Invariant($"X{spell.ManaMultiplier}%")));
+        var extra = spell.ManaExtraAt(rank);
+        values.Add(("MANA", Invariant($"{(extra < 0 ? "-" : "+")}{Math.Abs(extra)}%")));
         if (spell.CastDelay != 0)
         {
             values.Add(("CAST DELAY", Seconds(spell.CastDelay, signed: true)));
@@ -221,8 +225,17 @@ public sealed class WandEditorView
         }
 
         values.Add(("SUPPORTS", wand.Places[place] is { } supportedId ? _spells[supportedId].Name : "NOTHING YET"));
-        return new(spell.Name, "MODIFIER", WandHud.KindColor(SpellKind.Modifier), spell.Description, values);
+        values.Add(("FOR", TagNames(spell.Supports)));
+        return new(name, "MODIFIER", WandHud.KindColor(SpellKind.Modifier), description, values);
     }
+
+    /// <summary>Tags as the tooltip names them: "BOLT BLAST", "ANY" for every Tag, "NONE" for none.</summary>
+    internal static string TagNames(SpellTags tags) => tags switch
+    {
+        SpellTags.Any => "ANY",
+        SpellTags.None => "NONE",
+        _ => string.Join(" ", ((SpellTags[])[SpellTags.Bolt, SpellTags.Burst, SpellTags.Blast]).Where(t => (tags & t) != 0).Select(t => t.ToString().ToUpperInvariant())),
+    };
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
@@ -247,7 +260,7 @@ public sealed class WandEditorView
 
     private static void DrawLegend(Framebuffer target, int x, int y)
     {
-        UiDraw.Text(target, "PROJECTILES FIRE LEFT TO RIGHT. MODIFIERS HANG BELOW THE PROJECTILE THEY CHANGE.", x, y, UiDraw.Faint);
+        UiDraw.Text(target, "PROJECTILES FIRE LEFT TO RIGHT. MODIFIERS HANG BELOW THE ONE THEY CHANGE. TWO OF A RANK COMBINE.", x, y, UiDraw.Faint);
     }
 
     private static void DrawRefusal(Framebuffer target, WandEditor editor) =>
@@ -257,7 +270,7 @@ public sealed class WandEditorView
     {
         var (x, y, size) = WandEditor.SlotBox(editor.Highlight, wand);
         var fits = editor.Held < 0 || editor.Highlight >= wand.Slots.Count || editor.Highlight == editor.Held
-            || wand.Slots[editor.Held] is not { } held || wand.Fits(editor.Highlight, held);
+            || wand.CanCombine(editor.Held, editor.Highlight) || wand.CanSwap(editor.Held, editor.Highlight);
         Brackets(target, x, y, size, fits ? UiDraw.Gold : UiDraw.Danger);
     }
 
@@ -279,7 +292,7 @@ public sealed class WandEditorView
 
         for (var place = 0; place < places; place++)
         {
-            if (wand.SocketsOf(place) > wand.Stats.Sockets)
+            if (wand.SocketsOf(place) > WandEditor.PerColumn)
             {
                 DrawYoke(target, wand, place);
             }
@@ -298,7 +311,8 @@ public sealed class WandEditorView
             if (wand.Places[place] is { } id && place != editor.Held)
             {
                 _art.Draw(target, _projectileGem, x + 1, y + 1);
-                DrawIcon(target, id, x + (WandEditor.Gem / 2), y + (WandEditor.Gem / 2), 2);
+                DrawIcon(target, id, _projectileGem, x + 1, y + 1, 2);
+                DrawRank(target, wand.RankOf(place), x + WandEditor.Gem, y + WandEditor.Gem);
             }
 
             if (place == next)
@@ -310,14 +324,14 @@ public sealed class WandEditorView
     }
 
     /// <summary>
-    /// The yoke under a grown place's gem that both its columns of Sockets hang from, so the added column reads as this
-    /// place's; gold while the first added Socket holds a Modifier.
+    /// The yoke under the gem of a place with a second column of Sockets that both its columns hang from, so the second
+    /// reads as this place's; gold while the second column's first Socket holds a Modifier.
     /// </summary>
     private void DrawYoke(Framebuffer target, Wand wand, int place)
     {
         var (x, y, _) = WandEditor.SlotBox(place, wand);
         var (from, top) = (x + (WandEditor.Gem / 2), y + WandEditor.Gem + 3);
-        if (wand.Slots[wand.SocketSlot(place, wand.Stats.Sockets)] is not null)
+        if (wand.Slots[wand.SocketSlot(place, WandEditor.PerColumn)] is not null)
         {
             _art.Frame(target, _chainAcross, 0, from, top, WandEditor.ColumnStep, 3);
             return;
@@ -356,33 +370,46 @@ public sealed class WandEditorView
         if (wand.Slots[slot] is { } id && slot != editor.Held)
         {
             _art.Draw(target, gem, x + 1, y + 1);
-            DrawIcon(target, id, x + (size / 2), y + (size / 2), 1);
+            DrawIcon(target, id, gem, x + 1, y + 1, 1);
+            DrawRank(target, wand.RankOf(slot), x + size, y + size);
         }
     }
 
-    /// <summary>A Spell's icon at <paramref name="scale"/>, centered on (x, y).</summary>
-    private void DrawIcon(Framebuffer target, SpellId id, int x, int y, int scale)
+    /// <summary>A Rank above 1 in small gold figures on a shadow, its bottom right corner at (<paramref name="right"/>, <paramref name="bottom"/>).</summary>
+    private static void DrawRank(Framebuffer target, int rank, int right, int bottom)
+    {
+        if (rank <= 1)
+        {
+            return;
+        }
+
+        Span<char> text = stackalloc char[11];
+        var figures = UiDraw.Format(text, $"{rank}");
+        var width = TinyFont.Width(figures);
+        var (x, y) = (right - width, bottom - 5);
+        target.FillRect(x - 1, y - 1, width + 2, 7, UiDraw.Shadow);
+        TinyFont.Draw(target, figures, x, y, UiDraw.Gold);
+    }
+
+    /// <summary>A Spell's icon at <paramref name="scale"/>, centered on the gem Sprite <paramref name="gem"/> drawn with its top-left corner at (x, y).</summary>
+    private void DrawIcon(Framebuffer target, SpellId id, int gem, int x, int y, int scale)
     {
         if (_icons[id.Index] is var icon and >= 0)
         {
-            if (scale == 1)
-            {
-                _art.DrawAt(target, icon, x, y);
-            }
-            else
-            {
-                _art.DrawScaled(target, icon, x + 1, y + 1, scale);
-            }
+            var box = _art.Atlas[gem];
+            _art.DrawCentered(target, icon, x, y, box.Width, box.Height, scale);
         }
     }
 
     /// <summary>The Spell picked up, centered on (x, y) in its own gem, gold-bracketed.</summary>
-    private void DrawCarried(Framebuffer target, SpellId id, int x, int y)
+    private void DrawCarried(Framebuffer target, SpellId id, int rank, int x, int y)
     {
         var projectile = _spells[id].Kind == SpellKind.Projectile;
         var size = projectile ? 20 : 14;
-        _art.Draw(target, projectile ? _projectileGem : _modifierGem, x - (size / 2), y - (size / 2));
-        DrawIcon(target, id, x, y, projectile ? 2 : 1);
+        var gem = projectile ? _projectileGem : _modifierGem;
+        _art.Draw(target, gem, x - (size / 2), y - (size / 2));
+        DrawIcon(target, id, gem, x - (size / 2), y - (size / 2), projectile ? 2 : 1);
+        DrawRank(target, rank, x + (size / 2) + 1, y + (size / 2) + 1);
         Brackets(target, x - (size / 2), y - (size / 2), size, UiDraw.Gold);
     }
 

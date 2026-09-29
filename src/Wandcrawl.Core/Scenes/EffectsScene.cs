@@ -66,7 +66,7 @@ public sealed class EffectsScene : IScene, IDisposable
             foreach (var modifier in spells.All.Where(s => s.Kind == SpellKind.Modifier && s.Family is null && (s.Modify is not null || s.Trigger)))
             {
                 var stats = spells[first].Projectile;
-                AddFlight(modifier.Name, first, modifier.Modify?.Invoke(stats) ?? stats, modifier.Trigger);
+                AddFlight(modifier.Name, first, modifier.Modify?.Invoke(stats, 1) ?? stats, modifier.Trigger);
             }
         }
 

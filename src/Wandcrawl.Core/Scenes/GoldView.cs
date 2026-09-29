@@ -29,14 +29,18 @@ internal sealed class GoldView
     private readonly UiArt _ui;
     private readonly int _heart;
     private readonly int[] _coin;
+    private readonly int _upgrade;
     private readonly int[] _icons;
     private readonly Registry<SpellId, SpellDef> _spells;
+    private readonly Registry<WandUpgradeId, WandUpgrade>? _upgrades;
 
-    public GoldView(UiArt ui, Registry<SpellId, SpellDef> spells)
+    public GoldView(UiArt ui, Registry<SpellId, SpellDef> spells, Registry<WandUpgradeId, WandUpgrade>? upgrades = null)
     {
         var atlas = ui.Atlas;
         _ui = ui;
+        _upgrades = upgrades;
         _heart = atlas.IndexOf(SpriteNames.HeartFull);
+        _upgrade = atlas.Contains(SpriteNames.WandUpgrade) ? atlas.IndexOf(SpriteNames.WandUpgrade) : -1;
         _coin = [.. Enumerable.Range(0, SpriteNames.CoinFrames).Select(f => atlas.IndexOf(SpriteNames.Coin(f)))];
         _icons = [.. spells.All.Select(s => atlas.Contains(s.Icon) ? atlas.IndexOf(s.Icon) : -1)];
         _spells = spells;
@@ -67,7 +71,7 @@ internal sealed class GoldView
             for (var i = 0; i < chunk.Count; i++)
             {
                 var (x, y) = (positions[i].CellX, positions[i].CellY);
-                var icon = wares[i].Spell is { } spell ? _icons[spell.Index] : _heart;
+                var icon = wares[i].Spell is { } spell ? _icons[spell.Index] : wares[i].Upgrade is not null ? _upgrade : _heart;
                 if (icon >= 0)
                 {
                     renderer.Sprites.Add(icon, x, y + 1, SpriteLayer.Standing, lift: lift + 1);
@@ -103,9 +107,15 @@ internal sealed class GoldView
                     (nearest, best) = ((at, ware), dx + dy);
                 }
 
-                // The Price and a Coin beside it, centered together under the Ware.
-                var price = UiDraw.Format(text, $"{ware.Price}");
+                // The Price and a Coin beside it, centered together under the Ware; FREE for one with no Price.
                 var (x, y) = (camera.ScreenX(at.CellX) - 4, camera.ScreenY(at.CellY) + 4);
+                if (ware.Price == 0)
+                {
+                    Say(target, "FREE", x + 4, y, UiDraw.Gold);
+                    continue;
+                }
+
+                var price = UiDraw.Format(text, $"{ware.Price}");
                 Say(target, price, x, y, gold >= ware.Price ? UiDraw.Gold : UiDraw.Danger);
                 _ui.DrawAt(target, _coin[0], x + (TinyFont.Width(price) / 2) + 4, y + 5);
             }
@@ -114,10 +124,14 @@ internal sealed class GoldView
         if (nearest is var (near, sold))
         {
             var (x, y) = (camera.ScreenX(near.CellX), camera.ScreenY(near.CellY) - lift - 14);
-            Say(target, sold.Spell is { } spell ? _spells[spell].Name : "HEART", x, y, UiDraw.Gold);
-            if (ShopSystem.InReach(wizard, near) && !sold.OfUse(wand, health))
+            var name = sold.Spell is { } spell ? _spells[spell].Name
+                : sold.Upgrade is { } upgrade && _upgrades is not null ? _upgrades[upgrade].Name
+                : "HEART";
+            Say(target, name, x, y, UiDraw.Gold);
+            if (ShopSystem.InReach(wizard, near) && !sold.OfUse(wand, health, _upgrades))
             {
-                Say(target, sold.Spell is { } full && !wand.HasRoomFor(full) ? "WAND FULL" : "HEALTH FULL", x, y - 8, UiDraw.Danger);
+                var why = sold.Spell is { } full && !wand.HasRoomFor(full) ? "WAND FULL" : sold.Upgrade is not null ? "WAND AT ITS BEST" : "HEALTH FULL";
+                Say(target, why, x, y - 8, UiDraw.Danger);
             }
         }
     }

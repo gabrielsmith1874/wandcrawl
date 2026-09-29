@@ -22,4 +22,7 @@ public enum MaterialId : byte
     Rubble,
     Moss,
     ChargedWater,
+
+    /// <summary>A still, glowing pool of raw Mana that charges the Wand of a Wizard standing in it.</summary>
+    ManaPool,
 }

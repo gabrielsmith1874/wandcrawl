@@ -19,10 +19,12 @@ public sealed class UiArt
     private readonly int _panelGold;
     private readonly int _bar;
     private readonly int _cursor;
+    private readonly (int X, int Y, int Width, int Height)?[] _drawn;
 
     public UiArt(SpriteAtlas atlas)
     {
         Atlas = atlas;
+        _drawn = new (int, int, int, int)?[atlas.Sprites.Count];
         _panel = atlas.IndexOf(SpriteNames.Panel);
         _panelGold = atlas.IndexOf(SpriteNames.PanelGold);
         _bar = atlas.IndexOf(SpriteNames.BarWell);
@@ -43,6 +45,26 @@ public sealed class UiArt
     {
         var r = Atlas[sprite];
         Draw(target, sprite, x - r.PivotX, y - r.PivotY);
+    }
+
+    /// <summary>
+    /// Draws Sprite <paramref name="sprite"/>, enlarged <paramref name="scale"/> times, with its drawn pixels centered in the box
+    /// <paramref name="width"/> by <paramref name="height"/> from (<paramref name="left"/>, <paramref name="top"/>), whatever
+    /// clear margin it has; half a pixel over goes up and left, toward the light.
+    /// </summary>
+    public void DrawCentered(Framebuffer target, int sprite, int left, int top, int width, int height, int scale = 1)
+    {
+        var (x, y, w, h) = Drawn(sprite);
+        var r = Atlas[sprite];
+        var (at, down) = (left + ((width - (w * scale)) / 2) - (x * scale), top + ((height - (h * scale)) / 2) - (y * scale));
+        if (scale == 1)
+        {
+            Draw(target, sprite, at, down);
+        }
+        else
+        {
+            DrawScaled(target, sprite, at + (r.PivotX * scale), down + (r.PivotY * scale), scale);
+        }
     }
 
     /// <summary>Draws Sprite <paramref name="sprite"/> enlarged <paramref name="scale"/> times, nearest neighbor, with its pivot at (x, y); its hard edges stay hard.</summary>
@@ -119,4 +141,31 @@ public sealed class UiArt
         1 => (inset, source - (2 * inset), inset, Math.Max(0, target - (2 * inset))),
         _ => (source - inset, inset, Math.Max(inset, target - inset), Math.Min(inset, target)),
     };
+
+    /// <summary>The box of Sprite <paramref name="sprite"/>'s drawn pixels, those at least half opaque, in its own frame: found once.</summary>
+    private (int X, int Y, int Width, int Height) Drawn(int sprite)
+    {
+        if (_drawn[sprite] is { } known)
+        {
+            return known;
+        }
+
+        var r = Atlas[sprite];
+        var (left, top, right, bottom) = (r.Width, r.Height, -1, -1);
+        for (var y = 0; y < r.Height; y++)
+        {
+            var row = Atlas.Pixels.Row(r.Y + y).Slice(r.X, r.Width);
+            for (var x = 0; x < r.Width; x++)
+            {
+                if (row[x].A >= 128)
+                {
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                }
+            }
+        }
+
+        var box = right < 0 ? (0, 0, r.Width, r.Height) : (left, top, right - left + 1, bottom - top + 1);
+        _drawn[sprite] = box;
+        return box;
+    }
 }

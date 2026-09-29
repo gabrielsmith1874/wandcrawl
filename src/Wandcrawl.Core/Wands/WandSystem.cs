@@ -1,6 +1,7 @@
 using Arch.Core;
 using Wandcrawl.Core.Determinism;
 using Wandcrawl.Core.Entities;
+using Wandcrawl.Core.Materials;
 using Wandcrawl.Core.Movement;
 using Wandcrawl.Core.Raster;
 using Wandcrawl.Core.Simulation;
@@ -10,12 +11,16 @@ namespace Wandcrawl.Core.Wands;
 /// <summary>
 /// The Wizard's Wand, stepped every tick by the held cast input. While the cast input is held the
 /// Wizard faces the way it aims; each cast launches its main group from the orb of the Wand, which
-/// floats <see cref="Reach"/> Cells from the Wizard along the Aim, each Projectile turned by its Spread.
+/// floats <see cref="Reach"/> Cells from the Wizard along the Aim, each Projectile turned by its Spread. While the
+/// Wizard stands in a Mana Pool of <paramref name="layer"/> the Wand charges <see cref="PoolCharge"/> percent as fast.
 /// </summary>
-public sealed class WandSystem(Entity wizard, Wand wand, ProjectileSystem projectiles) : ISystem
+public sealed class WandSystem(Entity wizard, Wand wand, ProjectileSystem projectiles, MaterialLayer? layer = null) : ISystem
 {
     /// <summary>How far the Wand's orb floats from the Wizard along the Aim, in Cells, <see cref="Projectile.Height"/> above the ground.</summary>
     public const int Reach = 15;
+
+    /// <summary>How fast the Wand charges while the Wizard stands in a Mana Pool, in percent of its Mana Charge Speed.</summary>
+    public const int PoolCharge = 400;
 
     public Wand Wand { get; } = wand;
 
@@ -42,13 +47,14 @@ public sealed class WandSystem(Entity wizard, Wand wand, ProjectileSystem projec
             body.FacingLeft = aim > Turns.Whole / 2;
         }
 
-        LastCast = Wand.Step(held);
+        var feet = run.World.Get<Position>(wizard);
+        var pooled = layer is not null && layer.TryGetCell(feet.CellX, feet.CellY, out var cell) && cell.Material == MaterialId.ManaPool;
+        LastCast = Wand.Step(held, pooled ? PoolCharge : 100);
         if (LastCast is null)
         {
             return;
         }
 
-        var feet = run.World.Get<Position>(wizard);
         var orb = Orb(feet, aim);
         foreach (var projectile in LastCast.Projectiles)
         {
