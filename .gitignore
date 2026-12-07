@@ -36,3 +36,8 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
+# AI agent files (kept local)
+CLAUDE.md
+AGENTS.md
+.claude/
